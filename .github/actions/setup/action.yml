@@ -1,32 +1,28 @@
 name: Set up Godot
 description: >
-  Install the build tools the native core needs, and the Godot editor and export templates
-  pinned in .godot-version (tools/install-godot.sh). The editor and templates in
-  .godot-editor/ (about 550 MB) are cached per runner architecture, and downloaded again only
-  when .godot-version or the templates the script installs change.
+  Install the build tools, and the Godot editor and export templates pinned in .godot-version
+  (tools/install-godot.sh). The editor and templates in .godot-editor/ (about 550 MB) are cached
+  per runner architecture, and downloaded again only when .godot-version or the templates the
+  script installs change.
 inputs:
-  mingw:
-    description: Also install MinGW-w64, to cross-compile the native core for Windows.
-    default: "false"
+  packages:
+    description: More Ubuntu packages to install, separated by spaces (MinGW-w64 and NSIS, for Windows).
+    default: ""
 runs:
   using: composite
   steps:
     - name: Install build tools
       shell: bash
       run: |
-        packages=(cmake g++ make python3 curl unzip ca-certificates)
-        tools=(cmake g++ make python3 curl unzip)
-        if [[ "${{ inputs.mingw }}" == true ]]; then
-          packages+=(g++-mingw-w64-x86-64-win32 binutils-mingw-w64-x86-64)
-          tools+=(x86_64-w64-mingw32-g++-win32)
-        fi
-        for tool in "${tools[@]}"; do
-          if ! command -v "$tool" >/dev/null; then
-            sudo apt-get update -qq
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${packages[@]}"
-            break
-          fi
+        packages=(cmake g++ make python3 curl unzip ca-certificates binutils ${{ inputs.packages }})
+        missing=()
+        for package in "${packages[@]}"; do
+          dpkg -s "$package" >/dev/null 2>&1 || missing+=("$package")
         done
+        if ((${#missing[@]})); then
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+        fi
     - uses: actions/cache@v5
       with:
         path: .godot-editor/

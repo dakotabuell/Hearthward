@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hearthward
+GenericName=Civilization Sandbox
+Comment=Watch bands round their campfires grow into villages, kingdoms and seafaring peoples
+Exec=hearthward
+Icon=hearthward
+Terminal=false
+Categories=Game;Simulation;
+Keywords=civilization;sandbox;simulation;history;god game;

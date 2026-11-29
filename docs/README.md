@@ -10,5 +10,5 @@ contribute without breaking anything in [CONTRIBUTING.md](../CONTRIBUTING.md). T
 | [development.md](development.md) | The project's layout, its tools, the native core, and upgrading Godot |
 | [testing.md](testing.md) | The smoke test, fast-forwarding worlds, and the benchmark |
 | [performance.md](performance.md) | What the simulation costs, and how it keeps its daily work small |
-| [ci.md](ci.md) | The GitHub Actions pipeline, and the builds it makes |
+| [ci.md](ci.md) | The GitHub Actions pipeline, the builds and installers it makes and tests, and making a release |
 | [art/README.md](../art/README.md) | The sprite sheets, and how they're drawn |

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Export a release build. Used by CI and for local builds.
 #
-#   tools/export.sh macos          -> build/dist/Hearthward-macos.zip
-#   tools/export.sh linux-x86_64   -> build/dist/Hearthward-linux-x86_64.tar.gz
-#   tools/export.sh linux-arm64    -> build/dist/Hearthward-linux-arm64.tar.gz
-#   tools/export.sh windows-x86_64 -> build/dist/Hearthward-windows-x86_64.zip
+#   tools/export.sh macos          -> build/dist/Hearthward-<version>-macos.zip
+#   tools/export.sh linux-x86_64   -> build/dist/Hearthward-<version>-linux-x86_64.tar.gz
+#   tools/export.sh linux-arm64    -> build/dist/Hearthward-<version>-linux-arm64.tar.gz
+#   tools/export.sh windows-x86_64 -> build/dist/Hearthward-<version>-windows-x86_64.zip
 #
+# The version is the game's (tools/version.sh), which Godot also writes into the macOS app and
+# the Windows executable. tools/package.sh then makes installers from these exports.
 # Each build carries the game's LICENSE, THIRD-PARTY-NOTICES.md and ENGINE-LICENSES.txt (the
 # engine's license and those of the libraries built into it: tools/engine_notices.gd), and
 # the Windows build the MinGW-w64 runtime's notices, for the native core it's compiled with.
@@ -18,10 +20,11 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tag="$(tr -d '[:space:]' < "$root/.godot-version")"
 godot="$root/tools/godot.sh"
 name="Hearthward"
+version="$("$root/tools/version.sh")"
 target="${1:-}"
 
 case "$target" in
-  macos)          preset="macOS";          out="build/dist/$name-macos.zip" ;;
+  macos)          preset="macOS";          out="build/dist/$name-$version-macos.zip" ;;
   linux-x86_64)   preset="Linux x86_64";   out="build/linux-x86_64/$name.x86_64" ;;
   linux-arm64)    preset="Linux arm64";    out="build/linux-arm64/$name.arm64" ;;
   windows-x86_64) preset="Windows x86_64"; out="build/windows-x86_64/$name.exe" ;;
@@ -29,9 +32,9 @@ case "$target" in
 esac
 
 # Export templates only work with the exact editor version they were built for.
-version="$("$godot" --version)"
-if [[ "$version" != "${tag/-/.}."* ]]; then
-  echo "This project is pinned to Godot $tag (.godot-version), but found $version." >&2
+godot_version="$("$godot" --version)"
+if [[ "$godot_version" != "${tag/-/.}."* ]]; then
+  echo "This project is pinned to Godot $tag (.godot-version), but found $godot_version." >&2
   exit 1
 fi
 
@@ -66,21 +69,21 @@ case "$target" in
     # The executable, with the native core's library that Godot exports beside it, and the
     # licenses. A tarball keeps the executable bit, which zip downloads can lose.
     cp "${licenses[@]/#/$notices/}" "$(dirname "$out")/"
-    (cd "$(dirname "$out")" && tar -czf "$root/build/dist/$name-$target.tar.gz" -- *)
-    echo "Built build/dist/$name-$target.tar.gz"
+    (cd "$(dirname "$out")" && tar -czf "$root/build/dist/$name-$version-$target.tar.gz" -- *)
+    echo "Built build/dist/$name-$version-$target.tar.gz"
     ;;
   windows-*)
     # The game, its console version (the same game, its output shown in a terminal), the
     # native core's library that Godot exports beside them, and the licenses.
     cp "${licenses[@]/#/$notices/}" "$(dirname "$out")/"
-    python3 - "build/dist/$name-$target.zip" "$(dirname "$out")" <<'EOF'
+    python3 - "build/dist/$name-$version-$target.zip" "$(dirname "$out")" <<'EOF'
 import os, sys, zipfile
 archive, folder = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
     for name in sorted(os.listdir(folder)):
         z.write(os.path.join(folder, name), name)
 EOF
-    echo "Built build/dist/$name-$target.zip"
+    echo "Built build/dist/$name-$version-$target.zip"
     ;;
   macos)
     # Beside the app in the zip.

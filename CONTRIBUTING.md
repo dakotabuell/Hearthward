@@ -21,7 +21,8 @@ in [docs/](docs/README.md).
    that logs an error fails too. Add checks for what you add or fix: a `_check_…` function in
    [tests/smoke_test.gd](tests/smoke_test.gd) (see [docs/testing.md](docs/testing.md)).
 2. **CI is green** on your branch. It runs the smoke test, then builds the game for Windows,
-   Linux and macOS, and starts the Windows and Linux builds ([docs/ci.md](docs/ci.md)).
+   Linux and macOS, with their installers, and starts, installs and uninstalls each
+   ([docs/ci.md](docs/ci.md)).
 3. **The pull request says what changed and how you checked it**: the commands you ran, a
    screenshot for anything you can see, and the benchmark before and after for anything that
    runs every day or every frame.
@@ -90,6 +91,16 @@ installs it). A newer editor upgrades the project's files as it opens them, whic
 them for everyone else. Upgrading Godot is a change of its own
 ([docs/development.md](docs/development.md#upgrading-godot)).
 
+### Players can still install it
+
+Players get the game from releases: the installers for Windows, macOS and Linux that CI
+builds and tests. Leave the game's version (`application/config/version` in
+`project.godot`) alone: it changes only when a release is made
+([docs/ci.md](docs/ci.md#making-a-release)). If your change adds a file the game needs beside
+its executable, make sure the exports and installers carry it (`tools/export.sh`,
+`tools/package.sh`), and that the Linux native core still builds in its container
+(`native/build.sh linux-portable`), so it loads on systems from 2022 on.
+
 ### The docs stay true
 
 - What the game does is in [docs/game.md](docs/game.md); the design and roadmap, with each
@@ -117,8 +128,9 @@ them for everyone else. Upgrading Godot is a change of its own
 
 ## Reporting a bug
 
-Say what you saw, what you expected, and how to get there: the world's seed, size and
-landscape, and the date. A save and the log help most; both are in the game's user data
+Say what you saw, what you expected, and how to get there: the game's version (its
+download's name, such as Hearthward-0.1.0), the world's seed, size and landscape, and the
+date. A save and the log help most; both are in the game's user data
 folder ([README](README.md#errors-and-logs)).
 
 ## License

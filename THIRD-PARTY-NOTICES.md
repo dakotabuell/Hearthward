@@ -38,6 +38,14 @@ with the binary: they're in
 Windows build carries. GCC's own runtime libraries, linked in too, are under the GCC Runtime
 Library Exception, which asks nothing of the game.
 
+## NSIS (the Windows installer)
+
+The Windows installer is made with [NSIS](https://nsis.sourceforge.io)
+(`packaging/windows/hearthward.nsi`), whose code in it, zlib compression included, is under
+the zlib/libpng License, which asks nothing of the installers it makes. (NSIS's LZMA
+compression, under the Common Public License, isn't used.) The installer installs this file
+and the other notices with the game.
+
 ## The MIT License, as Godot Engine and godot-cpp use it
 
     Permission is hereby granted, free of charge, to any person obtaining a copy

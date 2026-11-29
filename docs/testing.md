@@ -26,7 +26,7 @@ wherever the native library is missing:
 HEARTHWARD_NATIVE=off tools/run-checked.sh tools/godot.sh --headless --quit-after 9000 res://tests/smoke_test.tscn
 ```
 
-To add a check, call `_check(condition, "what it shows")` in a `_check_…` function of the
+CI runs it both ways on every push ([ci.md](ci.md)). To add a check, call `_check(condition, "what it shows")` in a `_check_…` function of the
 test, and call that from its list at the top.
 
 ## Fast forward

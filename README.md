@@ -9,9 +9,11 @@ into villages, kingdoms and seafaring peoples, and the chronicle tells their sto
 Built with **Godot 4.7.2** (GDScript), with the simulation's busiest loops in a C++ native
 core. Released under the [MIT License](LICENSE).
 
-- **Play it:** every [CI run](https://github.com/dakotabuell/Hearthward/actions/workflows/ci.yml)
-  makes Windows, Linux and macOS builds; download them from the run's **Artifacts** (signed
-  in to GitHub). The controls, and everything the game does: [docs/game.md](docs/game.md).
+- **Play it:** download it from [Releases](https://github.com/dakotabuell/Hearthward/releases):
+  an installer for Windows, a disk image for macOS, and packages for Ubuntu and Debian, or
+  portable archives. Every [CI run](https://github.com/dakotabuell/Hearthward/actions/workflows/ci.yml)
+  builds them too, to test (from the run's **Artifacts**, signed in to GitHub). The controls,
+  and everything the game does: [docs/game.md](docs/game.md).
 - **Work on it:** [set up](#set-up-a-development-environment),
   [build from source](#build-from-source) and [debug](#debug), below. Everything else for
   developers is in [docs/](docs/README.md), and how to contribute without breaking anything
@@ -46,6 +48,8 @@ The project's scripts are bash, for macOS and Linux.
 | Basics | git, curl and unzip, from Xcode's Command Line Tools (`xcode-select --install`) | `sudo apt install git curl unzip` |
 | Native core | The Command Line Tools (a C++17 compiler and Python 3), and CMake 3.17 or newer (`brew install cmake`) | `sudo apt install cmake g++ make python3` |
 | Windows builds | Docker, to cross-compile in a Linux container (optional) | `sudo apt install g++-mingw-w64-x86-64-win32` (optional) |
+| Installers | `brew install makensis`, for the Windows installer; the disk image needs nothing more (optional) | `sudo apt install nsis`, for the Windows installer; the Debian package needs nothing more (optional) |
+| Portable Linux builds | Docker (optional) | Docker (optional) |
 | Disk | About 2 GB, for Godot and its export templates | The same |
 
 On Windows, the closest route is WSL 2 with Ubuntu, following the Linux steps. It hasn't
@@ -80,6 +84,11 @@ restart the editor. Without it the game runs the same on GDScript alone, more sl
 Godot logs an error that the library is missing. How the core works, and its rules:
 [docs/development.md](docs/development.md#the-native-core).
 
+A library built on Linux needs a C library as new as that system's, so one built on a new
+system won't load on an older one. For builds to give to others, build it in an Ubuntu 22.04
+container instead, as CI does, so it loads on Linux from 2022 on (glibc 2.35):
+`native/build.sh linux-portable` (it needs Docker, and works on a Mac too).
+
 ### Open and run the project
 
 ```sh
@@ -96,20 +105,26 @@ switch **Fullscreen** off in the game's Settings, which it remembers, or start i
 ## Build from source
 
 `tools/export.sh` exports a release build with the pinned editor into `build/dist/`, and
-refuses to run with any other Godot version. Every build carries the game's license and the
-third-party notices beside it (see [License](#license)). CI builds them all on every push
-([docs/ci.md](docs/ci.md)).
+refuses to run with any other Godot version; `tools/package.sh` then makes its installer.
+Every build is named by the game's version (`application/config/version` in
+`project.godot`; `tools/version.sh` prints it), and carries the game's license and the
+third-party notices (see [License](#license)). CI builds and tests them all on every push,
+and publishes them for each version tag ([docs/ci.md](docs/ci.md)).
 
-| Platform | Commands | Makes |
+| Platform | Commands | Makes, in `build/dist/` |
 | --- | --- | --- |
-| macOS | `tools/export.sh macos` | `Hearthward-macos.zip`, a universal app, also unpacked to `build/macos/Hearthward.app` |
-| Linux | `native/build.sh`, then `tools/export.sh linux-x86_64` (or `linux-arm64`), on Linux | `Hearthward-linux-<arch>.tar.gz`: the executable, with the game data embedded, and the native core beside it |
-| Windows | `native/build.sh windows-x86_64`, then `tools/export.sh windows-x86_64` | `Hearthward-windows-x86_64.zip`: `Hearthward.exe`, `Hearthward.console.exe` (the same game, its output shown in a terminal) and the native core |
+| Windows | `native/build.sh windows-x86_64`, `tools/export.sh windows-x86_64`, `tools/package.sh windows-x86_64` | `Hearthward-<version>-windows-x86_64.zip`: `Hearthward.exe`, `Hearthward.console.exe` (the same game, its output shown in a terminal) and the native core; and `Hearthward-<version>-windows-x86_64-setup.exe`, the installer |
+| macOS | `tools/export.sh macos`, `tools/package.sh macos` | `Hearthward-<version>-macos.zip`, a universal app (also unpacked to `build/macos/Hearthward.app`); and `Hearthward-<version>-macos.dmg`, a disk image to drag it to Applications from |
+| Linux | `native/build.sh linux-portable`, `tools/export.sh linux-x86_64` (or `linux-arm64`), `tools/package.sh linux-x86_64` (or `linux-arm64`) | `Hearthward-<version>-linux-<arch>.tar.gz`: the executable, with the game data embedded, and the native core beside it; and `hearthward_<version>_<amd64 or arm64>.deb`, a Debian and Ubuntu package |
+
+Exports work on macOS and Linux alike, for any platform; of the installers, the disk image
+needs macOS, the Debian package Linux, and the Windows installer NSIS, on either.
 
 ### macOS
 
-The app is ad-hoc signed, not notarized. A copy you build yourself opens normally. A copy
-downloaded from CI is blocked by Gatekeeper the first time: allow it under
+The disk image holds the app, an alias of Applications to drag it to, and a Licenses
+folder. The app is ad-hoc signed, not notarized. A copy you build yourself opens normally. A
+copy downloaded is blocked by Gatekeeper the first time: allow it under
 **System Settings > Privacy & Security > Open Anyway**, or run
 `xattr -dr com.apple.quarantine "Hearthward.app"`. Shipping to players needs an Apple
 Developer ID certificate and notarization, which Godot supports. The native core's macOS
@@ -117,8 +132,15 @@ library is built for Apple Silicon only, so on an Intel Mac the game runs on GDS
 
 ### Linux
 
-The export needs the native core built for Linux first (`native/build.sh`, on Linux), and
-packs it beside the executable.
+The export needs the native core built for Linux first, and packs it beside the
+executable: `native/build.sh linux-portable` for a build to give to others (see
+[Build the native core](#build-the-native-core)), or `native/build.sh` on Linux for your own.
+
+The Debian package installs the game in `/opt/hearthward`, with the command `hearthward`, a
+menu entry and icon, and the licenses in `/usr/share/doc/hearthward`. It needs glibc as new
+as the native core does, and installs what Godot uses for graphics, sound and input with it.
+Install it with `sudo apt install ./hearthward_<version>_amd64.deb`; remove it with
+`sudo apt remove hearthward`.
 
 ### Windows
 
@@ -133,6 +155,12 @@ docker run --rm -v "$PWD":/src -w /src debian:trixie-slim bash -c \
 
 MinGW is GCC, with the same C++ library as the Linux build, so the native core does its sums
 the same way on both; and its runtime is linked in, so the DLL needs nothing else beside it.
+
+The installer ([packaging/windows/hearthward.nsi](packaging/windows/hearthward.nsi), made
+with NSIS) installs the game for everyone in Program Files, with a shortcut in the Start
+menu and, unless unticked, on the desktop, and an entry in **Settings > Apps** to uninstall
+it from. Uninstalling leaves the player's worlds and settings. `/S` installs it silently.
+
 The game isn't code-signed, so the first time it runs Windows SmartScreen warns about it:
 choose **More info > Run anyway**. Shipping to players widely needs a code-signing
 certificate, which Godot supports.
