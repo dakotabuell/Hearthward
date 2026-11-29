@@ -1,0 +1,2504 @@
+# Humans: design and roadmap
+
+The plan for the people of Hearthward: how they live, organise, progress and
+fight, and the order they're built in. Update the status of each phase as work lands.
+
+**Status:** Phases 1 to 8g, and 8i to 8k, done, and Phase 8h's seas, ships and ports,
+2026-11-28:
+- people and bands;
+- knowledge and building;
+- relations and conflict;
+- tools and farming, with water, fishing tools, and damage and ruins;
+- herding and the plough;
+- boats, and drawing what people carry;
+- religion and organisation: leaders, houses, faiths, shamans, sacred buildings and
+  festivals;
+- hardship: weather (droughts, floods, hard winters), famine and sickness;
+- metals, weapons and armour: ore, mining and smelting, copper, bronze and iron tools,
+  shields, swords and armour, and clothing;
+- states, armies, forts and castles: realms and kingdoms with borders, tribute demanded,
+  border wars, armies that march, fight battles and lay sieges, palisades, stone walls
+  with towers and gates, keeps, defenders on the walls, rams and catapults, and buildings
+  of each age;
+- roads, towns and gates: dirt and stone roads and their speeds, streets, towns that grow
+  into cities and reshape themselves, planned towns, roads between towns, gates in sieges,
+  and realm banners;
+- work, leisure and unrest: people out of work, cheer (the fireside, ale, festivals and
+  inns), unrest, people leaving for work, riots, and inns;
+- forestry and the living land: woods and meadows enriching the soil, resting fields
+  beside them, blooming beside them, wildlife growing with them, and towns that plant and
+  coppice their woods;
+- eras: the Ancient era giving way to the Classical, and that to the Medieval, town by town
+  as they learn each one's hallmarks, and wars of the rulers' making;
+- arms of quality: each town's skill at making each kind of arms, grown by practice, the
+  quality of what it makes, damage, handling and critical hits, and archers;
+- fuel and light: firewood by the hearth, dwellings that keep the warmth in, brushwood,
+  dung and straw, wood traded, charcoal burnt in clamps for smelting, forging and the
+  hearth, candles and lamps through the winter evenings, and house fires;
+- barns and mills (Phase 8i, taken ahead of the rest of navies): barns for the harvest and
+  the herds, and watermills and windmills to grind the grain;
+- buildings that take up their tile (Phase 8j): gone into and out of, never through, with a
+  lane kept through every camp;
+- building styles (Phase 8k): each people builds in its own style, in its region's way
+  (grassland, desert, alpine).
+
+Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
+boats and sailing ships that fish the open water), are done; voyages and war at sea are to
+come.
+
+"Long runs" (below the roadmap) measures worlds over 150 years, and sets out the
+designer's choices on how big a world should grow and how to run it faster. "Scale"
+follows the move of the simulation's hot loops into a native core (C++): the simulation
+runs on its own thread, and the people's walking and their towns' looking for food
+natively (2026-11-28). Phase 8h (navies) is under way: its seas, ships and ports are done.
+
+## Decisions
+
+These come from the game's designer and shape everything below.
+
+1. **Watching.** The player watches; people act on their own, as in a god-game sandbox.
+   God powers may come later.
+2. **Gradual progress.** Groups advance one discovery at a time, like unlocking a tech
+   tree, never with a sudden switch. An age (Stone Age, Bronze Age...) is only a label
+   for what a group knows.
+3. **Fighting from the start.** Tribes can raid and make war from the hunter-gatherer
+   era onwards.
+4. **People from the start, and towns that split.** Bands are placed when a world is
+   made. Groups splinter off and found new towns. Each town has affinity modifiers
+   towards the others, which drive diplomacy, trade, war, rebellion, and alliance or
+   vassalage.
+5. **Tech is discovered as items** (2026-11-26). A discovery lets a town make tools: a
+   digging stick, a hoe, a sickle, pots. It makes them from materials and keeps them in
+   its stores. Workers use them, and they wear out and are made again. The tools from
+   the first discoveries (spears, nets, baskets, axes, bows, grinding stones) work the
+   same way.
+6. **Farming grows gradually** (2026-11-26): from gardens, to organised plots, to
+   irrigation. Herding comes after farming, as a phase of its own.
+7. **Water is needed to survive** (2026-11-26), by people and wildlife alike. People
+   learn to dig wells, and much later build aqueducts.
+8. **Fishing grows through the tech tree** (2026-11-26):
+   - fishers start with spears, then gain fish traps and fishing rods (as well as nets);
+   - that leads to canoes;
+   - later come sailing and naval combat.
+9. **Big worlds, and help for small ones** (2026-11-26). The aim is pretty large maps and
+   simulations in time. Small worlds may need a helping modifier so that species and
+   peoples don't die off.
+10. **Big worlds of competing civilizations** (2026-11-27). Worlds should grow pretty
+    large: several civilizations competing, fielding armies and navies, and building
+    forts and castles. Population isn't capped; the simulation must scale to it (see
+    "Long runs").
+
+## The model
+
+### People
+
+Each person is an individual, kept in packed arrays like the animals so thousands stay
+cheap. A person has a name (from their people's language), a sex, a birthday, a town,
+where they are and what they're doing, and what they're carrying. People are children
+until 14, adults until 50 and elders after; they're born, grow up, work and die (of old
+age, illness, hunger, wolves and, later, fighting).
+
+People don't think much for themselves. Their **town decides what needs doing** and
+hands out jobs, and each person walks to the job, does it and brings back what they
+got. Thinking happens once per town (dozens of them) rather than once per person
+(thousands), which keeps the simulation cheap.
+
+### Towns
+
+A town is any settlement: a hunter-gatherer band's camp, a village, a town or a city.
+It has a name, a people, a home (its camp or centre), its members, its stores (food,
+wood, and later stone, hides and goods), its buildings, what it knows (see Knowledge),
+its beliefs (see Religion), a leader, and its relations with other towns (see
+Relations).
+
+- A **band** (15 to 50 people) camps in shelters around a fire and moves camp when the
+  food nearby runs low.
+- A band that knows how to store food and build huts can settle down as a
+  **homestead**, and with farming becomes a **village** that stays put.
+- **Splitting.** A town that grows too big, goes hungry, or quarrels (over a new leader
+  or, later, a faith) splits: a party leaves to found a new town nearby, taking its
+  knowledge and beliefs. It starts with a kinship bond to the old town, or bad blood if
+  it left in a quarrel.
+
+### Peoples
+
+Each starting band is its own people, with its own language. Names of people, towns and
+the people itself come from the language, so the Kavari's towns and people sound alike
+and unlike their neighbours'. Towns that split off keep their people. Later, peoples can
+drift apart, mix or be absorbed.
+
+### Food and work (hunter-gatherers)
+
+All food is counted in days of food for one person.
+
+- **Wild food**: grain, beans, vegetables and berries ripen in their season and are
+  gathered (the land already grows these; see `world/plants.gd`).
+- **Foraging**: roots, greens, nuts and mushrooms from meadows and woods, which grow back
+  over the growing season and compete with the grazing animals.
+- **Fishing** from the shore, year round.
+- **Hunting** deer, rabbits and, now and then, cattle and horses. Hunters frighten game,
+  and compete with the wolves.
+- **Stores** spoil over time (less once they learn to dry food). Summer and autumn
+  plenty has to carry the band through winter.
+- Firewood is gathered from the woods.
+
+### Knowledge (the tech tree)
+
+Each town knows a set of techs. Each tech has prerequisites and a category, and is
+learned **by doing**: work related to it moves it on, for instance gathering wild grain
+for years leads to sowing it, and hunting leads to better spears and then bows.
+Discoveries come one at a time, each in the chronicle, each with a small effect: a job
+done faster, a new building, a new kind of work. Knowledge **spreads** to towns in
+contact (trade, alliance, war or being neighbours), fastest within the same people, and
+is lost when the last town that knew it dies out.
+
+An early tree, to be refined as it's built:
+
+| Category | From the start | Then |
+| --- | --- | --- |
+| Tools and weapons | Stone tools, spears | Fire-hardened spears, fishing hooks and nets, bows, polished stone axes, copper, bronze, iron |
+| Shelter and building | Hide tents and lean-tos | Huts, storage pits, drying racks, longhouses, palisades, mud brick, stone masonry |
+| Food | Foraging, hunting | Drying food, fish traps, harvesting wild grain, grinding stones, sowing, fields and fallow, taming chickens, herding cattle, taming horses, the plough, irrigation |
+| Belief | Burial rites | Spirits and totems, shamans, sacred places, seasonal festivals, shrines, priests, temples |
+| Society | Elders | Councils, chiefs, barter, tribute, counting, writing |
+| War | Raiding | War parties, shields, palisades, war bands |
+
+**Ages** are labels from what a town knows: Old Stone Age (foraging and hunting), Middle
+Stone Age (fishing, drying, storage), New Stone Age (sowing, herding, villages), then the
+Copper, Bronze and Iron Ages.
+
+### Building
+
+Buildings stand on tiles. They take labour and materials, and better ones come with
+knowledge: hide tents and a fire pit, then huts, storage pits and drying racks, then
+longhouses, granaries, pens and palisades, then mud brick and stone, shrines and
+temples. A town rebuilds one building at a time, so a village changes gradually.
+
+### Farming and herding
+
+From gathering wild grain to sowing it, on cleared land, with the crop rotation and soil
+fertility the land already has (see `world/world_simulation.gd`). The wild chickens,
+cattle and horses already on the map are tamed and kept in pens, then herded, and oxen
+pull ploughs (Phase 4b).
+
+### Religion
+
+Beliefs grow from what a people lives with: the seasons, the animals they hunt and fear
+(the wolf, the deer), their ancestors, sacred places (groves, peaks, lakes). They develop
+from rites and shamans to shrines, then priests and temples. A shared faith holds bigger
+groups together and makes leaders' rule legitimate; festivals mark the seasons. Faiths
+spread by contact, can split, and give towns reasons to like or hate each other.
+
+### Relations
+
+Every pair of towns that know of each other has an **affinity** from -100 to +100: the
+sum of itemised **modifiers**, most of which fade with time. Panels show the breakdown.
+
+| Modifier | Value |
+| --- | --- |
+| Kin (one split from the other) | +40, fading over generations |
+| Same people | +15 |
+| Same faith | +20 |
+| Traded with | up to +20, fading |
+| Allies; fought side by side | +20 while allied; +10, fading |
+| Raided us | -25 a raid, fading over about ten years |
+| Killed our people | up to -20, fading |
+| At war | -30 while at war |
+| Rivals for the same land or hunting grounds | up to -30, fading when apart |
+| Tribute we pay | -10 to -30 |
+| Split away in a quarrel | -30, fading |
+
+Once a month each town's leader weighs affinity against need and strength:
+
+| Action | When |
+| --- | --- |
+| Trade | Affinity is friendly and one has a surplus the other lacks |
+| Alliance | Affinity is high and they share an enemy |
+| Vassalage | A weak town threatened by a strong one it doesn't hate: it pays tribute for protection |
+| Raid or war | Affinity is low, and hunger, crowding or a feud push them while the odds look good |
+| Peace | Both sides are worn out by losses |
+| Rebellion | A vassal has come to hate its overlord and feels strong enough |
+| Absorption | A beaten or dwindling town joins the victor or a kin town |
+
+### Conflict
+
+From the start, a town can send a raiding party: its fighters walk to the target, fight
+the defenders where they meet, and carry off food. Strength comes from numbers, health
+and weapons. Raids leave grievances, grievances become feuds, and feuds become wars. A
+war ends in peace, vassalage, or one town absorbing or wiping out the other. Fights,
+raids and wars go in the chronicle.
+
+### Organisation
+
+Bands are led by an elder. Bigger groups need more: a council, then a chief with a
+hereditary line, specialists (toolmakers, builders, shamans, warriors), and later
+states. Organisation grows with population, surplus and a shared faith, and comes with
+the Society techs.
+
+### Watching
+
+- **Chronicle**: a history of the world, newest first: bands founded and split, first
+  contacts, discoveries, raids, wars, famines, peoples dying out.
+- **Inspect**: point at a person to see who they are and what they're doing; click a
+  town for its people, stores, knowledge, beliefs and relations.
+- **Follow** a person or town with the camera (later).
+- God powers may come after the rest.
+
+### Performance
+
+People are packed arrays with turns spread over the day (see `world/wildlife.gd` for the
+pattern), towns think once a day, paths are found with a capped A* and reused, and
+lookups go through per-tile and per-square indexes. Budgets on a Large map:
+
+- Phase 1 (hunter-gatherers, a few hundred to a few thousand people): at most about 3 ms
+  of people per day.
+- Later phases: at most about 10 ms per day for people and towns. Big towns may need
+  their people simulated as a group, with only some shown one by one.
+
+The benchmark (`tests/benchmark.gd`) tracks this from Phase 1 on.
+
+## Roadmap
+
+Each phase ends playable, tested and documented.
+
+### Phase 1: people and bands (done)
+
+- A **People** setting on the New World screen (None, Few, Normal, Many) for how many
+  bands start, placed near water, game and wild food.
+- **Peoples** with generated languages, and names for people and bands.
+- **People** as individuals: age, sex, hunger, a task, a load.
+- **Bands** that hand out work: gathering ripe wild food, foraging, fishing, hunting
+  (game flees hunters), fetching firewood. Members eat from shared stores, which spoil.
+  Children and elders stay near camp.
+- **Camps** of hide tents around a fire, drawn on the map. A band moves camp when food
+  nearby runs low.
+- **Life and death**: births when the band is fed, deaths of old age, illness and hunger.
+- **Splits**: a band that grows too big splits; the new band gets a name and a
+  kinship affinity with the old one.
+- **First contact** between bands of different peoples, with a neutral affinity.
+- **Chronicle** panel, **band panel** (people, stores, work, affinities) and hover
+  descriptions of people. HUD counts.
+- **Saves** keep people, bands, peoples, relations and the chronicle; older saves get
+  bands when loaded.
+- Tests (bands feed themselves through a year, births and deaths, splits, moving camp,
+  saves, determinism) and the benchmark.
+
+As built (see `world/people.gd`, `world/towns.gd`, `world/humans.gd` for the numbers):
+people take a turn every 2 days; children help from 10 and people work until 55; a
+worker's turn covers the tile and the ground around it; hungry bands of 20 or more split
+as well as big ones; dwindled bands join kin; a hungry band gets food from the best-off
+band of its people nearby. On a Medium map the people settle at what the land feeds, then
+grow about 2% a year and spread by splitting. People cost about
+3 ms a day on a Large map. Hunting and foraging thin the wild herds a little; watch the
+balance as people grow.
+
+### Phase 2: knowledge and building (done)
+
+- The tech tree system: techs, prerequisites, learning by doing, spread by contact,
+  discoveries in the chronicle, ages as labels, a knowledge view in the town panel.
+- The first techs: fire-hardened spears, fishing gear, drying food, storage pits,
+  huts, bows.
+- Building: construction work with labour and materials (wood, then stone from hills
+  and mountains, clay from riverbanks), building progress drawn on the map.
+- Homesteads: bands that can store food and build huts settle at good sites.
+
+As built (see `world/knowledge.gd` for the tree, `world/towns.gd` and `world/humans.gd`):
+
+- **Nine techs.** Fire-hardened spears, fishing nets and hooks, baskets, polished stone
+  axes, drying and smoking food, bows (after spears), grinding stones (after baskets),
+  storage pits (after drying) and huts (after axes).
+- **Learning by doing.** Each finished trip counts as one lesson towards every tech its
+  job teaches, a failed hunt included. Hunting teaches spears, bows, drying and pits;
+  fishing teaches nets, drying and pits; gathering and foraging teach baskets; gathering
+  also teaches grinding and pits; fetching wood teaches axes, bows and huts; digging
+  clay teaches huts. Techs take 80 to 450 lessons.
+- **Spread.** Each month a band gains a share of every tech its acquaintances know: 8%
+  of the lessons from its own people (so about a year), 3% from strangers.
+- **Ages.** A band is in the Middle Stone Age once it knows 3 of nets, bows, drying,
+  storage pits, baskets, huts and grinding stones.
+- **Effects.**
+  - Spears and bows each make hunts 1.3 times as likely to succeed, and bows strike from
+    2 tiles.
+  - Nets catch 1.5 times as much, and baskets carry and gather 1.25 times as much.
+  - Axes cut 1.5 times as much firewood.
+  - Grinding stones get 1.3 times as much from wild grain and beans.
+  - Drying halves spoiling, and storage pits halve it again for 15 people each.
+  - Everyone sleeping in huts means 0.7 times the firewood and winter illness.
+- **Settling.** A band settles as a homestead once all of these hold:
+  - it knows huts and drying or storage pits;
+  - it has 12 or more people;
+  - the land around holds 60 days of food a head;
+  - its woods can spare 10 logs a head.
+
+  A homestead only moves when its ration falls below half.
+- **Building.** A homestead builds one thing at a time, and only with 20 days of food a
+  head in store:
+  - huts until everyone sleeps in one: 12 logs, 6 loads of clay, 20 days of work;
+  - one drying rack: 4 logs, 4 days of work;
+  - a storage pit for every 15 people: 2 logs, 6 stones, 4 loads of clay, 10 days of
+    work.
+
+  Half of the free grown-ups help build, and about half of the rest fetch what's
+  missing. A homestead builds without stone or clay it can't find near its camp. A
+  building site is drawn on the map until the building is finished.
+- **Balance changes.**
+  - Firewood is dead wood: people leave trees half their wood and never fell them.
+    They fetch wood from up to 12 tiles away.
+  - Bands stop fetching food once they have 150 days a head put by. Without that cap,
+    drying and pits let stores pile up to 600 days a head.
+  - The chronicle tells of kin sharing food once a year at most.
+  - Big game is rarely within hunting range of a camp after the first few years: herds
+    nearby are hunted out or move to better pasture. Hunting knowledge therefore comes
+    slowly, and woodworking teaches bows too. A wider hunting range was tried, and it
+    made the wolves crash on small maps.
+- **Pace on a Medium map** (seeds 1234 and 777):
+  - baskets and axes within the first few years;
+  - most bands in the Middle Stone Age by year 10 to 12;
+  - the first homesteads between years 10 and 16;
+  - by year 20, 9 to 13 homesteads with 35 to 50 huts, and every tech known somewhere.
+- **Saves** are version 8. Bands from older saves know nothing new.
+- **Cost.** The bands' monthly checks use a table of the tiles around a tile, worked out
+  once, so each band's lists of places come nearest first. A Large map costs about 17.5
+  ms a day, against 16.8 ms after Phase 1.
+
+### Phase 3: relations and conflict (done)
+
+- All the affinity modifiers, fading over time.
+- Raids, battles and wars; peace, vassalage, absorption.
+- Trade between friendly towns.
+- Alliances, vassals and tribute, rebellion.
+- Relation states in the town panel; wars and treaties in the chronicle.
+
+As built (see `world/relations.gd`, `world/diplomacy.gd` and `world/parties.gd` for the
+numbers):
+
+- **Affinity goes one way.** Affinity(a, b) is how a feels about b.
+  - Some modifiers are mutual: kin, same people, rivals for land, a quarrel, trade,
+    allies, at war, fought side by side.
+  - Others are held by one town towards another: raided us, killed our people, attacked
+    our friends, tribute we pay.
+  - Modifiers are indexed by pair, and each town's acquaintances are listed, so a
+    town's monthly decisions stay cheap.
+
+  | Reason | Value | Fades (half-life) |
+  | --- | --- | --- |
+  | Kin | +40 | 30 years |
+  | Same people | +15 | never |
+  | Rivals for land | -2 a month, to -30 | 5 years |
+  | Split in a quarrel (hungry splits) | -30 | 10 years |
+  | Traded with | +5 a trade, to +20 | 3 years |
+  | Allies | +20 | not while allied |
+  | Fought side by side | +10 | 5 years |
+  | Raided us | -25 a raid, to -60 | 4 years |
+  | Killed our people | -5 a death, to -20 | 5 years |
+  | Attacked our friends (allies, vassals) | -10 a raid, to -30 | 4 years |
+  | At war | -30 | not while at war |
+  | Tribute we pay | -10, then -2 a payment, to -30 | 5 years, once free |
+
+- **Strength.** A fighter counts 1 for a grown man and ½ for a grown woman or an elder,
+  who only fight in defence. Fire-hardened spears and bows each multiply it by 1.2, and
+  hunger weakens it: 0.7 when starving. Towns weigh each other's strength from counts
+  of their people, kept up to date like their size.
+- **Parties.** Raiders, traders and tribute bearers are parties of people who walk from
+  their camp to another and back, visibly (raiders carry spears).
+  - A party waits at the other camp until it arrives in strength, then does its business
+    and walks home with what it carries.
+  - A town has at most one party of each kind out at a time.
+  - Members killed or lost are dropped from the party.
+- **Raids.** A town raids when hunger, crowding or a grudge pushes it. The target must
+  be within 25 tiles, not an ally, its overlord or its vassal, and not under a truce.
+  - It must have at most 0 affinity for the target, or -25 if it isn't hungry (close
+    rivals of another people get there).
+  - Its odds must be at least 0.3, or 0.25 at war: raids are risky, and bands took the
+    risk.
+  - The chance it raids is 4% a month for a grudge, 20% when hungry and 40% at war.
+  - About 60% of its grown men go, at least 3. They come from the men within 6 tiles
+    of camp, who drop their work.
+  - The defenders are the target's grown-ups within 3 tiles of its camp; the rest are
+    out working.
+  - The raiders win with chance A² / (A² + D²). A is their strength with 1.25 for
+    surprise, and D the defenders' strength with 1.2 for fighting at home.
+  - Each fighter on the losing side dies with a chance of 0.35 × the other side's share
+    of the strength, times 1.5; on the winning side, times 0.7.
+  - Winners carry off up to half the target's food, 40 days a raider. Losers flee home
+    empty-handed.
+  - The chronicle tells of every raid. The victims' allies and overlord get "attacked
+    our friends".
+- **War.** A feud becomes war when a town's affinity for another falls to -60 or below,
+  it holds a grievance against it (raided us or killed our people), and it isn't too
+  weak (at least 0.6 of the other's strength). A single raid on rivals for land doesn't
+  get there; a deadly one, or a second raid, does.
+  - Both get "at war". Allies join the war unless they like the enemy.
+  - At war, each side raids the other with a 40% chance a month while the odds aren't
+    hopeless.
+  - **Surrender.** A side down to 40% of the other's strength, with losses, gives in. It
+    is absorbed if it's small (under 12 people, or a quarter of the victor's size): its
+    people join the victor. Otherwise it becomes the victor's vassal.
+  - **Peace.** After a year of war, with both sides weary (losses, or no raid for 6
+    months), they may make peace, then keep a truce for 5 years.
+- **Vassals.** A vassal sends a fifth of its food beyond 20 days a head to its overlord
+  every season, with tribute bearers. Its overlord defends it: raids on the vassal
+  anger the overlord.
+  - A weak town hard pressed in a war may put itself under a strong friendly town's
+    protection. That town then joins the war.
+  - **Rebellion.** A vassal whose affinity for its overlord falls to -40 or below, and
+    that has 70% of its strength, rises up: it stops paying, and goes to war.
+  - Vassalage ends if the overlord dies out.
+- **Alliances.** Two towns that both have affinity of 40 or more for each other, and
+  share an enemy (one at war with it, the other at -20 or below for it), ally.
+  - Allies join each other's wars, and fought side by side once a war ends.
+  - An alliance ends if either side's affinity for the other falls below 0.
+- **Trade.** Neighbours within 40 tiles that each have affinity of 0 or more for the
+  other send traders about once a season. The traders take a share of what their town has most of (food,
+  wood, stone or clay, measured against its needs). They bring back goods of the same
+  worth, of what it lacks, or else of the partner's spare.
+  - Each trade adds "traded with" both ways.
+  - Trading partners learn from each other as fast as their own people do.
+  - The chronicle tells when two towns first trade.
+- **Hungry splits are quarrels.** The two bands remember it ("split in a quarrel", -30),
+  as well as being kin.
+- **Meeting.** Peoples start in pairs: every other people's homeland is 40 to 60 tiles
+  from the last one's, and bands get to know those within 30 tiles. Without this,
+  peoples on a Medium map never met: they started 75 to 200 tiles apart and spread
+  slowly.
+- **Watching.**
+  - The band panel shows wars, allies, overlord, vassals and trading partners, and the
+    reasons behind each affinity.
+  - The HUD counts wars.
+  - Raiders are drawn with a spear and red ochre (three rows of art/people.png).
+  - Hovering over people says "raiding Tamu", "bringing home plunder", "trading with
+    Tamu" or "bringing tribute to Ostra".
+  - The chronicle tells of raids, wars, peace, alliances, submission, rebellion,
+    absorption and first trades.
+- **Saves.** Version 9 keeps wars, truces, overlords and parties.
+- **Performance.**
+  - Parties are checked daily, and there are few of them. Decisions are monthly per
+    town, using the indexes.
+  - People blocked on their way now search once for a way round and remember it, rather
+    than every turn. If they can't find a way home they get there all the same. Before,
+    workers whose band had moved camp far round a lake stood stuck for good.
+  - A Large map costs about 18.3 ms a day, against 17.5 after Phase 2, with more bands
+    and people.
+- **Medium map over 30 years** (seeds 1234 and 777):
+  - 13 to 21 raids;
+  - a war or two, with allies joining in;
+  - peace, a band taken in, alliances against a shared enemy, calls for protection;
+  - 27 to 40 first trades;
+  - people growing from about 250 to 550–600.
+
+  Raids come between peoples where they meet, and within peoples between hungry rival
+  bands. Within a people, kinship keeps raids from turning into wars.
+
+### Phase 4: tools and farming (done)
+
+- Tools as items, made, used and worn out (decision 5).
+- Gardens, then plots with rotation and fallow, then irrigation (decision 6).
+- Villages that stay put and grow with their surplus.
+
+As built (see `world/items.gd`, `world/knowledge.gd`, `world/towns.gd` and
+`world/humans.gd` for the numbers):
+
+- **Tools.**
+  - A tech that is a tool lets its town make that tool, out of wood, stone and clay. A
+    town builds without stone or clay it can't find near its camp.
+  - The town keeps a stock of each, and aims for as many as its workers need: spears
+    and bows for its hunters, nets for its fishers, baskets for its gatherers, axes for
+    its woodcutters, a grinding stone for every 10 people, digging sticks, hoes and
+    sickles for its farmers, and pots to keep its food.
+  - People make them at camp ("making a hoe"), a few days each. About one in ten
+    workers does this, and only while the town has food put by. A town also fetches
+    what its shortest tool needs.
+  - A worker takes a tool for a trip if one is free, and gets the tool's bonus. Each trip
+    may wear one out, and a worker who dies away from home loses theirs. Grinding stones
+    and pots stay at camp and wear out slowly.
+  - The chronicle tells when a town makes its first of a kind ("Ostra of the Kavari made
+    their first hoe").
+
+  | Tool                | From tech            | Made of       | Does                                 |
+  | ------------------- | -------------------- | ------------- | ------------------------------------ |
+  | Spear               | Fire-hardened spears | Wood          | Hunts succeed more                   |
+  | Bow                 | Bows and arrows      | Wood          | Hunts succeed more, from 2 tiles     |
+  | Net                 | Nets and hooks       | (fibre)       | Bigger catches                       |
+  | Basket              | Baskets              | (reeds)       | Carry and gather more                |
+  | Axe                 | Polished stone axes  | Wood, stone   | More firewood a trip                 |
+  | Grinding stone      | Grinding stones      | Stone         | More food from grain and beans       |
+  | Digging stick       | Digging sticks       | Wood          | Sow two plots a turn                 |
+  | Hoe                 | Hoes                 | Wood, stone   | Sow three plots a turn               |
+  | Sickle              | Sickles              | Wood, flint   | Reap twice as fast                   |
+  | Pot                 | Pottery              | Clay, firewood| Keeps 100 days of food from spoiling |
+  | Fish trap, rod, canoe | See Fishing        | Wood          | Bigger catches                       |
+
+  Spears and bows also arm a town in a fight, as far as they go round.
+- **The tree is a graph.** Lessons (a count of trips) set the pace; prerequisites set
+  the order. The new techs:
+
+  | Tech            | Taught by                        | Needs                    | Lessons |
+  | --------------- | -------------------------------- | ------------------------ | ------- |
+  | Gardens         | Gathering                        | Baskets                  | 350     |
+  | Digging sticks  | Farming                          | Gardens                  | 30      |
+  | Plots           | Farming                          | Digging sticks, huts     | 120     |
+  | Hoes            | Farming                          | Plots, axes              | 100     |
+  | Sickles         | Farming                          | Plots, grinding stones   | 120     |
+  | Pottery         | Digging clay, farming            | Storage pits, gardens    | 150     |
+  | Irrigation      | Farming                          | Plots, hoes              | 250     |
+  | Wells           | Digging clay, building, farming  | Plots, hoes              | 150     |
+  | Fishing rods    | Fishing                          | Spears                   | 100     |
+  | Fish traps      | Fishing                          | Spears, baskets          | 150     |
+  | Nets (Phase 2)  | Fishing                          | Fishing rods (now)       | 250     |
+  | Dugout canoes   | Fishing, fetching wood           | Axes, nets               | 600     |
+
+  Spears are now taught by fishing as well as hunting.
+
+- **Gardens.** A band that knows gardens sows a few small gardens near its camp in
+  spring (3 or 4 tiles out), from the seed of wild wheat, beans and vegetables. It has
+  one for every 6 or so people, up to 6, and reaps them when ripe. Gardens yield half
+  what a plot does. They're drawn as fenced patches of crops grown in clumps.
+- **Plots.** A homestead or village that knows plots lays out fields around its camp, 3
+  to 7 tiles out (the nearer tiles are for buildings), in blocks: about one for every
+  2½ people, and a third more to rest in turn.
+  - It rotates crops (beans after wheat), and leaves worn-out fields fallow to rest
+    (the land already models fertility, rotation and fallow).
+  - Gardens turn into plots as they're sown again.
+- **Irrigation.** A town that knows irrigation digs ditches from water to its fields,
+  one tile at a time, as building work. Fields next to a ditch yield half as much again,
+  and (in Phase 6) shrug off droughts.
+- **Farm work.** Sowing in the first four months and reaping when ripe come before other
+  work (for up to 60% of free workers), whatever's in store.
+  - A sower sows one field a turn, two with a digging stick, three with a hoe.
+  - A reaper cuts 60 days of food a turn, twice that with a sickle, and carries home 80.
+  - A unit of harvested crop is 40 days of food (wild plants give 10), so a good plot of
+    wheat yields about 380 days of food a year. Grinding stones add to grain and beans.
+- **Fishing** (decision 8). Fishers take the best fishing tool their town has. The
+  catch it gives:
+
+  | Tool         | Tech                  | Catch    | Notes                                     |
+  | ------------ | --------------------- | -------- | ----------------------------------------- |
+  | Spear        | Fire-hardened spears  | × 1.2    | Spearfishing. Fishing teaches spears too. |
+  | Fishing rod  | Fishing rods          | × 1.3    | Hooks and lines                           |
+  | Fish trap    | Fish traps            | × 1.5    | Woven, after baskets                      |
+  | Net          | Fishing nets          | × 1.5    |                                           |
+  | Canoe        | Dugout canoes         | × 1.8    | Fishing out on the water. After axes and fishing rods. |
+
+  A town makes the best fishing tool it knows for its fishers. In this phase, canoes are
+  for fishing only; carrying people across water comes in Phase 4c.
+- **Water.** Wildlife and people need water to survive.
+  - An animal that goes too long without a drink (three times as long as its kind goes
+    between drinks; snow does in winter) weakens and dies of thirst.
+  - A band needs water at its camp: within 2 tiles of it, or a well. Without it, its
+    people go thirsty, die of thirst, and the band moves to water as soon as it can.
+    Camps have always been pitched by water; droughts (Phase 6) will make this bite.
+- **Wells.** A tech (taught by digging clay and building, after plots) and a building.
+  A town that knows wells may camp up to 8 tiles from water, fetching water until it
+  has dug its well, which comes before any other building. That opens up farmland away
+  from the rivers.
+- **Damage and ruins** (requested 2026-11-26).
+  - Raiders who win set fire to a building in the camp: a hut, drying rack, storage pit
+    or well is left damaged. Damaged buildings don't serve until they are repaired, which
+    the town sees to first, at half the cost.
+  - A homestead or village that moves away or dies out leaves its buildings as ruins,
+    which fade over the years.
+  - Each has its own sprites, and later phases' floods and fires will use them too.
+- **Villages.** A homestead with 4 or more fields, gardens or plots, is a village. It
+  stays put, grows bigger before it splits (past 90 people), and builds up to 18 huts on
+  two rings of tiles around its fire.
+- **Small worlds** (decision 9, first part). Animals get more help on smaller maps: full
+  help on Small, half on Medium, none on Large. A dwindling kind gets newcomers at up to
+  twice the usual threshold, and one that dies out gets them the next month rather than
+  waiting for spring.
+- **Pace on a Medium map** (seeds 1234 and 777):
+
+  | Years | What appears                                                    |
+  | ----- | --------------------------------------------------------------- |
+  | 1–3   | Spears, baskets, axes                                           |
+  | 3–8   | Fishing rods, fish traps, bows, nets                            |
+  | 14    | Grinding stones                                                 |
+  | 17    | First gardens; first villages, with gardens                     |
+  | 18–19 | Digging sticks, canoes                                          |
+  | 23–25 | Pots, then plots; the first towns in the New Stone Age          |
+  | 25–27 | Hoes, sickles                                                   |
+  | ~29   | The first irrigation ditch                                      |
+
+  By year 30 there are 6 to 12 villages, and 10 to 17 towns in the New Stone Age.
+  People grow to 400–480. They grow more slowly in the middle years than in Phase 3:
+  making tools takes work, and their bonuses now go only as far as the tools do.
+- **Ages.** A town that knows plots and two of hoes, sickles, pottery, irrigation and
+  grinding stones is in the New Stone Age.
+- **Watching.**
+  - The band panel shows tools (and the one being made), gardens and fields.
+  - Hovering over people tells of sowing, reaping and making tools.
+  - The chronicle tells of first tools, first gardens and fields, ditches and villages.
+- **Saves.** Version 10 keeps the tools, crafting and who carries what. Towns from
+  older saves get the tools their knowledge allows.
+- **Performance.** A Large map costs about 20.3 ms a day, against 18.3 after Phase 3:
+  10.8 ms per frame at 16× on average, 24 ms at worst, two-thirds of a core.
+  - People account for 4.2 ms of that, up from 3.6 for the new work.
+  - Animals check thirst inline.
+  - Each town remembers the tool it's shortest of.
+  - Only farming towns survey ground for fields.
+  - The next big wins are for big worlds (see below).
+
+### Phase 4b: herding and the plough (done)
+
+- Taming and penning chickens, herding cattle and horses; the plough.
+
+As built (see `world/wildlife.gd`, `world/towns.gd`, `world/people.gd` and
+`world/humans.gd` for the numbers):
+
+- **Tame herds are wildlife a town keeps.** The chickens, cattle and horses already on
+  the map are the ones that get tamed. Each group has a keeper (`Wildlife.herd_owner`), a
+  town or none, and a town keeps one group of each kind, whose home is its pen (or its
+  fire until it has one).
+  - Tame groups breed as wild ones do, however many wild ones the land holds, but only up
+    to a group's worth: beyond that their keepers take the eggs and wean the young. The
+    wild ones' births, the newcomers from beyond the map and the wolves' choice of prey
+    count only the wild.
+  - They graze around their home: hens within 4 tiles of it, and a herd led out up to 6
+    tiles and back. Their keepers water them, and feed them hay and straw when the
+    grazing runs short, as it does around a village in late winter (before this, most
+    tame cattle starved in late winter, when nothing grows and a village's land is mostly
+    fields, woods and water).
+  - They don't run from people or wolves, eat or trample their town's crops, or fall to
+    wolves or hunters (herders and dogs keep watch): neither ever picks them out.
+  - A group that's cut off from its home (its town moved round a lake, say) is fetched.
+- **Catching.** A town that knows how to keep a kind of animal, but has no breeding pair
+  of it, sends a catcher out ("taming cattle").
+  - The catcher tracks a wild group as a hunter does, but quietly, picks out one of the
+    sex the town lacks (the young are easiest), and leads it home alive.
+  - By the time people know how, their hunters have usually cleared the wild herds near
+    their camps: in a 34-year Medium world the nearest wild cattle were 74 to 112 tiles
+    from every town. So catching is an expedition. A town sends one catcher every 60 days
+    at most, to the nearest wild group within 100 tiles; the walk there doesn't count
+    against the catcher's time, only the tries.
+  - Once its herd has a male and a female it breeds, and needs no more catching.
+- **Herds spread.** A town without a pair of a kind it knows gets what it lacks from the
+  best-stocked town within 40 tiles that has two to spare: kin give it, and towns of
+  other peoples that bear it no grudge trade it for its worth in food. A band that splits
+  takes a share of its herds, a pair first where it can. A town that joins another or is
+  taken in hands its herds over (and its tools, which absorbed towns used to leave
+  behind), and the herds of a town that dies out go wild.
+- **What herds give**, each month: eggs from hens (4 days of food a hen), milk from cows
+  (15) and mares (8). The town slaughters what it doesn't want for the meat: the old,
+  then young males (but one, raised to replace an old male), grown males beyond two (one
+  to breed and one to spare for kin or trade), young females, and grown females last. It keeps a hen for every person, a head of cattle for
+  every 3 and a horse for every 6 or 7, but at most a group's worth (12 hens, 10 cattle,
+  10 horses), so a town's herds cost no more to simulate than a wild group of each. It
+  keeps a bull for each plough it needs. A kind it doesn't know how to keep (cattle
+  driven off in a raid, say) it slaughters.
+- **Looking after them teaches.** Each month a town's herds count as a taming trip for
+  each animal, towards herding cattle and taming horses.
+- **Pens.** A homestead with animals builds a pen (a wattle fence, 6 logs and 6 days)
+  on the ring of tiles around its camp, and its herds make it their home. Bands keep
+  theirs at the fire, and drive them along when they move.
+- **The plough.** The ox-drawn ard is a tool (2 logs, 4 days). A sower takes one when
+  the town has an ox (a grown bull) free to pull it, and sows six fields a turn. A town
+  wants a plough for each ox, up to one for every six fields, and with ploughs it lays
+  out a plot for every 1½ people rather than every 2½.
+  - Sowers now sow no more fields than their town still wants sown that year, and break
+    new ground only while it wants more fields. Before, each sowing trip with a hoe or
+    plough sowed the ground around it regardless, and a village of 47 with ploughs had
+    55 plots.
+- **Horses.** Raiders on horseback fight harder: up to 1.3 times as hard, as far as the
+  town's grown horses go round its raiders. Riding, and the travel and herding it brings,
+  will grow in later phases.
+- **Cattle raids.** Raiders who win drive off up to 3 of their victims' cattle and
+  horses, which go home with them ("Raiders from Tamu fell on Ostra and carried off 120
+  days of food, drove off 3 cattle and burned a hut").
+- **Techs**, in the graph:
+
+  | Tech           | Taught by                     | Needs          | Lessons |
+  | -------------- | ----------------------------- | -------------- | ------- |
+  | Keeping hens   | Gathering, farming, hunting   | Gardens        | 200     |
+  | Herding cattle | Hunting, farming, taming      | Hens, plots    | 300     |
+  | Taming horses  | Hunting, taming               | Cattle         | 400     |
+  | The plough     | Farming                       | Cattle, hoes   | 200     |
+
+  Keeping animals counts towards the New Stone Age.
+- **Watching.**
+  - The band panel lists a town's herds ("8 hens and 5 cattle (kept in a pen)"), and
+    its pen among its buildings.
+  - Hovering over a tame animal says whose it is ("Cow: cow, 4 years old · grazing ·
+    Ostra's herd of 6"), and over a catcher what they're after or leading home.
+  - The HUD counts livestock beside the wildlife, which it now counts wild only.
+  - The chronicle tells of each town's first animals of a kind, caught, given or traded
+    for, its first pen and plough, and the cattle driven off in raids.
+- **Saves.** Version 11 keeps who keeps each group. In older saves every animal is wild.
+- **Pace on a Medium map** (seeds 1234 and 777, 50 years):
+
+  | Years | What appears                                                          |
+  | ----- | --------------------------------------------------------------------- |
+  | 20    | Keeping hens, learned soon after gardens                              |
+  | 26–28 | The first hens, caught on expeditions, then traded and given to kin   |
+  | 28–32 | Herding cattle; the first cattle, mostly calves caught far afield     |
+  | 31–36 | Taming horses and the plough; the first horses and ploughs; pens      |
+  | 35–45 | The first cattle raids                                                |
+
+  By year 50, 21 to 36 towns keep hens (190 to 290 of them), 20 to 25 keep cattle (75 to
+  125 head) and 15 to 24 keep horses (33 to 67). They have 28 to 66 ploughs, and there
+  are 690 to 1,050 people, against about 400 to 530 at year 30. After year 20 each wild
+  kind kept at least 31 head; in one earlier run wild horses fell to 4 in year 45, to
+  starvation, wolves and then hunters, before newcomers came.
+  Getting there took four fixes along the way:
+  - Before catching became an expedition, no town found wild cattle in reach.
+  - Before keepers fed their herds, most tame cattle starved in late winter.
+  - Before herds taught their towns, no town learned to tame horses within 50 years.
+  - Before towns kept a spare male, kin could seldom give one, and on seed 1234 only 7 of
+    28 towns that knew hens had any.
+- **Performance.** The benchmark's Large map costs about 18.8 ms a day (20.3 after Phase
+  4, within run-to-run noise), but nobody keeps animals in its first two years.
+  - Late in a Medium world (year 45: about 900 people, and 380 of 1,800 animals tame), a
+    day costs about 6.1 ms: 2.4 for the animals, 2.8 for the people and 0.9 for the land.
+  - Tame animals take turns as wild ones do, and cost the same. A town keeps at most a
+    group's worth of each kind, and tame groups breed only up to that; before that cap,
+    spring broods of chicks took the year-45 world to 530 tame animals.
+  - Finding the herds each day's towns tend is one look at the tame animals (0.06 ms).
+  - A Large world late in the game might keep a few thousand tame animals, about 2–3 ms a
+    day more.
+
+### Phase 4c: boats (done)
+
+- Canoes carry people across rivers and lakes and along coasts: to fish further out, to
+  settle across the water, and to trade and raid by water.
+- Rafts first; bigger boats (plank boats, then sail) come with metal tools (Phase 7).
+- Sailing ships and naval combat come later.
+
+As built (see `world/items.gd`, `world/people.gd`, `world/towns.gd`, `world/parties.gd`
+and `world/humans.gd` for the numbers):
+
+- **The water.** Each tile has a region: the land you can walk to from it
+  (`WorldData.regions`, worked out when a world is made or loaded, not saved; -1 for deep
+  water). Without boats a town works, settles, raids and trades only in its own region.
+  - The generator fords any deep water 2 tiles wide or less, so on today's grassland maps
+    nearly all land is one region. Medium seed 1234 has one island of 5 tiles; Large maps
+    had none. Lakes and deep rivers only make long detours.
+  - So boats are mostly for fishing out on the water and for short cuts across it.
+    Crossing to an island works (the smoke test checks it on a strait), but it waits for
+    landscapes with seas and islands. Those are a world generation feature, worth adding
+    when boats grow into sailing.
+- **Rafts** (a new tech, before canoes). Logs lashed together: 3 logs and 3 days' work.
+  - Anyone carrying one can cross deep water. They aren't for fishing.
+  - Taught by fetching wood and fishing; needs axes and baskets; 200 lessons. Rafts count
+    towards the Middle Stone Age.
+  - A town by the water wants one for every three or so of its grown men, until it knows
+    canoes.
+- **Canoes** (the dugouts of Phase 4) now need rafts too, and replace them.
+  - A fisher with a canoe paddles out up to 10 tiles from camp and fishes the water
+    itself. Deep water holds more fish than the shallows a shore fisher reaches. Canoes
+    are carried overland to other lakes and rivers.
+  - A town wants canoes for its fishers (a fifth of its grown-ups), and at least one for
+    every three or so of its grown men.
+- **Who goes by water.**
+  - Anyone carrying a boat, whose paths take the water when it's shorter.
+  - A town with boats ferries its people when it moves camp or splits, and may choose a
+    site across the water. A band that splits across the water takes a boat at least.
+  - A party (raiders, traders, tribute bearers) takes a boat for each member when its
+    destination is across the water, or when there are boats enough for all; only as
+    many raiders go across the water as there are boats. A town needs boats to raid,
+    trade or send tribute across the water.
+- **Places in reach.** Towns now list only places in their own region, plus the water
+  their canoes can fish. Before, workers were sent across lakes they couldn't cross, and
+  turned back.
+- **Saves.** Each town's lessons and tools are saved as one value per tech and per kind
+  of tool. Older saves hold fewer, and load spread out to the current count. Before this
+  fix, saves from before Phase 4 or 4b failed to load, since those phases added techs
+  and tools.
+- **Watching.**
+  - People out on the water are drawn sitting in a canoe or on a raft, paddling or
+    fishing over the side. What people carry is drawn too: bows and spears, fishing rods,
+    nets and traps, baskets, axes, digging sticks, hoes, sickles, ards, a canoe carried
+    overhead and a raft's pole.
+  - Both are overlays from art/gear.png, a row per kind of tool and two for boats afloat,
+    which the shader lays over the person (any sex, skin, age, or a raider). This is how
+    the designer expects carried things to be drawn (2026-11-27): one drawing of each
+    thing, not a sprite for each combination.
+  - Hovering says "fishing in a canoe", "bringing home goods in a canoe", and so on.
+  - The chronicle tells of first rafts and canoes, of bands that settle across the water,
+    and of raids that come over it.
+- **Pace on a Medium map** (seeds 1234 and 777, 40 years):
+  - The first rafts come in years 5–6, and most towns have some by year 10.
+  - The first canoes come in years 14–25, and every town knows them by year 25–35.
+  - By year 30 there are 30–60 canoes, and people spend 1,400–2,800 person-days a year
+    fishing from them.
+  - Population is as it was without boats: 530–730 at year 40.
+- **Performance.**
+  - Working out the regions is one pass over the map: 23 ms on a Small map, 93 on a
+    Medium one and 332 on a Large one. A new world does it while it's made; a loaded one
+    while it gets ready.
+  - A day costs as it did: the benchmark's Large map takes 18.3 ms.
+  - Each step picks the ground a person can cross from what they carry. The shader
+    fetches one more texel for people carrying something.
+
+### Small worlds and big ones (decision 9)
+
+- **Help for small worlds.** A modifier, set on the New World screen or worked out from
+  the map size, that helps species and peoples come through hard times on small maps:
+  - more newcomers for animals that dwindle (they already come back when one dies out);
+  - wandering families joining a people that dwindles;
+  - softer swings in births and deaths.
+- **Art: tools, weapons and dress** (requested 2026-11-26). People's sprites should show
+  what they carry: a basket, a hoe or sickle, a fishing rod, a spear or bow, a canoe on
+  the water. Clothing and armour should change with the ages and differ between peoples.
+  - Carried tools and boats are drawn from Phase 4c on, as overlays laid over people
+    (art/gear.png), not a sprite for each combination: the designer expects overlays
+    (2026-11-27).
+  - Shields, armour, swords and clothing come with Phase 7.
+- **Big worlds.** Larger maps and many more people, which will need:
+  - big towns simulated as a group, with only some of their people shown one by one;
+  - more of the work spread over days;
+  - and in time, moving the busiest loops to native code (GDExtension).
+
+### Phase 5: religion and organisation (done)
+
+- Beliefs drawn from each people's surroundings, rites, shamans, sacred places,
+  festivals, shrines, priests and temples.
+- Faith's effects: cohesion, legitimacy, affinity, splits over faith.
+- Leaders: elders, councils, chiefs and their lines; specialists.
+
+Detailed design (numbers are starting points, to be tuned):
+
+- **New techs**, in the graph. "Living together" is a new way to learn: each month a town
+  gets a lesson for every ten of its people in each tech it teaches.
+
+  | Tech                 | Taught by                              | Needs               | Lessons |
+  | -------------------- | -------------------------------------- | ------------------- | ------- |
+  | Spirits and totems   | Hunting, fishing, gathering, foraging  |                     | 600     |
+  | Shamans              | Living together, hunting               | Spirits             | 200     |
+  | Sacred places        | Living together, gathering             | Spirits             | 250     |
+  | Seasonal festivals   | Living together                        | Sacred places       | 150     |
+  | Shrines              | Living together, building              | Shamans, huts       | 200     |
+  | Priests and temples  | Living together, building              | Shrines, chiefs     | 400     |
+  | Councils             | Living together, trading               | Huts                | 300     |
+  | Chiefs               | Living together, raiding               | Councils, plots     | 400     |
+
+- **Leaders.** Every town has one: a person, named in the panel and the chronicle.
+  - Its rule follows what it knows: the eldest grown-up leads; with councils, a council
+    of elders does (its eldest speaks for it); with chiefs, a chief does, for life.
+  - A chief founds a house ("the house of Tamo"). Children belong to their mother's house,
+    so the line runs through the chief's sisters and daughters, as it did in many chiefdoms.
+    The heir is the eldest grown member of the house in the town. With no heir, a new house
+    takes over, or, when legitimacy is low, the town splits over it.
+  - A leader's temperament comes from who they are:
+    - bold: raids more, goes to war sooner;
+    - cautious: raids less, makes peace sooner;
+    - generous: shares more with kin;
+    - pious: builds shrines, standing stones and temples first, and spreads the faith;
+    - proud: never submits as a vassal, rebels sooner;
+    - wise: learns faster.
+  - A council tempers its leader (fewer raids). Chiefs lead their raiders, who fight a
+    tenth harder. Chiefs and shamans don't do the everyday work, and are drawn with their
+    insignia (overlays, as the gear is).
+- **Legitimacy** (0 to 100): how far a town accepts its rule. It drifts each month
+  towards a level set by:
+  - its rule (elders 60, a council 65, a chief 50);
+  - a shaman or priest of its faith (+10), a shrine (+5) or temple (+15);
+  - a chief's years in power (up to +10);
+  - hunger (down to -30), and paying tribute (-10).
+
+  Won raids raise it and lost ones lower it. Low legitimacy lets hunger split a town (the
+  chance of a quarrel split is 1 - legitimacy/100 a month), makes a chief's death a crisis,
+  and makes its vassals rebel sooner.
+- **Faiths.** A faith is born when a town learns about spirits and totems, unless kin or a
+  teacher already has one, which it then takes up.
+  - Its spirit comes from what the town lives with: the deer mother for hunters, the wolf
+    father where wolves are many, the spirit of the waters by lakes and rivers, the
+    mountain, the old forest, the earth mother for farmers, the great bull or the horse lord
+    for herders, the sun, or the ancestors.
+  - It has a name in its people's language ("Kesha, the Deer Mother"), and two tenets: one
+    from its spirit, one at random:
+    - war: raids more;
+    - peace: raids less;
+    - the hunt: hunts succeed more;
+    - the harvest: reaping gives more;
+    - the waters: fishing catches more;
+    - kinship: shares more with kin;
+    - zeal: dislikes other faiths, and spreads faster;
+    - openness: learns from strangers faster.
+- **Faith between towns.**
+  - Towns of the same faith like each other more (+20), and a zealous town dislikes other
+    faiths (-15).
+  - Faiths spread between towns that know each other: each month a town may take up the
+    faith pulling hardest on it, weighed by kin, trade, overlords and allies, against its
+    own faith's hold (its shaman, shrine or temple, and its neighbours of the same faith).
+  - A band that splits in a quarrel may break away into a new faith (a schism).
+- **Shamans** (then priests): each town that knows shamans has one, chosen when it needs
+  one. Illness strikes its people less often (×0.85), and the shaman strengthens the
+  town's hold on its faith.
+- **Sacred places, shrines and temples**, new buildings with their own sprites:
+  - standing stones at a sacred spot a few tiles from camp (a hilltop, a lakeside);
+  - a shrine (a carved post under a canopy) in the camp;
+  - a temple (a timber hall on stone) in a village.
+- **Festivals.** At midsummer and after the harvest, a town with standing stones or a
+  shrine hosts a festival. Towns of its faith within 30 tiles send a few people (a new
+  kind of party), who walk there, feast and go home: host and guests like each other more,
+  and now and then a guest marries into the host town.
+- **Watching.**
+  - The band panel names the leader, their temperament, house and legitimacy, the faith
+    with its tenets and following, and the shaman.
+  - Hovering over a person says "chief of Ostra" or "shaman".
+  - The HUD counts the faiths.
+  - The chronicle tells of new faiths, conversions and schisms, chiefs and their
+    successions and crises, first shrines, stones and temples, and the first festival at
+    each host.
+- **Drawing buildings.** Each tile's feature code is full (32 of 32). Buildings move to a
+  structure texture of their own, a byte a tile, leaving room for Phase 7's buildings.
+- **Saves.** Version 12 keeps each town's leader, legitimacy, faith and shaman, each
+  person's house, and the faiths and houses. Older saves start with the eldest as leader
+  and no faiths, which come as towns learn.
+- **Performance.** The faith and leadership checks run once a town-month, over the towns
+  it knows. Successions look through a town's people only when a leader or shaman dies.
+
+As built (see `world/leaders.gd` and `world/faiths.gd`, with changes in `world/towns.gd`,
+`world/people.gd`, `world/diplomacy.gd`, `world/relations.gd` and `world/parties.gd`):
+
+- **Techs** as in the table. "Living together" teaches a lesson a month for every ten of
+  a town's people (`Humans.PEOPLE_PER_LESSON`).
+- **Leaders** as designed, with these details:
+  - The shaman is a pious grown-up if there is one, or else the eldest woman, or the
+    eldest grown-up, and never the chief. Once the town knows priests, the panel calls
+    the shaman its priest.
+  - A pious leader also raises legitimacy (+5), and pulls other towns towards their faith
+    (×1.5).
+  - A chief's death with no heir splits the town only when legitimacy is under 40 and the
+    town is big enough to split when hungry (20 people).
+  - Under elders or a council the leader still works; chiefs and shamans don't.
+- **Houses.** The 50-year runs showed a flaw in the design. Children take their mother's
+  house, so a house founded by a man ended with him.
+  - On seed 1234 that made 11 new houses against 6 heirs, and by year 50 only 34 people
+    belonged to any of its 31 houses.
+  - Now a chief who's a man takes a wife into his house when he founds or inherits it:
+    the woman of his town nearest 20 who can still have children, of no house if he can.
+    Her children carry the house on, and she is often his heir.
+- **Faiths** as designed, with these details:
+  - A faith's name is its deity, named in its people's language, and its spirit ("Iadu,
+    the Old Forest").
+  - Each month a town of a faith weighs the pull of each other faith against its own
+    faith's hold.
+    - The pull is the sum over the towns it knows of that faith: 1 each, times 2 for kin,
+      1.5 for a trading partner, 3 for its overlord, 1.5 for an ally, 1.5 for a shrine or
+      temple there, 1.5 for a zealous faith and 1.5 for a pious leader.
+    - The hold is 3, plus 1 for a shaman, 2 for a shrine and 4 for a temple, plus the same
+      weights for each town it knows of its own faith.
+    - When the strongest pull is more than the hold, the town may turn, with a chance of
+      up to 15% a month.
+  - A band that splits in a quarrel breaks away 30% of the time. The new faith keeps the
+    old spirit under a new name, and picks its tenets afresh.
+  - A faith and the one it broke away from pull on each other's towns at 0.3 of the usual
+    weight. Without that, 3 of 4 schisms in the test runs rejoined the old faith within
+    two years, pulled back by kin. A town that does rejoin "returned to the faith of" it.
+- **Festivals.**
+  - They come in months 4 and 7, at hosts with standing stones, a shrine or a temple.
+    The towns of the host's faith within 30 tiles that aren't at war with it each send 2
+    people.
+  - Each visit adds +10 "feasted together" (to +20, halving in 3 years). 30% of the time
+    a guest aged 16 to 30 stays and joins the host.
+- **Buildings.**
+  - A shrine takes 4 wood and 6 days. Standing stones take 15 stone and 20 days, 3–7
+    tiles from camp, on a hill if there is one, or else by water. A temple, in a village
+    only, takes 12 wood, 12 stone, 6 clay and 30 days.
+  - A pious leader builds them first; otherwise they come after the pen.
+- **Drawing.**
+  - Buildings are drawn from a structure texture (`WorldData.structure`, a byte a tile),
+    which frees the tile code's feature bits.
+  - Chiefs and shamans wear overlays, as the gear is drawn: a chief a feathered headband
+    and a red mantle, a shaman a feathered staff.
+  - Hovering says "Viania, a woman, chief of Wuwiarvai". The band panel names the leader
+    ("Led by Viania, 53, a wise chief of the house of Viania · legitimacy 90%") and the
+    faith ("Faith: Iadu, the Old Forest (Nianair; 6 towns) · holds to the hunt and the
+    harvest · priest Iashor, 25").
+- **Saves** (version 12) as designed. Older saves load with leaders chosen afresh, and
+  with no faiths until towns learn of the spirits.
+- **Tests.** 16 new smoke-test checks, 198 in all.
+- **Pace on a Medium map** (seeds 1234 and 777 to year 50; 4242 and 99 to year 40):
+  - The first faiths begin in years 2–3, about one per people by year 5.
+  - Most towns have a shaman by years 10–15.
+  - The first shrines and standing stones come in years 12–15, and the first festivals in
+    years 13–16. By year 50 there are 10–15 shrines, 12–15 rings of stones and 4–5
+    temples among 22–29 towns.
+  - Councils come from years 17–20 and the first chiefs in years 33–34. By year 50 nearly
+    every town follows a chief.
+  - Legitimacy averages 68–77.
+  - At year 50 there are 4 to 8 faiths, the biggest followed by 9–10 towns. Conversions
+    are rare, about one in 50 years. Schisms number 0–5.
+  - Houses at year 50: 29–46 founded, of which 12–23 have two or more living members; the
+    largest has 13. Chiefs were followed by an heir of their house 9–12 times, and by a
+    new house 7–8 times. No town split over a succession.
+  - Population is much as after Phase 4c: 511–786 at year 40 across the four seeds
+    (527–728 after Phase 4c), and 746 and 874 at year 50.
+  - Where a breakaway faith lasts, the world can go another way. On seed 777, towns of
+    several faiths went hungrier for a decade after its schism of year 6 lasted (99 deaths
+    from hunger in years 7–17, against 66 when the band rejoined the old faith). The world
+    had 874 people at year 50 rather than 1,018. Seeds without a lasting schism were
+    unchanged.
+- **Performance.**
+  - The benchmark's Large map costs 18.4 ms a day (18.3 before).
+  - Rule and faith run once a town-month and cost about 11 µs a town, 0.007 ms a day for
+    20 towns.
+  - Choosing a new faith's spirit looks over the land around the town (0.27 ms), but only
+    when a faith begins.
+
+### Phase 6: hardship (disease, famine and weather) (done)
+
+Added at the designer's request, 2026-11-26.
+
+- **Weather.** Each year and region has its weather. Most years are ordinary.
+  - **Droughts** slow plant growth, forage and crops, and shrink shallow water.
+  - **Floods** cover riverside and lakeside land for a while, spoiling crops and stores
+    and sweeping away buildings. They leave the soil more fertile.
+  - Hard winters burn more firewood and bring more illness.
+  - The map shows dry and flooded land, and the chronicle tells of bad years.
+- **Famine.** When harvests fail, or a region's food runs out, the chronicle tells of a
+  famine. Hunger deaths rise, bands move or raid for food, and kin and allies share.
+  Farming peoples with stores and trade come through better.
+- **Disease.** Outbreaks start among crowded or hungry people and spread by contact:
+  within a town, and between towns along trade, tribute and raids. Big settlements and
+  herds (diseases passed from animals) make it worse. Survivors gain some protection.
+  Later techs (herbal remedies, then sanitation) and faith (Phase 5) help. Epidemics
+  go in the chronicle.
+- Weather, disease and famine feed into the rest: they weaken towns, which invites
+  raids, and they stir unrest, rebellion and religious change.
+
+Detailed design (numbers are starting points, to be tuned):
+
+- **Weather systems.** Each spring a few weather systems settle over the map for the
+  year (`world/weather.gd`): soft-edged patches 90–170 tiles across on a Medium map,
+  scaled with the map's size.
+  - About 2.5 a year: a drought (4 in 10), a wet year (3.5 in 10) or a hard winter (2.5 in
+    10, over a wider patch), each with a strength from 0.5 to 1.
+  - Any one place has a bad year about one year in six: a drought about every 20 years, a
+    wet year as often, and a hard winter about every 14.
+  - They come from the world's seed and the year, so they aren't saved, and a world
+    always has the same weather.
+  - For the simulation, each year's weather is laid on a coarse grid (16 tiles a square),
+    so looking it up costs a few steps.
+- **Droughts**, at strength s:
+  - wild food plants and crops ripen with 1 - 0.6s of their food, and fields beside a
+    ditch lose only a quarter as much;
+  - grass and leaves hold 1 - 0.6s of their forage, for grazing animals and foragers
+    alike;
+  - the shallows hold 1 - 0.5s of their fish;
+  - in a strong drought (s of 0.5 or more), streams and ponds shrink: a camp more than 1
+    tile from water has none, unless it has a well, and must move or go thirsty.
+- **Wet years and floods.** Plants grow a little better (forage, wild food and crops
+  ×1 + 0.15s). In mid-spring the rivers and lakes flood the low land beside them (land 1
+  tile from water, not hills) inside the wet patch, for a month:
+  - the crops there are lost, and nobody works there until the water goes down;
+  - huts, drying racks, storage pits and wells there are damaged, to be repaired;
+  - a town whose fire is flooded loses a third of its stores;
+  - when the water goes down, it leaves silt: the soil there gains 0.15s of fertility.
+  - The floodplain is listed while the map's distances to water are worked out, and the
+    flood spreads over its first ten days, a share of the floodplain a day, so no day has
+    much to do.
+- **Hard winters**: in the winter months, towns burn 1 + 0.6s times the firewood, and fall
+  ill 1 + s times as often. In any winter, a town out of firewood falls ill twice as
+  often (cold).
+- **Famine.** A town whose people have had less than 60% of their meals lately is in
+  famine. The chronicle tells of it, and of what brought it on: "Famine struck Ostra after
+  the drought." Allies now share food as kin do, when kin can't. Hunger deaths, moving,
+  raiding for food and kin sharing already follow from hunger.
+- **Disease.** Four sicknesses, which spread from person to person within a town and
+  between towns along the parties they send: raiders, traders, tribute bearers and
+  festival-goers.
+
+  | Sickness              | A day's spread | Days ill | Dies of it (grown) | Afterwards     | Breaks out                                   |
+  | --------------------- | -------------- | -------- | ------------------ | -------------- | -------------------------------------------- |
+  | The coughing sickness | 0.30           | 10       | 2%                 | Immune for life | Anywhere, more in winter and in big towns   |
+  | The flux              | 0.25           | 8        | 4%                 | No immunity    | Hungry or crowded camps, villages, floods    |
+  | The spotted fever     | 0.35           | 14       | 25%                | Immune for life | Rarely, where cattle are kept               |
+  | The marsh fever       | 0.12           | 20       | 3%                 | No immunity    | Camps by the water, in summer and wet years  |
+
+  - A day's spread: each sick person passes it to that many people a day among a town
+    that has none immune. So the coughing sickness reaches about 3 more people per sick
+    person, the spotted fever about 5, and the others about 2.
+  - Babies die of it four times as often as grown-ups, children twice and elders three
+    times; hungry people half as often again. A shaman cuts deaths to 0.85 of that, and
+    herbal remedies to 0.7.
+  - Survivors of the coughing sickness and the spotted fever are immune for life, so these
+    come back once a generation has grown up without them.
+  - The sick don't work, go on parties or fight. They're drawn pale and sickly, and
+    hovering says "sick with the spotted fever".
+  - When a party does its business, its sick pass the sickness to the people there, and it
+    may bring the host town's sickness home.
+  - An outbreak ends when nobody is sick. The chronicle tells where it broke out, where it
+    spread and with whom, and how many it killed.
+- **New techs:**
+
+  | Tech                         | Taught by                              | Needs           | Lessons |
+  | ---------------------------- | -------------------------------------- | --------------- | ------- |
+  | Herbal remedies              | Gathering, foraging, nursing the sick  | Shamans         | 300     |
+  | Clean camps (latrines, wells) | Living together, building             | Herbal remedies, wells | 400 |
+
+  - Herbal remedies: deaths from sickness ×0.7, and everyday illness ×0.85.
+  - Clean camps: the flux breaks out 0.3 times as often and spreads half as fast, and
+    everyday illness in villages ×0.85.
+  - Nursing: each month, a town with sick people gets a lesson of herbal remedies for each.
+- **Hard times shake the rest:**
+  - the sick don't fight, so an epidemic leaves a town open to raids (its strength counts
+    only the well);
+  - a town in famine or an epidemic holds to its faith half as firmly, so it may turn to
+    another, and with a chance of 1 in 100 a month a prophet among them breaks away into
+    a new faith;
+  - an epidemic lowers legitimacy (-10 while it lasts), as hunger does, so towns split
+    more readily, and vassals rebel when their overlord is weakened.
+- **Watching.**
+  - The map tints land in a drought towards straw, lays deeper snow in a hard winter, and
+    draws floodwater over flooded tiles.
+  - Hovering over a tile says "drought this year", "flooded" or "hard winter"; the band
+    panel names the weather at its camp, any sickness (how many are sick and have died)
+    and famine; the HUD counts the bands with sickness.
+  - The chronicle tells of droughts, floods and hard winters that reach towns, of floods
+    that damage camps, of famines, and of outbreaks.
+- **Saves.** Version 13 keeps each person's sickness (and the day they get better) and
+  immunities, and each town's outbreak (its sickness, when it began and its dead). The
+  weather isn't saved: it comes from the seed. A flood is redrawn when a world loads
+  part-way through one.
+- **Performance.** Weather is worked out once a year, on a grid. Animals look it up once a
+  turn as they eat, crops as they ripen. A person's turn checks for sickness only when they
+  or their town are sick. Outbreaks are checked once a town-month.
+
+As built (see `world/weather.gd` and `world/diseases.gd`, with changes in
+`world/world_simulation.gd`, `world/wildlife.gd`, `world/towns.gd`, `world/people.gd`,
+`world/parties.gd`, `world/diplomacy.gd`, `world/leaders.gd` and `world/faiths.gd`). The
+design held, with these changes from the first runs (Medium, seed 1234):
+
+- **Weather.** The first year is always calm, so new bands find their feet. Droughts cut
+  plants by 0.5s, not 0.6s: at 0.6s, the hunter-gatherer bands of the first decades
+  starved through every drought, and the world was 25% smaller at year 20.
+- **Thirst in a drought.** At first, a camp whose water shrank back lost a quarter of its
+  people a month (the rule for a camp with no water at all): 15 died in one year. Now a
+  band in that state looks for a camp nearer water, and a homestead or village fetches
+  water from further, losing 2% of its people a month to thirst until the rains return.
+- **Floods** cover the floodplain, the land a step from water: 100–560 tiles in a wet
+  spring on a Medium map. They read as a band of water along the shore.
+- **Famine** is a ration under 45%, not 60%. At 60%, the hunger of young bands between
+  seasons was told as famine 34 times in 22 years. Now the chronicle tells of a famine
+  only with a cause (a drought, floods, a hard winter or sickness), or when three or more
+  bands of a people starve together: 8 times in 40 years.
+- **Immunity.** With no immunity at all, the flux and the marsh fever never burned out:
+  those who got better caught them again, and one outbreak lasted a year and killed 14.
+  Now everyone who gets better is immune while it lasts, and for the flux and the marsh
+  fever that immunity ends once it has passed from their town.
+- **The spotted fever** kills 15% of those who catch it, not 25%: at 25% it would empty
+  a third of a town that had never had it.
+- **Prophets** arise with a chance of 1 in 200 a month in hard times, not 1 in 100.
+- **Tests.** 12 new smoke-test checks, 210 in all.
+- **Pace on a Medium map** (seed 1234):
+  - Population tracks Phase 5 for 20 years (278 against 279) and ends 12% lower at year
+    40 (452 against 511).
+  - About 2.8 weather systems a year. Famine was told 8 times in 40 years, each with its
+    cause. 35 outbreaks broke out in 40 years, most of them small; one in a few spreads
+    to other bands along trade.
+  - The first towns learn herbal remedies in years 7–12, and clean camps spread from year
+    35 or so.
+  - Over the long run hardship slows growth, but doesn't stop it (see "Long runs" below).
+- **Performance.**
+  - The benchmark's Large map costs 19.5 ms a day, 6% more than after Phase 5 (18.4).
+    Most of that is the weather lookups made as animals eat and people forage and fish.
+    The lookups are inlined, because a GDScript call costs more than the sum it does.
+  - On the same 100-year-old world (4,674 people), a day costs 22.2 ms against Phase 5's
+    20.6.
+  - Each town's monthly sickness check costs about 20 µs. Weather is worked out once a
+    year, and the floods spread over ten days.
+
+### Phase 7: metals, weapons and armour (done)
+
+Asked for by the designer (2026-11-27): bows, shields, armour, swords and fishing should
+all show. Bows and fishing gear already do (Phase 4c); the rest need metal and war.
+
+- **Metals.** Ore on the map (copper, tin, later iron) and smelting it. Copper and bronze
+  tools and weapons follow, and plank boats, then sail.
+- **War gear as items**, made and kept like tools (decision 5), that a town's fighters
+  carry and that count in a fight (Diplomacy's arms). Hide and wicker shields come
+  first; then bronze spearheads, axes and swords; leather, then bronze armour. Raiders
+  carry their own weapons, instead of the one spear every raider has now.
+- **Clothing.** Each people dresses in its own colours and cut, and dress changes with
+  the ages: hides, then woven wool and linen, then dyed cloth.
+- **Sprites as overlays** (art/gear.png and more like it), laid over people, so that one
+  drawing of a shield or a sword serves every person. Clothing as an overlay or a tint
+  over the body.
+
+Detailed design (numbers are starting points, to be tuned). Plank boats and sail move to
+Phase 8, with the navies they're for.
+
+- **Ore on the map.** The generator lays deposits of 2–6 tiles each:
+  - copper, in hills and mountains (about 12 deposits per 100,000 tiles);
+  - tin, rarer, in mountains (about 3);
+  - iron, commonest, in hills and in low wet ground by water (bog iron, about 15).
+
+  Each ore tile holds 200 loads and is spent once they're dug, leaving bare rock.
+  Outcrops are drawn on the map: green-stained rock for copper, dark rock with glints
+  for tin, rust-red earth for iron. Hovering says "copper ore (150 loads left)". Ore under
+  trees is there, but hidden.
+- **Mining and smelting.**
+  - A town that knows a metal sends **miners** (a new job) to ore within 14 tiles of
+    camp, as it sends quarriers for stone, when it needs that metal and has a smelter.
+    They dig for a few days and carry the ore home.
+  - A **smelter** (a furnace of stone and clay) stands in the camp. Ore is smelted as it
+    comes home, burning two logs of charcoal for each load. A load of ore makes a bar of
+    copper, tin or iron.
+  - Each town keeps bars of copper, tin and iron. Bronze is cast as it's needed: three
+    parts copper to one of tin.
+- **New techs**, in the graph:
+
+  | Tech              | Taught by                               | Needs                     | Lessons |
+  | ----------------- | --------------------------------------- | ------------------------- | ------- |
+  | Copper working    | Quarrying, digging clay, making tools   | Pottery, axes             | 400     |
+  | Bronze casting    | Mining, making tools                    | Copper working            | 500     |
+  | Iron working      | Mining, making tools                    | Bronze casting            | 1,000   |
+  | Shields           | Raiding, hunting                        | Spears, baskets           | 200     |
+  | Armour            | Raiding, making tools                   | Shields, chiefs           | 300     |
+  | Swords            | Raiding, making tools                   | Bronze casting            | 300     |
+  | Weaving           | Farming, gathering, living together     | Plots                     | 300     |
+  | Dyeing            | Gathering, making tools                 | Weaving                   | 250     |
+
+  The ages follow: the Copper Age, the Bronze Age and the Iron Age, each a label for what
+  a town knows (decision 2).
+- **Metal tools.** A town with bars makes its axes, hoes, sickles, ploughs and spears of
+  the best metal it knows: copper, then bronze, then iron.
+  - Metal tools work better: ×1.25 for copper, ×1.4 for bronze, ×1.5 for iron. Axes cut
+    more, hoes and ploughs sow more, sickles reap faster, and spears fight harder.
+  - They wear out at 0.4 times the rate of stone.
+  - A tool of copper or iron takes a bar, and one of bronze three quarters of a bar of
+    copper and a quarter of tin.
+  - Each town counts how many of each kind of tool are metal. Workers take a metal tool
+    when one is free, and a person carries one tool, metal or not.
+- **War gear**, new items made and kept like tools (decision 5):
+  - **shields** of wicker and hide (wood);
+  - **swords**, of bronze or iron (a bar);
+  - **armour**: hardened leather (wood and work) at first, then bronze or iron scales
+    (a bar) once the town knows the metal.
+
+  A town wants a shield and armour for two in five of its grown men, and a sword for a
+  third of them; for all of them while it's at war.
+- **Warriors carry their kit.** Raiders take it from the stock as they set out: the
+  best weapon there is (a sword, a metal spear, then a spear, or a club if none), a shield
+  and armour. It comes home with them and may wear out, or is lost with them if they
+  fall.
+  - In a fight, each raider counts by their kit: spear ×1.3, sword ×1.6 (each more with a
+    better metal), shield ×1.15, armour ×1.2 (leather) or ×1.4 (metal).
+  - Shields and armour also cut a fighter's chance of dying: ×0.8 for a shield, ×0.75 for
+    leather and ×0.55 for metal.
+  - Defenders count by their town's stock, shared out best first.
+- **Clothing.** Each people has its own colours. A town dresses in hides at first, in
+  undyed wool and linen once it knows weaving, and in its people's colours once it knows
+  dyeing. The people sprites keep their hide colours, and the shader recolours them.
+- **Drawing.**
+  - gear.png gets rows for shields, swords, leather and metal armour, and iron swords.
+    Warriors' base sprites keep their ochre war paint but lose the spear they were drawn
+    with, so their weapons are overlays like the rest.
+  - Each person gets a second texel in the people layer's data, holding their armour,
+    shield and clothing colour. Animals don't use it.
+- **Watching.** The band panel lists the town's bars of metal and its war gear (with how
+  much is metal), the hover names ore and the outcrop's loads, and the chronicle tells of
+  a town's first smelter, first metal tools and first swords and armour, and when its
+  ore runs out.
+- **Saves.** Version 14 keeps the ore on each tile and the loads left, each town's bars and
+  metal tools, and each person's kit. Older saves get ore laid on their land as a new
+  world would, from their seed.
+- **Performance.** Mining is a job like quarrying. Kit is handled only when parties set out
+  and come home. The shader fetches one more texel for people, and up to two more overlay
+  pixels.
+
+As built (see `world/items.gd`, `world/towns.gd`, `world/people.gd`,
+`world/diplomacy.gd`, `world/world_generator.gd`, `scenes/world/people_layer.gd` and
+`scenes/world/animals.gdshader`). The design held, with these changes from the first long
+runs (Medium, seed 1234):
+
+- **More ore, and longer trips to it.** With the first numbers, no town had ore within
+  reach: the nearest lay 20–89 tiles from each camp, mostly in hills far from the
+  lowland villages.
+  - Deposits are now 30 copper, 6 tin and 40 iron for every 100,000 tiles.
+  - Miners go up to 40 tiles from camp, as taming parties go far. Each town finds its ore
+    in the world's list of ore tiles (`WorldData.ore_tiles`), not by looking over the map.
+  - A miner digs two loads a turn and carries four home.
+- **Felling.** The probe found villages starved of wood. Most had trees in reach with only
+  1–15 logs of deadwood to spare, and none in store, so they couldn't build huts or a
+  smelter, let alone burn charcoal.
+  - Now a homestead or village with less than two logs of deadwood a head in reach fells
+    standing trees, clearing the woods about it. They seed back slowly from the woods'
+    edge.
+  - Smelting burns one log of charcoal a load, not two.
+- **A band that splits takes its share of the metal tools and bars.** The fast forward's
+  bookkeeping checks found this: a band that split kept counting its metal tools while
+  giving some of its tools away ("Showaifon has 4 metal axes of 3").
+- **Not done:** the chronicle doesn't tell when ore runs out. A line for each spent tile
+  would flood it.
+- **Tests.** 8 new smoke-test checks, 221 in all.
+- **Pace on a Medium map** (seed 1234, 150 years):
+  - Weaving spreads from year 23, dyeing from year 35, and copper working from year 48,
+    taught on to most towns within ten years.
+  - The first smelter is built in year 57, the first copper tool made in year 69 and the
+    first bronze sword in year 82. Every town is in the Bronze Age by about year 90 and
+    the Iron Age by year 121.
+  - By year 120, 23 towns had made shields, 20 armour, and 17 had smelters.
+  - Knowledge spreads faster than metal does: most towns know bronze long before they
+    have bars, since few have copper and tin both within reach. Trade in metal (Phase 8)
+    would carry it further.
+- **Performance.**
+  - The benchmark's Large map costs about 21.7 ms a day, against 19.5 after Phase 6.
+    Split by stage at year 2, the animals take 11.2 ms, the land 4.2 and the people 4.9.
+    The people took about 4.2 before Phases 5–7, whose bookkeeping (tools lent and
+    returned with their metal, kit, sickness and weather checks) runs on every trip.
+  - Towns look for ore only once they work a metal, and only in the rows of the world's
+    list within reach. Only homesteads and villages, which can fell, add up their
+    deadwood.
+  - Making a Large world takes about 0.3 s longer, laying its ore; hills, mountains and
+    wet ground are found with the arrays' own searches.
+  - Late on, a Medium world of 5,000 people in year 120 costs about 18 ms a day: the same
+    as before for its size.
+
+### Phase 8: states, armies, forts and castles (done)
+
+What the designer wants worlds to grow into (2026-11-27): several civilizations
+competing, fielding armies and navies, and building forts and castles. The designer said
+to go ahead on 2026-11-27, and while it was being built asked (the same day) for units
+standing on castle walls, towers on the walls, buildings that advance with the ages, and
+siege technology to break walls. It's split in two:
+
+- **Phase 8 (now):** kingdoms with capitals, vassals and borders; armies raised from a
+  realm's towns that march, fight battles and lay sieges; palisades, stone walls with
+  towers, and castles; siege engines; buildings of each age; conquest.
+- **Phase 8b (done):** roads, towns and gates, asked for once Phase 8 was done (see
+  below).
+- **Phase 8c (done):** work, leisure and unrest, asked for after Phase 8b (see below).
+- **Phase 8d (done):** forestry and the living land, asked for after Phase 8c (see below).
+- **Phase 8e (done):** eras, asked for after Phase 8d (see below).
+- **Phase 8f (done):** arms of quality, asked for after Phase 8e (see below).
+- **Phase 8g (done):** fuel and light, asked for after Phase 8f (see below).
+- **Phase 8h (in progress):** navies. Plank boats and then sail, seas and islands in world
+  generation, fleets carrying armies, and fighting on the water. Seas, and ships and ports,
+  are done.
+- **Phase 8i (done):** barns and mills, asked for during Phase 8h and taken ahead of its
+  ships (see below).
+- **Phase 8j (done):** buildings that take up their tile, asked for during Phase 8i (see
+  below).
+- **Phase 8k (done):** building styles, asked for with Phase 8j (see below). Then back to
+  Phase 8h's ships.
+
+Detailed design (numbers are starting points, to be tuned):
+
+- **Techs.** Five new ones:
+
+  | Tech | Needs | Taught by | What it brings |
+  | ---- | ----- | --------- | -------------- |
+  | Palisades | polished axes, chiefs | building, raiding, war | a palisade round a village |
+  | Siege craft | palisades | raiding, war, building, making tools | ladders (walls count for half as much against its armies) and rams |
+  | Masonry | palisades, copper working | living together, quarrying, building, mining | stone walls, a keep (the castle), stone houses and temples |
+  | Kingship | chiefs, bronze casting | bearing tribute, war | proclaiming a kingdom |
+  | Siege engines | siege craft, bronze casting | war, making tools, building | catapults |
+
+- **Walls.** A town's wall runs along the outer edges of the ring of tiles two steps
+  from its fire, so it encloses the fire, the huts and the other buildings, and the
+  fields (three or more steps out) lie outside. Edges by water are left open: the water
+  is the wall there.
+  - The map keeps walls by tile (`WorldData.walls`, a byte a tile): which of the tile's
+    six edges have a wall, whether it's stone, and whether it's breached. Walls drawn
+    along hexagon edges take no tiles from huts or fields. They're drawn standing up: a
+    palisade of sharpened stakes, or grey stone walls with battlements. Each corner of
+    the walls has a tower (a wooden lookout on a palisade), and the near side has a gate
+    between two towers.
+  - **Who builds.** A village of at least 30 people that knows palisades builds one when
+    it feels threatened: at war, raided within memory (a "raided us" grudge), ruling
+    vassals, or big (60 or more). Once it knows masonry, a village of 50 or more (or an
+    overlord) puts up stone walls in place of its palisade, and a realm's capital then
+    raises a stone **keep**: the castle.
+  - **Cost.** A palisade: 30 wood, 40 days of work. Stone walls: 80 stone, 6 wood, 10
+    clay, 80 days. A keep: 50 stone, 15 wood, 10 clay, 60 days. The work site stands on a
+    free tile of the ring, or just outside it.
+  - **In a fight**, the defenders of a walled town count 1.6 times as strong behind a
+    palisade and 2.5 times behind stone walls, and 1.2 times more with a keep. Against
+    attackers who know siege craft, the walls' advantage is halved. Breached walls (a
+    third or more of their length) count for nothing until repaired. So raids on walled
+    towns mostly stop; it takes an army.
+  - **Damage.** Storming a town breaches 40% of its walls, which it mends as it repairs
+    burned huts (half the cost). An abandoned town's walls stay on the map, broken.
+  - **The watch.** A walled town keeps a few armed men on its walls in peacetime: each man
+    it finds work for goes on watch with a 3% chance, for six turns. Under siege all its
+    men man them.
+- **Buildings of each age.** Dwellings follow a town's age: huts, then timber houses
+  (daub between posts, thatched) once it works bronze, then stone houses with tiled roofs
+  once it knows masonry (with stone near camp). It builds new dwellings in the newest
+  style, and rebuilds its old ones one at a time; and a temple is rebuilt in stone. A
+  burned house is rebuilt as the town now builds. Houses shelter as huts do.
+- **Realms and kingdoms.** A realm is a town with no overlord and its vassals (a vassal
+  of a vassal pays the capital instead, so a realm is never deeper). Its capital rules it.
+  - A capital ruled by a chief that knows kingship and has at least three vassals
+    proclaims a **kingdom**, named after it ("the Kingdom of Ostra"). Its chief is crowned
+    king or queen, and its legitimacy rises by 10.
+  - A kingdom ends when its capital submits to another realm, or is no more.
+  - When a realm's capital falls to another realm's army, its vassals pass to the victor,
+    so realms grow into empires by conquest, and shrink again by rebellion. A town taken
+    by an army won't rebel for 10 years.
+  - A realm's strength in war (deciding on war, and an army's odds) counts half the
+    strength of each of its vassals.
+  - **Tribute demanded.** A chief whose realm is twice as strong as an independent
+    neighbour's (within 40 tiles) demands tribute of it: 8% a month, more for a bold chief.
+    It submits if it's under 30% of the chief's strength or likes the chief (30 or more),
+    unless its leader is proud; otherwise it refuses, and the chief goes to war. This is
+    how chiefdoms grow into realms.
+  - **Border wars.** A kingdom at least 1.2 times as strong as a rival realm nearby
+    (capital within 60 tiles) that it feels less than 10 about may go to war over the
+    land between them: 2% a month.
+- **Borders.** The map shows each realm's land: every town claims the tiles within 4 to
+  12 tiles of its fire (round, and more for bigger towns), the nearest town's claim
+  winning, and a realm's land is its towns' claims. A line in the realm's colour runs
+  round it (not along water), and its land is lightly tinted. Borders are a view
+  (B shows or hides them), worked out from the towns each month, and not saved.
+- **Armies.** A realm at war raises an army to take an enemy town, instead of raiding,
+  once it's ruled by a chief and can field at least 15 fighters.
+  - **Muster.** The capital sends 70% of its men at camp, and each vassal within 60
+    steps of the target half of its men, unless it resents its overlord too much (an
+    affinity of -30 or worse), when it refuses. Each fighter carries their own town's
+    weapons, shields and armour.
+  - **Target.** The enemy town (one of the enemy's realm, within 60 steps) with the best
+    odds, the most food and the nearest. An army marches only if its strength in the
+    field is at least half again the town's.
+  - **The march.** Fighters walk straight from their own towns to posts in a ring four
+    steps out from the target's fire. Once half have arrived, the army acts.
+  - **Battle.** An unwalled town fights in the field: all its grown-ups near camp, and
+    any army of its realm there. Each side's strength is its fighters' kit, food and
+    leadership, as in raids, without the raiders' surprise. Losers die more than
+    winners. If the army wins, the town falls; if not, the army goes home.
+  - **Siege.** A walled town shuts its gates: its people stay inside, eating its stores,
+    and its grown men **man the walls** (two to each stretch), armed from its stock, and
+    drawn standing on top of them. Every five days of the siege:
+    - **siege engines** batter the walls. After 10 days an army that knows siege craft
+      brings up rams (one, and one more for every 25 soldiers, up to three) just outside
+      the walls; one that knows siege engines sets up two catapults among its posts. Each
+      breaks down a stretch of wall with a chance of 30% (rams) or 50% (catapults)
+      against a palisade, and 15% or 30% against stone. They're drawn on the map, and
+      broken up when the army goes;
+    - the army **storms** the walls if its odds against the defenders, walls and all,
+      are at least 60% (once the walls are breached, they count for nothing). A storm is
+      a battle that kills more on both sides; a won storm takes the town and breaches its
+      walls;
+    - the defenders **sally** out if their odds in the field are at least 60%;
+    - a starving town (its stores gone and its ration under half) **surrenders**;
+    - camp sickness: the flux may break out among the besiegers (2% a check).
+
+    The army gives up after 180 days, or once it's down to 40% of its starting strength.
+  - **Relief.** A realm with a town under siege may raise an army to relieve it, which
+    fights a battle with the besiegers when it arrives.
+  - **A town falls.** The victors carry off food and burn a building or two. A small
+    town is taken in, as now. A bigger one becomes the victor's vassal. If it was the
+    enemy's capital, the war ends and the enemy's vassals pass to the victor.
+  - The army then goes home. A realm has one army in the field at a time, and the
+    chronicle tells the march, the battle, the siege, and the fall.
+- **Watching.** Soldiers are drawn as warriors, with their kit. The town panel shows the
+  realm ("Kingdom of Ostra: 5 towns, 412 people", or "vassal of Ostra"), the walls,
+  and any siege. Hovering a soldier says "marching on Tamu with the army of Ostra" or
+  "besieging Tamu"; a defender, "manning the walls". The HUD counts kingdoms, armies and
+  sieges.
+- **Saves** (version 15): the walls; when each kingdom was proclaimed; the armies, their
+  people and their siege engines. Older saves load with no walls, kingdoms or armies.
+- **Performance.** Armies are checked daily for arrivals, but their heavy work (storms,
+  sallies, engines, sickness) runs every five days, and raising them runs monthly with
+  diplomacy. Fights look up a town's walls from a count kept as buildings change. Borders
+  are worked out in the view, not the simulation, once a month.
+
+As built, and what the long runs showed (Medium map, seed 1234, from a year-121 save of
+the Phase 7 world, 60 years):
+
+- **No room for huts blocked everything.** A big village whose rings were full went on
+  planning huts it had no room for, and built nothing else. The planner now takes the
+  first building on its list that there's room for.
+- **The firewood reserve blocked building.** Every building kept back 20 days of winter
+  fires a head, even in spring: a village of 150 needed 190 logs to start a palisade. It
+  now keeps the reserve only from autumn on.
+- **Deforestation.** After two centuries the big villages had felled every tree within
+  their 12-tile reach (0 tiles of trees left), and woods only seed back from their edge,
+  so none came back: no wood for building or fires, and no walls. Now:
+  - felled leafy woods beyond a village's fields are coppiced: the stumps sprout again
+    from their old roots and grow back as a thinned stand does, about 4 logs a tile a
+    year (a stand regrown from seed gives nothing for 5 years, then about 1). Nearer woods
+    are still cleared for fields, and a village that's already cleared its land stays bare;
+  - a village burns straw from its fields and dung from its herds for half its fires;
+  - with coppicing alone, villages kept their woods (36 to 129 tiles of trees each at year
+    141) but cut each tile as soon as a log grew back, and still never had wood to spare.
+- **Walls came last.** Villages built every hut, pit and pen first, so walls waited for
+  decades. A threatened village now builds its walls once half its people are housed.
+- **Siege craft and masonry came too late.** Learned only by raiding and war, no town knew
+  siege craft by year 161 once the realms had settled; and masonry, learned by quarrying,
+  building and mining, no town knew either, though all were in the Iron Age and 65 of 112
+  knew palisades. Siege craft is now learned by building and making tools too (ladders and
+  rams are carpentry), and masonry by living together too.
+- **No stone near.** With masonry known by 71 towns at year 181, only one had stone walls:
+  most villages had no stone within 8 tiles, the only range they looked for it. They now
+  quarry as far out as they cut wood (12 tiles).
+- **No room for the walls' work.** With masonry and siege craft known by 97 towns at year
+  196, walls still stood at 14 palisades and 1 stone: a wall's work site needed a free open
+  tile, and full villages have buildings in their second ring and fields from the third.
+  It can now stand among the fields.
+- **The run, start to finish** (Medium map, seed 1234, the code as it stood in each
+  stretch): chiefs at year 36; the first armies at year 68; the first kingdoms at year 91
+  (the Kingdom of Unor ruled 16 towns); armies of up to 96 raised from 13 towns; kingdoms
+  falling to other kingdoms; the first natural siege at year 162 (an army of 30 besieged a
+  palisaded town, caught the flux in its camp, and starved the town into surrender); then,
+  once walls could be built among the fields, 7 stone-walled towns and 2 keeps within five
+  years (year 206). At year 211: 10,496 people in 123 towns, 110 of them vassals, 12
+  kingdoms, 17 palisades, 7 stone walls, 2 keeps; about 50 ms a day.
+- **Benchmark** (first two years, on this Mac): Small 1.3 ms a day, Medium 5.0, Large 20.8,
+  as before Phase 8: nothing of it runs until there are chiefs, realms and walls.
+- **Full camps.** Big villages run out of room for dwellings in the two rings round their
+  fire (12 of the 18 their people needed, with the rest of their buildings), and with
+  nothing else to build, build nothing: so few building trips, and their people
+  unhoused. Streets and towns that grow beyond their camp come with roads (Phase 8b).
+- **Drawing.**
+  - Walls are drawn by terrain.gdshader from a third texture (WorldData.walls), back to
+    front with the sprites: the back edges' walls behind a tile's building, the rest in
+    front. Each wall is a band 1.5 pixels deep standing 4 (palisade) or 5 (stone) pixels
+    high: stakes in two shades with sharpened tips, or stone courses with battlements.
+    Towers stand where three walled edges meet (the six corners of the ring), and the
+    near side's tile (walled on its two lower edges only) has a gateway between two towers.
+    Zoomed out, walled tiles are tinted brown or grey, so a walled town shows as a ring.
+  - Someone manning the walls has their wall edge in their second texel (bits 14 to 17),
+    and animals.gdshader draws them on top of it, along the edge.
+  - Borders: a fourth texture gives each tile's realm, as an index into a 256-colour
+    palette; the fragment shader tints the land and draws a line along any tile edge
+    whose neighbour is another realm's land, or no one's land (not water). Claims are
+    worked out once a month on a worker thread, from a copy of the towns' camps and
+    reaches (about 6 ms of its time with 118 towns on a Medium map), so the game doesn't
+    stall for them; they're worked out at once only when a world is drawn or the borders
+    shown.
+  - Big villages are crowded: their people, mostly at camp, hide much of what's inside the
+    walls (the keep, the houses) when zoomed in.
+- **Tribute demands consolidate the map fast.** From the year-121 save, demands made 54
+  of 86 towns vassals within 5 years, and 100 of 117 by year 166, with 13 to 14 kingdoms.
+  Kingdoms fell to other kingdoms 6 times in 60 years, and 49 armies marched. Before
+  border wars, wars between kingdoms were rare once the map had settled (0 to 1 at a
+  time).
+- **Reconquest loops.** A town taken by an army rebelled at once and was retaken, four
+  times in a year; hence the 10 years' peace after a conquest.
+
+### Phase 8b: roads, towns and gates (done)
+
+Asked for by the designer (2026-11-27), once Phase 8 was done:
+- road building, inside villages, towns and cities (streets for them to be laid out along)
+  and between them;
+- roads of two kinds, dirt and stone, each with its speed;
+- gates, as the point invaders attack and defenders hold in a siege;
+- villages that clear old buildings and fields to expand and reshape themselves over time;
+- a sense of town planning emerging in how villages are laid out as the tech tree goes on;
+- villages colour-coded, so a watcher can tell whose is whose.
+
+Phase 8's long runs show why towns must grow: big villages fill the two rings round their
+fire and stop building, their people unhoused.
+
+Detailed design (numbers are starting points, to be tuned):
+
+- **Techs.** Two new ones, and masonry paves:
+
+  | Tech | Needs | Taught by | What it brings |
+  | ---- | ----- | --------- | -------------- |
+  | Roads | chiefs, copper working | trading, bearing tribute, building | dirt streets and roads |
+  | Town planning | roads, masonry, kingship | living together, building | planned towns (below) |
+
+  Masonry paves streets and roads with stone.
+- **Roads on the map.** A byte a tile (`WorldData.roads`): none, a dirt road or a stone
+  one, and whether a gate stands there (and whether it's broken). Drawn on the ground,
+  joined to the road tiles beside them: dirt as a rutted track of packed earth, stone as
+  grey cobbles; from far away as a pale line.
+- **Speed.** Walking along a road is faster: 1.5 times on dirt (3 tiles a turn rather
+  than 2), twice on stone (4). Long trips (raiders, traders, tribute bearers, festival-
+  goers, armies) are planned along the roads where that's quicker: path finding counts a
+  step on dirt as two thirds of one, on stone as half.
+- **Towns that grow.** Each town has a radius: the rings round its fire it builds in, 2 to
+  start with. A village that knows roads grows to 3 rings once it has 100 people, and to 4
+  (a city) at 250. Growing, it clears the fields in the new ring: farmland goes back to
+  bare ground, and the fields move out with it (they lie from one ring outside the town to
+  five). Walls are built round the town as it is; a town that outgrows its walls builds
+  new ones round the new ring, and pulls down the old once they're up.
+- **Streets.** A town that knows roads lays out streets from its fire to its edge: three,
+  in every other direction, starting with the one towards its overlord or nearest
+  neighbour. Nothing is built on a street, and a building that stands in the way of one is
+  pulled down (and built again elsewhere): towns reshape themselves as they grow. Where a
+  street runs out through the walls stands a gate. Streets are paved once the town knows
+  masonry.
+- **Planned towns.** Once it knows town planning, a town paves a square round its fire,
+  and a city lays out six streets rather than three; its temple, shrine, well and keep go
+  next to the square, its smelter, pens, racks and pits at its edge, its dwellings between.
+  (Six streets and a ring street, as first planned, left a town of three rings nothing but
+  street in its inner two.)
+- **Roads between towns.** A realm's capital builds a road to each of its vassals, and
+  towns that trade build roads between them. A road follows the way a path finder picks,
+  joining roads already there. Road builders (a new job) lay it a tile at a time, from
+  both ends: a day's work a tile for dirt, three and two stones for stone. Dirt roads are
+  paved once both towns know masonry.
+- **Gates.** A town's gates are where its streets run out through its walls (a town with
+  walls but no streets has one, on its near side). In a siege, an army's rams make for
+  a gate, and its defenders gather there (half the guards). A broken gate lets the
+  attackers in: the walls count for nothing until it's mended.
+- **Colours.** Every town flies its realm's banner, in its realm's colour (the borders'),
+  on a pole by its fire; and on its keep and its gate towers.
+- **Saves** (version 16): the roads, each town's radius, and the roads being built.
+- **Performance.** Streets and town growth are planned once a month with a town's
+  buildings; roads between towns once a year per realm, with a capped path search. Road
+  builders work like any other job.
+
+As built, and what a run showed (the Medium world of Phase 8's runs, seed 1234, from year
+201, 30 years):
+
+- **Roads came at once.** The first town learned roads in year 210; by year 221 all 126
+  knew them, with about 1,950 tiles of road laid (mostly stone, as masonry came first),
+  69 gates, 24 towns of three rings and 10 cities. By year 231: 2,043 tiles, 95 gates, 23
+  towns and 12 cities. A city got there in months: past 250 people, it grows a ring a
+  month.
+- **The cost held:** about 48 ms a day at year 211 with 10,500 people, as before roads.
+  The benchmark (first two years) is unchanged: 1.2, 4.7 and 19.0 ms a day.
+- **Silent marches** (a bug from Phase 8): an army chose its target from the realm of an
+  enemy's overlord, but its war was often with a vassal fighting on its own, so the daily
+  check that it was still at war failed and it went home the day it set out: the Kingdom of
+  Hiafai raised 133 soldiers and sent them home at once; 6 of 8 marches in the run ended so.
+  An army now marches only on a realm whose capital it's at war with, or on the vassal it's
+  at war with.
+- **Travellers along the roads** walked a road tile, then lost the road for a turn (the
+  rest of their way no longer began where they stood): fixed.
+- **A planned town of streets.** Six streets and a ring street left a town of three rings
+  nothing but street in its inner two; planned towns now pave a square, and lay six
+  streets only as cities.
+- **Thin cities, for a while.** A town that grows and lays out streets pulls down the huts
+  in their way, and takes years to build them again elsewhere.
+
+### Phase 8c: work, leisure and unrest (done)
+
+The designer's asks (2026-11-28): an entertainment mechanism; high unemployment leading to
+unrest; and an inn for villages and towns of the classical and medieval ages.
+
+- **Out of work.** In spring and summer, when the land is in full growth, a grown-up who
+  asks their town for work (Towns.find_work) and finds none while its stores aren't full
+  is out of work. With full stores (Humans.FULL_STORES) they're at their leisure; in autumn
+  and winter idleness is the slack of the year, which the stores are for. Each month a
+  town counts the share of its grown-ups' asks that found no work (with at least 5 asks).
+- **Cheer** (0 to 100), each month: 10 for stories, songs and dances by the fire; 5 for ale
+  once it knows brewing (while it isn't hungry); 15 for a festival held or gone to in the
+  last 90 days; and 35 for its inns while they're open (taking people on this month), less
+  when they're too few for its people (each serves 150).
+- **Unrest** (0 to 100) moves 30% of the way each month to a level of 100 × (share out of
+  work − 0.1) / 0.4 (capped at 100), plus up to 30 for hunger (as legitimacy's), less the
+  cheer. It lowers legitimacy's level by up to 30. In a village or town (bands move camp
+  or split instead), and not under siege:
+  - past 50 (restless), each month a quarter of the out-of-work (grown-ups at camp, not
+    the leader or shaman) leave for the nearest village or town of their people or realm
+    within 60 tiles that has work (under 10% out of work, not itself restless, not at war
+    with them), and walk there;
+  - past 75, riots break out with a chance a month of (unrest − 75) / 25 × 0.5: a quarter of
+    the stores looted (food and wood), a building set on fire (as raiders do), one person
+    killed and 1% more, and 30 of the unrest vented. A leader whose legitimacy is under 30
+    is overthrown (Leaders.overthrow): the next eldest leads, or under chiefs the eldest
+    in their prime becomes chief, of a new house; legitimacy gains 20.
+- **Techs.** Brewing ale (food; taught by farming and living together; needs plots and
+  pottery; 250 lessons). Inns (society; taught by living together, trading and road
+  building; needs brewing, roads and kingship; 300 lessons): that puts inns in the
+  Classical era (Phase 8e), the age of roads and kingdoms. (At first they needed only
+  brewing and roads, and roads come with bronze, in the Ancient era.)
+- **The inn** (WorldData.Structure.INN; 16 wood, 6 clay, 25 days): a village or town of 60
+  or more that knows inns wants one, and another for every 150 people more. It goes on
+  open ground beside a street, as far out as it can (where travellers come in), or
+  anywhere open, or in a town with no room in place of a dwelling beside a street. It
+  comes after walls and sacred buildings, or before new dwellings once the town grumbles
+  (unrest 20) or has half its people housed. Each day the inns take on one of the town's
+  people for every 40 (Job.INN: a turn serving, brewing and keeping the fire), while it
+  has 10 days of food each, and each brews a day of food into ale. Traders, tribute bearers
+  and festival-goers from other towns lodge at its inn; raiders still make for the fire.
+- **Watching.** The town panel's "Work: 12% out of work · cheer 45 · unrest 20%
+  (grumbling)" (content, grumbling, restless, near to riot); people "keeping the inn"; the
+  inn's sprite (two storeys of timber, the upper jutting over the street, a lit window, a
+  sign on a bracket, a barrel by the door); the chronicle's riots, people leaving for want
+  of work, the first inns, and learning to brew and to keep inns.
+- **Saves.** Version 17 keeps each town's unrest, cheer, share out of work, last festival,
+  and this month's asks and inn shifts; older saves start with nobody out of work.
+
+As built:
+
+- On a Medium world from year 160 (8,300 people in 102 towns, with plenty of land), want of
+  work is rare: about one town at a time grumbles, a town now and then grows restless
+  and sends some of its out-of-work to a town with work, and nobody riots. Brewing spreads
+  within months (every town has plots and pottery by then) and inns within two years, and
+  a dozen go up in the next three (the biggest towns have no wood to spare for them, nor
+  for houses).
+- A town whose land is kept bare (as if it had far outgrown it) goes hungry and out of
+  work in spring (84 to 98%), and its unrest climbs to 95% by midsummer; a quarter of its
+  out-of-work leave each month, legitimacy falls from 64 to about 30, and over autumn and
+  winter its unrest eases back to 13%.
+- At first every winter counted as want of work (61% out of work across the world each
+  spring), so want of work is counted in the growing season only. Unrest then stayed
+  under 75 through a season, so riots never came: its drift went from 25% to 30% a month,
+  its level from 90 to 100, and hunger was added. An overthrown elder was the eldest still,
+  and was chosen again: Leaders.overthrow passes over them.
+- Smoke-test checks: the techs; out of work against leisure; unrest; an inn's (and ale's
+  and a festival's) cheer easing it; legitimacy; leaving for work; riots and the overthrow;
+  riots coming of themselves; the inn built by a street, taking people on, and lodging
+  traders; and it all loading back.
+
+### Phase 8d: forestry and the living land (done)
+
+The designer's asks (2026-11-28): towns, cities and villages that learn to replant forests
+to renew their resources; and forests that attract wildlife and flowers and rejuvenate the
+soil's fertility, and meadows the same, to a lesser extent.
+
+- **The land renews itself** (WorldSimulation, every world from the start):
+  - soil under living trees makes up 3% a year of the gap to 0.2 above its natural
+    fertility (at most 1); under a meadow 1.5% a year of the gap to 0.1 above it. Worn soil
+    left to woods or meadows so recovers over decades, and trees on richer soil grow
+    bigger;
+  - farmland resting with no crop recovers (2% of the gap a month) up to twice as fast with
+    woods all round it, and up to 1.5 times with meadows (hedgerows and woodland edges);
+  - tall grass blooms (2% a year, on rich soil) up to three times as often with woods on
+    all six sides, and twice with flowers all round;
+  - the wild animals a world supports (Wildlife.count_support, each spring) count woods at
+    1.3 a tile, meadows at 1 and the rest of the land (bare ground, fields, wild crops) at
+    0.4. A new world, a fifth woods and two thirds meadows, supports about as many as
+    before; clearing woods for fields supports fewer, planting them more. Woodland kinds
+    already seek out woods (deer, hens and wolves like their cover; Species.LIKES_WOODS),
+    and grazers meadows.
+- **Forestry** (a tech: farming; needs axes, plots and iron working; taught by fetching wood
+  and farming; 400 lessons). With iron, it comes in the Classical era (Phase 8e), as towns
+  grow big and short of wood:
+  - a village or town that knows it keeps a tile of woods (young or grown) for each of its
+    people within reach of its woodcutters (Humans.WOOD_RANGE, 12 tiles);
+  - with fewer, in winter (months 9 to 11, while the trees are bare and the fields need
+    nobody) 30% of those who ask for work go planting (Job.PLANT): on the nearest open
+    ground (grassland or hills under a meadow or bare, with nothing built and no road)
+    beyond the fields it would have grown as big as a town can (Towns.FIELD_LINE, 9 tiles),
+    and beyond any neighbour's; a turn's planting on each of up to four tiles side by side
+    a trip; pines on hills and poor soil (under 0.35), leafy trees elsewhere. The saplings
+    grow as wild trees do (wood from five years, two thirds of full size by twenty), and
+    like all woods beyond the fields they're coppiced when cut.
+- **Watching.** The town panel's "Woods: 112 tiles within reach (keeps 130, planting
+  more)"; people "planting trees"; saplings on the map; the chronicle's "learned to plant
+  and tend woods".
+- **Saves.** Nothing new to keep: the soil is saved already, and the woods each town keeps
+  are counted from the map.
+
+As built (Medium world, seed 1234, from the year-160 save, 15 years each):
+
+| | No forestry | Forestry, first try | Forestry, as built |
+| --- | --- | --- | --- |
+| People at year 176 (8,279 at 161) | 9,673 | 8,435 | 9,373 |
+| Woods (27.0% of the land at 161) | 28.7% | 29.5% | 29.2% |
+| Flowers (2.72%) | 3.10% | 3.09% | about 3.1% |
+| Mean soil (0.622) | 0.652 | 0.652 | 0.652 |
+
+- The land renews itself alike in all three (soil and flowers come from the rules above,
+  which every world has); forestry adds woods.
+- The first try cost a tenth of the people. A control in which towns knew forestry but
+  hardly planted cost as much, so planting wasn't to blame: what was, was a 16-tile reach
+  for foresters' woodcutters, who then walked out that far for deadwood rather than fell
+  nearer woods, a month's round trip each. Two more problems were fixed on the way: the
+  foresters coppiced the woods inside their fields' rings, where the felled land used to
+  open up for fields, so their fields couldn't grow (fields can't be sown under trees);
+  and they planted just beyond today's fields, where their fields (or a neighbour's)
+  would spread. As built, woodcutters keep their 12 tiles and the old felling, saplings
+  go only beyond any town's full-grown fields (9 tiles), planting is in winter, when it
+  takes nobody from the fields, and a trip plants up to four tiles side by side.
+- Within reach, the biggest towns (200 to 300 people) can plant only a third of the woods
+  they want (a tile a person): the land between 9 and 12 tiles out, less roads, water and
+  their neighbours' fields. Their firewood stays short: a town of 250 burns about 1,500
+  logs a winter, and a tended tile regrows about 5 a year. That needs another answer
+  (warmer houses burning less, wood carted or traded from further off, charcoal).
+- The soil, bloom and planting cost little: a day costs about the same with forestry and
+  without (29 to 32 ms between years 161 and 176, as the people grow).
+
+### Phase 8e: eras (done)
+
+The designer's ask (2026-11-28): eras for the humans, the Ancient era giving way to the
+Classical before the Medieval, with no clear point in time at which a line is crossed: a
+gradual system. And conflicts and wars should be seen to arise in the Ancient era.
+
+- **A town's era** (Eras) comes from what it knows: each era after the first has its
+  hallmarks, and each one learned is an equal share of the step to it. The Classical
+  era's are roads, kingship and iron working (roads, kings and iron); the Medieval era's
+  masonry, siege engines and town planning (castles of dressed stone, engines of war,
+  planned towns). A town's score runs from 0 (Ancient) through 1 (wholly Classical) to 2
+  (wholly Medieval). Within a quarter of a step of the next era it is turning to it:
+  "Ancient era", "Ancient era, turning Classical", "Classical era", "Classical era,
+  turning Medieval", "Medieval era". The tree is a graph, so a town may learn a later
+  era's hallmark before an earlier one's, and its score blends them.
+- **The world's era** is its towns' scores, each counted by its people.
+- **An era is a way of telling the world's story, not a rule of it**: what a town can do
+  still comes from what it knows, as does its age (Stone, Copper, Bronze or Iron), which is
+  shown beside its era.
+- **War is the ruler's to make** (the designer, 2026-11-28: a town's, village's or
+  kingdom's leader or council should be the one declaring war, and a kingdom's high-level
+  governance be decided by the individual ruling it). Wars come of three things, each now
+  the ruler's call (Leaders.ambition, Leaders.grudge):
+  - **ambition**: a chief, or a king, goes to war of their own will for land and power,
+    by temperament: how often (bold twice as often as most, proud 1.5, wise 1, pious 0.8,
+    generous 0.5, cautious a quarter), against how much weaker an enemy (bold at even
+    strength or better; proud and pious 1.2 times; wise and generous 1.5; cautious twice),
+    and how little they must like it (bold under 70, so most of their kin, whom towns of
+    their people like at 31 to 82 in the Ancient era; proud under 40, where there's bad
+    blood; pious and wise under 10; generous and cautious under 0, never kin). A chief's chance is 0.6% a month, against any independent town within 40
+    tiles; a king's 2%, against a rival realm within 60 (Diplomacy._border_war). A faith of
+    war makes them readier, one of peace less so. Councils and elders don't go to war of
+    their own will. So from the first chiefs, in the Ancient era, ambitious ones turn on
+    their neighbours, kin or not: "Shotor, the bold chief of Yaiyenur, went to war with
+    Ostra of the Kavari for the land between them." Their armies march, and realms and
+    kingdoms rise from those wars;
+  - **a wrong done them** (a feud: raids, killings): a ruler goes to war over it sooner or
+    later by temperament (bold 10 sooner, in affinity; proud 5; generous 5 later; cautious
+    15 later), and a council 10 later, as it must agree: "Ilun, the elder of Ostra, went to
+    war with Kesh of the Mowa, who had wronged them.";
+  - **tribute refused**: a chief demands tribute of a much weaker neighbour, as before, and
+    the neighbour's ruler decides whether to submit (Leaders.submits), by temperament:
+    the bold only when their realm is under 0.15 of the demander's strength or they like
+    them at 70 or more; the cautious under 0.5 or at 15; the generous under 0.3 or at 20;
+    the pious under 0.3 or at 30; the wise under 0.4 or at 30; the proud never. (Councils
+    and elders, as before: under 0.3, or at 30.) Before, a neighbour that liked the chief
+    at 30 or more always submitted, and most did, being kin. The chronicle names both:
+    "Ilun, the bold chief of Kesh, refused to pay tribute to Tamo, the proud chief of
+    Ostra, who went to war with them."
+  Their temperament already decided more: a cautious ruler makes peace sooner, a proud one
+  never submits and rebels sooner, a pious one builds sacred buildings first, a generous
+  one shares more with kin, a wise one learns faster, and a bold one raids more and raises
+  armies more often.
+- **Inns and forestry moved later**: inns now need kingship as well (they came in the
+  Ancient era with brewing and roads, which come with bronze), and forestry iron working
+  (in place of roads), so both come in the Classical era.
+- **Watching.** The HUD's people line names the world's era ("People: 8281 in 102 bands
+  of 3 peoples · the Classical era, turning Medieval · …"); the town panel its own
+  ("Classical era · Iron Age · knows …"); and the chronicle tells of the first town to come
+  into each era, and of the time most of the world's people live in towns of it.
+- **Saves.** Nothing new: eras come from what towns know; a loaded world counts the
+  milestones it has reached as told.
+
+As built (Medium world, seed 1234, from a new world, 120 years):
+
+- The eras, the world on the whole: Ancient to about year 60; turning Classical from year 61
+  (as roads spread with bronze) through year 91 (kingship from 75, iron from 85); Classical
+  around years 92 to 100; turning Medieval from year 100 (masonry, siege engines and town
+  planning); Medieval from about year 118. The chronicle told of the first town into each
+  era and of most of the world's people living in it. The Classical era is short: the tree
+  is thin after iron, and techs spread from town to town within a few years (the whole world
+  knows everything by year 160). Classical and Medieval techs of their own would lengthen
+  and fill them.
+- Conflict in the Ancient era, years 0 to 90:
+
+  | | Before | Wars of the rulers' making |
+  | --- | --- | --- |
+  | Wars | 28 | 53 (33 over tribute refused, 8 of ambition, 10 of allies joining, 2 feuds) |
+  | Armies raised | 3 | 10 |
+  | Towns conquered | 2 | 8 |
+  | People at year 121 | 8,042 | 7,758 |
+
+  Before the first chiefs (about year 40) the bands raid, and now and then a feud turns to
+  war; with the chiefs, wars grow to 25 or 30 a decade by the late Ancient era, with armies,
+  battles, conquests and the first kingdoms. More war slows the spread of techs a little, so
+  the world turns Classical a few years later.
+- First tries: a war for land open to chiefdoms only in the Ancient era hardly added any.
+  At year 61 every independent neighbour within 40 tiles of a chiefdom was kin and liked
+  it (31 to 82), and other peoples lived further off; and most demands for tribute ended
+  in submission, since a town that liked the chief at 30 or more always submitted. What
+  did it was the rulers' say: the asked ruler deciding whether to submit, by temperament,
+  and bold and proud chiefs coveting their kin's land.
+
+### Phase 8f: arms of quality (done)
+
+The designer's ask (2026-11-28): modifiers on weapons for quality, damage, handling and the
+like, which change the damage done and the critical hits; and towns that make them by their
+ways: a village big into hunting may make bows really well (not that it's warlike), and
+other, more industrious towns swords, or a lot of middling swords in great numbers. The
+same for all weapons and armour.
+
+- **Skill.** Each town has a craft skill, from 0 to 1, at making each of its arms: spears,
+  bows, swords, shields and armour (Arms.KINDS, Towns.arms_skill). It starts plain (0.5)
+  and grows with practice:
+  - each one made closes 3% of the gap to perfect skill (Arms.MAKE);
+  - each trip out with one, 0.6% (USE): hunting and fishing teach a town's bowyers and
+    spear makers what makes a good bow or spear, raids and wars its swordsmiths and
+    armourers;
+  - working metal at all teaches the swordsmiths and armourers a little (1%, SMITH).
+  Unpractised, it fades by 0.25% a month of the gap to 0.3 (FADE, FLOOR). So a town settles
+  where practice and fading balance: with 30 hunts a year with bows, masterwork bows (about
+  0.9) within some five years; with 10, fine; with a few, plain; with none, crude. A town that splits
+  off takes its skills, and the quality of the arms it takes.
+- **Quality.** Each piece takes its quality from its town's skill when it's made, give or
+  take 0.1 (SPREAD), and each town keeps the average quality of its stock of each
+  (Towns.arms_quality). Grades: crude (under 0.35), plain, fine (from 0.65), masterwork (from
+  0.85). A town at war, or with weapons for fewer than half its men, makes its arms in a
+  hurry: in 60% of the time, 0.15 the cruder.
+- **In a fight** (plain arms fight as before):
+  - a weapon's damage (its strength: spear and bow 1.2, sword 1.6, a club 1; metal times
+    Items.METAL_BONUS) is 0.75 + 0.5 × quality times as much: 0.75 to 1.25;
+  - its handling (spear 1, bow and sword 1.2, a club 0.6) is 0.8 + 0.4 × quality times as
+    much; 10% of its blows at a handling of 1 are critical, striking past shields and armour
+    (Diplomacy._struck): a blow's chance to kill through a guard g becomes g + (1 − g) ×
+    crit, so fine weapons tell most against the well armoured;
+  - shields and armour let 1 − (1 − g) × (0.5 + quality) of a blow's chance through, and make
+    their wearer fight 1 + (bonus − 1) × (0.5 + quality) times as hard;
+  - a town's defenders fight with its stock as far as it goes round its men, and strike
+    their critical blows with it; raiders and soldiers with what they carry.
+- **Archers.** A fighter takes the weapon free that does the most damage as their town
+  makes it (People.arm: a sword, a spear or a bow, metal first): a hunting village whose
+  bows are better made than its spears sends archers.
+- **Hunting.** Hunters' bows and spears hunt 0.8 + 0.4 × quality times as well.
+- **Watching.** The town panel's tools give each kind of arms its grade ("12 bows
+  (masterwork), 30 swords (bronze, crude)"); and the chronicle tells of masters: "The
+  bowyers of Ostra of the Kavari are known far and wide: few make finer bows." (skill 0.85).
+- **Saves.** Version 18 keeps each town's skills, the quality of its stock and its renown;
+  older saves start plain.
+
+As built (Medium world, seed 1234, from a new world, 100 years):
+
+| By year 100 | Skill (lowest, median, highest) | In store, by grade | Masters |
+| --- | --- | --- | --- |
+| Spears | 0.50, 0.75, 0.94 | 42 masterwork, 110 fine, 65 plain, 1 crude | 13 towns |
+| Bows | 0.32, 0.42, 0.77 | 2 fine, 154 plain, 46 crude | none |
+| Swords | 0.31, 0.31, 0.89 | 18 fine, 26 plain, 8 crude | 2 towns |
+| Shields | 0.31, 0.33, 0.58 | 112 plain, 68 crude | none |
+| Armour | 0.31, 0.31, 0.75 | 21 fine, 25 plain, 56 crude | none |
+
+- Specialisation comes of how towns live. Spears are the commonest arms, taken out by
+  fishers as well as hunters, so fishing and hunting towns became master spear makers
+  (the first at year 86). Unor, the biggest metal-working town, became master
+  swordsmiths at year 92, and made fine armour with them; most towns never make swords. A
+  village of 30 that hunts (Nonu) came to make fine bows, while most towns, which hunt
+  little once they farm, make plain ones.
+- First try: practice of 0.4% a trip and fading of 0.5% a month left everything plain or
+  crude after 100 years and nobody a master: fading outran what little practice most towns
+  get. Practice was raised to 0.6% a trip and fading halved.
+- Plain arms fight as before (the smoke test's fights are unchanged); critical blows make
+  fights between well-armoured sides a little deadlier.
+
+### Phase 8g: fuel and light (done)
+
+The designer's ask (2026-11-28): think through firewood, charcoal, candles and lamps. The
+proposal's defaults, agreed ("go for it"): fires in towns, light that helps both work and
+mood, and peat and coal left for the Medieval era later.
+
+What was wrong. On the year-160 save (Medium, seed 1234) at mid-winter, 87 of 102 towns had
+no firewood: 39 of 42 small ones, whose bands took only deadwood and never felled (one had
+370 logs standing within reach but 2 of deadwood), or had no trees at all; and 16 of 17 big
+ones, burning about 900 logs a year where their woods regrew about 350. A town laid in only
+60 days of the winter's 90, so it never had wood to spare, and a year's trade carried no
+wood at all. Out of firewood, a town fell ill twice as often all winter, which held its
+people back; and its building wood went on its fires, so big villages had few dwellings.
+
+- **Firewood by the hearth.** A town keeps a hearth for every 5 of its people
+  (Humans.HOUSEHOLD), each burning 0.15 logs a winter day (HEARTH_WOOD) and a fifth of that
+  the rest of the year, for cooking (COOKING); more in a hard winter, as before.
+  - Dwellings keep the warmth in (Towns.warmth): a hearth in a hut needs 0.8 of a tent's, in
+    a house 0.65, in a stone house 0.5, for the share of its people they house.
+  - Brushwood and dung, picked up as people go about their work, are 30% of a band's fuel
+    (BRUSH), and with a village's straw 50% (VILLAGE_BRUSH); where trees are scarce (fewer
+    tiles of them within reach than it has people), up to 40% (20% for a village) more.
+  - Out of firewood (and charcoal), a town falls ill up to twice as often in winter, as much
+    more often as wood was of its fuel (Towns.cold_illness): a band on the steppe burning
+    dung is cold, but not as cold as one in the woods without wood.
+- **Laying it in.** From autumn, or when it runs low, a town lays in its winter's wood and a
+  fifth more (WOOD_STORE); in winter 60% of those asked go for it (35% otherwise). One with
+  deadwood to spare within reach (four winters' worth: RICH_WOODS) lays in twice its
+  winter's wood (WOOD_FOR_SALE), and trades what it can spare (Diplomacy's need of wood is
+  now a winter's fuel). A town that knows roads and has oxen or horses carts three times the
+  wood home a trip (CART).
+- **Felling and coppice.** A band that knows axes now fells too, once its deadwood is low,
+  but only coppices: it has no fields to clear for. Coppice (leafy trees cut to under a
+  quarter of their wood) grows back twice as fast as a thinned stand (WorldSimulation.
+  COPPICE_GROWTH): 34% of the gap a year against 17%.
+- **Charcoal** (Knowledge.Tech.CHARCOAL: axes and copper; taught by fetching wood, mining
+  and making tools; 250 lessons).
+  - A town that knows it and works metal sends burners (up to 15% of those asked, fewer the
+    nearer it has as much as it wants: CHARCOAL_BURNERS) to a wooded tile beyond its fields. Each cuts 12
+    logs (CLAMP_WOOD, coppicing), stacks them under turf in a clamp (Structure.CLAMP, a
+    smoking mound on the map, drawn over the trees), tends it for three turns
+    (CLAMP_TURNS), and carries home a load of charcoal for every three logs (CHARCOAL_WOOD).
+    A clamp left untended goes out within 60 days (CLAMP_DAYS).
+  - A town wants 20 loads for its smiths (CHARCOAL_STORE), or 40 in rich woods, to sell:
+    charcoal is a trade good (worth 8 days of food a load).
+  - Smelting a load of ore takes a load of charcoal; without it, over a wood fire, three
+    logs, for three quarters of a bar (SMELT_WOOD, WOOD_SMELT). Forging a piece of metal
+    takes half a load; without it, two logs, and the piece comes out 0.1 the cruder
+    (FORGE_WOOD, FORGE_CRUDER: Arms.made).
+  - A town out of firewood burns its charcoal in its hearths, a load as warm as two logs
+    (CHARCOAL_HEAT): charcoal loses a third of the wood's heat in the making.
+- **Light** (Tech.CANDLES: weaving, for wicks; taught by hunting, taming and making tools.
+  Tech.LAMPS: pottery and nets; taught by fishing and digging clay).
+  - Once a town knows them, its fishers bring home oil (FISH_OIL: 0.02 a day of fish), its
+    hunters tallow (GAME_TALLOW: 0.05 a day of meat), and each beast culled from its herds
+    tallow (HERD_TALLOW: 0.05 a day of meat), while it has less than two winters' light put
+    by (LIGHT_STORE).
+  - Each winter day it burns 0.1 of light a hearth (LIGHT), lamps first, then candles. With
+    all its hearths lit, its craftsmen get 30% more done a day (LIT_CRAFT), it learns a
+    fifth faster from living together (LIT_LEARNING), and it's the cheerier (5:
+    Unrest.LIGHT_CHEER); with some of them lit, that share of it (Towns.by_lamplight).
+- **House fires.** In each winter month a town's hearths may set one of its dwellings
+  alight: 1% for every 20 hearths (FIRE_CHANCE, FIRE_HEARTHS), at most 25%, half as likely
+  again with all its lamps and candles lit (LIGHT_FIRES; for some, that share more). It spreads to each dwelling beside a
+  burning one with 25% (FIRE_SPREADS; a stone house catches, or starts one, 0.3 as often,
+  and a planned town's firebreaks and wells halve it). Each dwelling burnt is damaged (and repaired, as
+  raids' are) and kills one of its people with 20% (FIRE_DEATH; People.Death.FIRE). The
+  chronicle tells of it: "Fire broke out in Ostra of the Kavari one winter's night, burning
+  4 dwellings, and one died in the flames."
+- **Watching.** The town panel's stores count charcoal; a fuel line ("Fuel: 12 hearths
+  burning 0.9 logs a winter day, its dwellings keeping in 20% of the warmth, brushwood,
+  dung and straw for 55% of the fuel · lays in 97, with wood to spare") and a light line
+  ("Light: Lamps and candles · 40 winter evenings of oil and 12 of tallow put by · 60% of
+  its hearths lit this evening").
+- **Saves.** Version 19 keeps each town's charcoal, tallow and oil; older saves start with
+  none. A clamp in a save goes out within 60 days of loading, unless its burner finishes.
+
+As built (Medium world, seed 1234, from a new world, 120 years; the old rules run in a copy
+of the game without this phase). Mid-winter of each decade's last year:
+
+| Year | People (old / new) | Towns out of fuel (old / new) | Wood traded in the decade (old / new) |
+| --- | --- | --- | --- |
+| 51 | 614 / 869 | 7 of 17 / 5 of 27 | none / 23 trips, 82 logs |
+| 81 | 1,760 / 2,893 | 20 of 34 / 8 of 53 | none / 26 trips, 119 logs |
+| 111 | 4,769 / 7,474 | 45 of 87 / 8 of 102 | none / 271 trips, 3,254 logs |
+
+- **Growth.** Freezing half the towns every winter had been holding people back: with fuel,
+  a world has about half as many people again by year 111 (five runs while tuning gave
+  6,600 to 7,500, against 4,769), and so costs more a day (20.4 ms against 15.0 at year 111:
+  about 2.7 and 3.1 ms per 1,000 people). Woods cover the same (25.1% of the land against
+  25.2%): coppicing and planting keep up with the extra fires.
+- **Charcoal.** Learned first around year 40, then by every town that works metal; towns
+  keep about 36 loads each (3,690 in 102 towns at year 111) and trade it (300 trips and 914
+  loads in the decade to year 111). By year 111, 139 swords in store, of quality 0.74.
+- **Light.** Lamps come around year 30 (with pottery and nets), candles by year 50; by year
+  111 every town knows both. On a winter evening about a quarter to a third of all hearths
+  are lit (26% at year 111; 26 towns half lit or more): fishing towns have their lamps,
+  herding and hunting towns some candles, and big farming towns little of either.
+- **Fires.** 42 in the 70 years to year 111, burning 60 dwellings (about 1.4 a fire) and
+  killing 12.
+- **Cost.** The phase's own work costs little: on the year-160 save, a day is 31.0 ms
+  against 30.2 ms under the old rules (the same 120 days, 8,319 and 8,317 people); the
+  benchmark's first two years are 1.24, 4.90 and 20.69 ms a day against 1.24, 4.78 and
+  20.50 (Medium has more people by then).
+- **First tries.**
+  - Firewood alone: 4 of 99 towns out of firewood at year 111, but charcoal then locked up
+    the wood of about 54 loads a town, against the 20 to 40 wanted, as every ask while it
+    was short sent another burner: now fewer go the nearer a town has enough.
+  - Fires spreading with 40% (as first set): a test village of huts lost 11 of 18 to one
+    fire. With 25%, a village whose two rings are all huts loses 2.6 on average (a
+    quarter of its fires take 4 to 8; fewer than 1% more).
+  - Oil at 0.05 a day of fish, with no limit, piled up to four winters' worth a town while
+    tallow stayed scarce: now 0.02, kept to two winters' worth; and lit was all or nothing
+    at half the hearths, so a town lighting 40% of them got nothing: now the share counts.
+  - Light, charcoal and fires barely move growth (7,474 against 6,993 with firewood
+    alone at year 111, within the spread between runs).
+
+### Phase 8h: navies (in progress)
+
+The roadmap's next phase, taken up 2026-11-28: plank boats (with bronze tools) and sail
+(with weaving), carrying traders, settlers and armies along coasts and across seas, and
+fleets fighting on the water; and world generation with seas and islands, so there's water
+worth crossing. Today every traveller paddles their own canoe or raft (Phase 4c), and
+armies, tribute and border wars never cross water. In four parts:
+
+1. **Seas** (done, below): landscapes with coasts, continents and islands.
+2. **Ships and ports** (done, below): plank boats and sailing ships, built at a town's dock
+   and moored there, drawn on the water, fishing the open sea.
+3. **Voyages**: parties and settlers carried overseas by ship, landing near where they're
+   going and sailing home again; sea trade.
+4. **War at sea**: armies carried by fleets, and fleets fighting where they meet.
+
+**Part 1: seas (done, 2026-11-28).** The New World screen's landscape now offers, besides
+Grassland (unchanged: the same seed makes the same world), three with seas
+(WorldSettings.Landscape; WorldGenerator._shape_seas):
+
+- **Coast:** the sea along one edge of the map, 25 to 35% of it, its coast wandering by up
+  to 30% of the map, with a few islands offshore.
+- **Continents:** two or three, each round a centre (turned and moved a little by the
+  seed), with a meandering sea channel along the line halfway between neighbours (8% of the
+  map wide each side, wandering less than that, so it never closes): 40 to 50% sea.
+- **Islands:** one in most of the map's 4 × 4 squares, each 8 to 14% of the map across,
+  with craggy coasts: about 70% sea.
+
+For all three, the land climbs from the beach over the nearest 12% of the map (at the shore
+30% as high as it would be), so rivers run down to the sea and the mountains stand inland;
+the sea is shallow one tile out from land and deep beyond; hills, mountains, forests and
+rivers take their shares of the land, not of the map, and lakes half of theirs, inland. The
+land is never forded across the sea, only across rivers and lakes. On a map of several great
+lands (each at least 8% of the land), the peoples start spread over them, a people to each
+before any gets a second; and none starts on land under 2% of the land.
+
+As built (Medium, seeds 1234 and 777): a coast 29 to 34% water; continents 44 to 49%, two
+of about 65,000 to 83,000 tiles each, with peoples on both; islands 69 to 71%, six to nine
+islands of 500 tiles or more. A Grassland world is the same as before, tile for tile (the
+benchmark's worlds have the same people and animals after two years). On a Continents world
+(Medium, seed 1234) the continents grow apart for 60 years (1,131 people by year 61, at 4.1
+ms a day): with only canoes and rafts, nobody crosses the channel.
+
+**Part 2: ships and ports (done, 2026-11-28).** Ships fish first: built at a town's dock,
+moored there, crewed by its people, and sailing out to fish the open water beyond a canoe's
+reach. Carrying travellers is part 3's.
+
+- **Techs.** Two new ones (Knowledge):
+
+  | Tech | Needs | Taught by | What it brings |
+  | ---- | ----- | --------- | -------------- |
+  | Plank boats | dugout canoes, bronze casting | fishing, fetching wood, making tools | docks, and boats of sawn planks |
+  | Sailing ships | plank boats, weaving | sailing, fishing, trading | ships under sail: bigger, faster, further |
+
+- **Water.** Each lake or sea, with the rivers that run into it, is a stretch of water
+  (`WorldData.waters` and `water_sizes`, worked out once as a world loads: `ensure_waters`).
+  Open water is a stretch of 300 tiles or more (`Humans.OPEN_WATER`), so a ship's lake is a
+  big one.
+- **Docks.** A settled town (homestead or village) that knows plank boats, with shore
+  within its fields' reach beside open water (not a stream running into it), builds a dock
+  on the open shore nearest its fire (20 wood, 30 days). Once half its people are housed,
+  its dock and ships come before more dwellings, as its barns and mills do.
+- **Ships.** With a dock, a town wants a ship for every 40 of its people (at least one, at
+  most four). Each goes up on the stocks at a slipway on the shore beside the dock (no more
+  than two tiles from it; 30 wood, 40 days), drawn as a hull with its ribs standing. Once
+  built it's launched to moor at a berth beside the dock: a plank boat, or a sailing ship
+  once the town knows sail. A ship lasts 40 years and is then broken up; its town builds
+  another (by then a sailing ship, if it has learned sail). The chronicle tells of a town's
+  first dock and of the first ship of each kind it launches.
+
+  | | Plank boat | Sailing ship |
+  | --- | --- | --- |
+  | Hands | 4 | 6 |
+  | Tiles a day | 3 | 4 |
+  | Tiles out, at most | 12 | 20 |
+  | Hold (days of food) | 160 | 320 |
+
+- **Crews.** Out of winter, while its stores aren't full, a quarter of those asking for
+  work who get as far as looking for food are sent to crew a ship that wants hands
+  (`Towns.Job.SAIL`, `Humans.SHIP_HANDS`). They walk to the dock and go aboard
+  (`People.Task.ABOARD`): from then on they're where the ship is, and not drawn (the ship
+  is). A ship sets out once it has its hands, or once the few it has have waited four days.
+- **Voyages.** A ship picks its way out as it sets out: from its berth, each step to a tile
+  of the same water further from the dock (or else no nearer), which by a roll, for half to
+  all of its range. At the end of it, its hands fish: 20 days of food a day each, half as
+  much again for the ship's nets (and more on waters their faith holds sacred), from the
+  richest water at or beside the ship, three casts a day; when a day's catch is half what
+  they wanted or less, it moves on to richer water beside it. After three days, or with its
+  hold full, it sails home the way it came; at its berth its hands go ashore with the catch
+  shared among them, and carry it home as fishers do (fish oil for the lamps too). In winter
+  no ship takes on hands, and those out come home.
+- **Odds and ends.** A ship's hands who are no longer its town's (gone over to another) are
+  put ashore at the dock the next day. A town that moved, and built a dock by its new camp
+  on the same water, takes its ships there. A town that's no more puts its crews ashore and
+  leaves its ships to rot. Sickness doesn't send a hand home from sea, and crews at sea
+  don't man the walls or split off with a new band.
+- **Drawn.** Docks (a landing stage of planks on posts, with barrels, crates and nets) and
+  slipways are rows of art/tiles.png. Ships have a sheet of their own, art/ships.png
+  (tools/draw_ships.gd): cells of 24 × 24, a row for each kind, and columns for moored,
+  under way (two frames: oars pulling or the sail set, with the bow wave and wake), fishing
+  (a net over the side) and sailing between the day's moves. ShipLayer draws them with the
+  animals' shader (given a cell size and waterline), gliding from tile to tile over the day.
+  The town panel lists its ships ("Ships: 2 plank boats and a sailing ship (1 out
+  fishing)"); the HUD says what a hand is about ("fishing aboard a plank boat", "bringing
+  home the catch").
+- **Saved** (version 20): each ship, its way out and its crew.
+- **The New World screen** now starts on Continents (`NewWorldMenu.FIRST_LANDSCAPE`), whose
+  peoples need ships to meet; the settings themselves, and so the tests and the benchmark,
+  still default to Grassland.
+
+As built (Medium Continents, seed 1234, 120 years): towns first learn plank boats a little
+before year 60, and sail close behind (by year 61, 20 towns knew plank boats and 12 sail; by
+year 71, all of them). Docks go up wherever a town has open water within its fields' reach:
+7 by year 61, 23 by year 81, and 51 of 133 towns by year 121 (54 had the shore for one).
+There were 8 plank boats by year 61; by year 121, 66 ships, all sailing ships by then (the
+first plank boats broken up after their 40 years, and none built once a town knows sail),
+had made 10,903 voyages and landed about a million days of food, some 93 a voyage: about 1%
+of what the towns ate, since hands are only sent while a town's stores aren't full. Ships
+cost next to nothing: the world ran at 24.3 ms a day at year 121, with 8,846 people, and its
+books balanced throughout. A village taught plank boats at year 20 built its dock and its
+boat within months, and made 204 voyages in the next 20 years, landing 19,900 days of food.
+The benchmark's Grassland worlds are unchanged (the same people and animals after two
+years).
+
+### Phase 8i: barns and mills (done)
+
+The designer's ask (2026-11-28, during Phase 8h): farms should get upgrades, with things like
+mills and barns. Taken ahead of the rest of Phase 8h. Until now a farm grew better only with
+its tools and techs (digging sticks, hoes, the plough and its oxen, sickles, ditches, plots
+in rotation) and kept its harvest in storage pits and pots, ground by hand on grinding
+stones.
+
+- **Techs.** Barns (Knowledge.Tech.BARNS: after the plough and axes; taught by farming,
+  herding and building; 300 lessons). Watermills (after grinding stones and iron, for the
+  wheel's gearing; taught by farming, building and making tools; 400). Windmills (after
+  watermills and masonry; taught by farming and building; 350).
+- **As many as its fields need** (the designer: "a village should not have more than one
+  windmill or waterwheel per so many crops"). Barns and mills go by a village's fields, not
+  its people.
+- **Barns.** A village that knows barns and has four fields or more (Humans.BARN_FIELDS)
+  wants a barn for every 15 of its fields (BARN_FIELDS_EACH), at its edge (with its pens
+  and stores, in a planned town). A barn keeps 2,000 days of food dry (BARN_HOLDS), which
+  spoils half as fast (BARN_DRY); and its byre and hay keep the herds in milk and eggs, a
+  quarter more with all the barns it wants, less with fewer (BARN_PRODUCE). (Herds are
+  already as big as a herd gets in most villages, so a barn doesn't keep more of them.)
+- **Mills.** A village that knows watermills wants a mill for every 20 of its fields
+  (MILL_FIELDS: none before it has 20), among them: a watermill beside running water (a
+  stream or river: water with no more than two tiles of water beside it), or, once it knows
+  windmills, a windmill on open ground, on a rise if there is one. A mill grinds the grain
+  and beans of 20 fields, which give 1.5 times the food (MILL_FOOD), against 1.3 on
+  grinding stones, for the people they serve (Towns.grinding).
+- **Building them.** With half its people housed, a village builds its barns and mills
+  before more dwellings, as it does its walls and inns; otherwise after its storage pits
+  (barns) and smelter (mills). A barn costs 20 wood and 30 days of work, a watermill 18
+  wood, 12 stone and 45 days, a windmill 24 wood, 8 stone and 50 days.
+- **Watching.** The map draws a barn long and dark under steep thatch, its doors open on
+  the hay or shut and braced, a weathervane on some; a watermill of stone, its wheel turning
+  in the stream and the water churned white beneath; and a post windmill, its four sails
+  turning. The town panel lists them with its buildings.
+
+As built (Medium world, seed 1234, from a new world, 120 years, with Phase 8j): barns are
+first learned around year 40, watermills around year 75 and windmills by year 90; by year
+111 every town knows all three, and its 56 villages (of 102 towns) have 121 barns, 32
+watermills and 107 windmills: about two of each to a village, whose fields number 40 to 60
+(watermills only where a stream runs through a village's fields, so windmills outnumber
+them). The world's people number about the same (6,898 at year 111, within the spread of
+runs): their stores were already ample (about 90 days a head), so barns and mills mostly
+fill them further, against famine. First tries:
+- with barns and mills after dwellings, villages that were only ever half housed built 14
+  barns by year 111; built before more dwellings once half are housed, 63;
+- one for so many people (a barn for every 80, a mill for every 150) put up 63 barns and 46
+  mills by year 111; one for so many fields (as the designer asked), a barn for every 10
+  and a mill for every 12, 133 barns and 194 mills, two or three mills to a village; a barn
+  for every 15 fields and a mill for every 20, as now, about two of each.
+
+### Phase 8j: buildings take up their tile (done)
+
+The designer's ask (2026-11-28): "Buildings should also take up space, meaning an NPC can
+enter them but not pass through them." Until now everyone walked over everything built.
+
+- **Solid buildings** (WorldData.SOLID): dwellings (and burned ones), temples, the keep,
+  inns, smelters, pens, barns, mills and charcoal clamps. Someone (or some animal) making
+  for a tile can step on a solid one only if it's where they're going, and can always step
+  off one: they go into buildings, and come out of them, but never through. Tents, fires,
+  racks, pits, wells, gardens, ditches, building sites, shrines, standing stones, ruins and
+  siege engines aren't solid.
+- **Everywhere a way is found:** the path finder (PathFinder.find, and the native core's
+  port, both told what's built where), the step nearer (People._closer, HexMap::closer),
+  the ways travellers and road builders take along the roads (Roads.route), and every step
+  an animal chooses (Wildlife: grazing, leading, roaming, fleeing, making for water, and
+  making for its goal, which may be its pen). Someone at camp who wanders onto a hut beside
+  the fire has gone into it.
+- **Indoors** (WorldData.INDOORS): someone who has walked into a building with a roof (a
+  dwelling, temple, keep, inn, barn or mill) isn't drawn till they walk out; the people's
+  shader reads what's built where from the terrain's texture. Guards up on the walls are
+  drawn all the same.
+- **Lanes:** a homestead or village keeps a lane straight through its camp, out from its fire
+  both ways to its edge (the way by where the fire is: Towns.lanes_of), free of solid
+  buildings, so the fire can always be reached; its streets stay clear as before. A town
+  that grew up before (an old save) has whatever solid stands on its lane pulled down when
+  it loads, to be built again elsewhere, and so does one whose lane has grown out past a
+  mill. A village of two rings now has room for 14 dwellings, not 18.
+
+As built: the native core finds the same paths as the GDScript round a block of huts (the
+smoke test compares 400 paths); people and animals go round a row of houses through its gap,
+and into one only when it's where they're going; a village filling with huts keeps its lane,
+and its fire can be reached. A day on the year-160 save costs the same (30.6 ms, against 31.0).
+Over 120 years from a new world (Medium, seed 1234) nothing gets stuck and the bookkeeping
+holds; villages are a little less housed for their lanes (44% at year 111, against 53%), and
+the world's people number about the same (6,898).
+
+### Phase 8k: building styles (done)
+
+The designer's ask (2026-11-28): "we are going to want different building styles"; asked
+what they should vary by, the designer chose by people (over land and climate, or both).
+
+- **Styles** (Cultures.STYLES, STYLE_NAMES): thatch and timber, turf and tar, whitewash and
+  terracotta, ochre and reed. Each people builds in one, by its seed (Cultures.style), so
+  nothing new is saved; a town that splits off keeps it, being of the same people.
+- **What's styled:** tents, huts, timber and stone houses, temples (timber and stone), inns
+  and barns. Their shapes are the same in every style, and still follow the ages (huts,
+  then timber houses, then stone houses): the style is in the colours. tools/draw_tiles.gd
+  draws each in the first style and recolours it into the others (_restyle: each pixel near
+  one of the first style's colours takes the style's own, as much lighter or darker;
+  painted door posts, inn signs, hay, banners and fire keep theirs), in eight columns: two
+  variants of each style.
+- **On the map:** TerrainLayer.build_styles gives each styled building the style of the
+  people of the town whose camp or fields it stands among (Towns.builder_of, the nearest), in
+  a texture of its own beside the structures one; terrain.gdshader draws the building from
+  its style's two columns, and from far off its roof's colour (thatch, turf, terracotta or
+  reed) tints its tile. The town panel names a settled town's style ("built in turf and
+  tar").
+- **Regions** (the designer, after: "we should also assume regional styles, as when we
+  expand beyond grasslands into deserts and alpine terrains; make sure the sheets and
+  buildings are labelled accordingly"). BuildingStyles (world/building_styles.gd) holds it
+  all, labelled: a town builds for the region of the land within 6 tiles of its fire
+  (region_at): **desert** where sand covers half of it, **alpine** where mountains (and pine
+  woods on hills) cover over a third, **grassland** elsewhere. The region sets the shapes,
+  the people the colours, the age which building:
+  - grassland: as above;
+  - desert: long low striped tents of woven hair, beehive mud huts, flat-roofed mud-brick
+    houses with parapets and beam ends, flat-roofed stone houses with arched doors, stepped
+    mud temples with a shrine on top, domed stone temples, caravanserai inns, mud granaries
+    for barns;
+  - alpine: hide tents, fieldstone huts under steep shingle cones, chalets (stone below,
+    timber above, a balcony), stone houses under steep slate, stave temples with two tiers
+    of roof, stone chapels with bell towers, three-storey chalet inns, bank barns.
+  Each region's people's styles have their own materials (REGION_MATERIALS in
+  tools/draw_tiles.gd: mud and palm, dark mud and tar, whitewash and terracotta domes, ochre
+  and reed in the desert; shingle and larch, turf and tar, whitewash and slate, ochre and
+  shingle in the mountains).
+- **The sheets, labelled:** the styled buildings left art/tiles.png for a sheet of each
+  region's own, art/buildings/grassland.png, desert.png and alpine.png (BuildingStyles.
+  SHEETS): a row for each kind (BuildingStyles.KINDS, labelled by KIND_LABELS: tent, hut,
+  house, stone_house, temple, stone_temple, inn, barn) and two columns for each people's
+  style, in Cultures.STYLE_NAMES's order. art/buildings/README.md is the legend: every file,
+  row and column, what each style is in each region, and how to add a region. The map's
+  styles texture holds each building's region and style (BuildingStyles.look_of: region
+  times four, plus style), and the shader takes its sprite from the region's sheet.
+- **For now** worlds are all grassland landscapes, so a town is alpine only in a mountain
+  valley (one of 46 settled towns on the year-160 save), and none desert (sand lies only
+  along shores); the desert's buildings wait for deserts.
+
+### Later
+
+Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
+naval combat (decision 8), kingdoms
+and empires, god powers. Peat and coal, for the Medieval era's fires where the woods have
+run thin (put off with Phase 8g), and trade in oil and tallow, so big farming towns can light
+their evenings too. Ore and bars traded between towns, so those without ore near them can
+work metal.
+
+## Long runs
+
+Measured on 2026-11-27, when the designer asked to think through long-running
+simulations. Runs of a Medium map (seed 1234) for 160 years without hardship (Phase 5's
+code) and 150 years with it (Phase 6), measuring every ten years. The scratch script is
+`soak.gd`; it logs people, towns, cost, and every list that grows.
+
+| Year | People (no hardship) | Cost a day | People (hardship) | Cost a day |
+| ---- | -------------------- | ---------- | ----------------- | ---------- |
+| 50   | 746                  | 4.7 ms     | 600               | 4.8 ms     |
+| 100  | 4,699                | 19.9 ms    | 3,573             | 16.9 ms    |
+| 120  | 8,487                | 36.9 ms    | 4,822             | 25.4 ms    |
+| 150  | 13,046               | 65.4 ms    | 7,323             | 56.7 ms    |
+| 160  | 13,398               | 69.1 ms    |                   |            |
+
+- **People.** Once farming spreads (from about year 40), a world grows about 3% a year.
+  - Without hardship, it levels off only when food runs out: about 13,400 people on a
+    Medium map at year 160, with hunger the main cause of death.
+  - With hardship, it grows more slowly (7,323 at year 150, still growing about 20% a
+    decade), and sees more wars and new faiths (46 founded by year 150).
+  - The cause is demographic. A fed woman has a child with a chance of 3.5% a month from
+    16 to 40, about ten in her life, and grown-ups rarely fall ill. Real pre-modern peoples
+    grew about 0.1% a year, held back by far higher deaths of children and by crowding.
+- **Cost follows people:** about 5 ms a day for each 1,000 people on a Medium map, most
+  of it their turns. At 16× (32 days a second) the simulation can't keep up beyond about
+  30 ms a day, about year 110–120 on a Medium map, and far sooner on a Large one.
+- **What stays small.**
+  - Saves are 3 MB at year 100, written in 30 ms.
+  - Memory is about 70 MB.
+  - Relations are dropped when a town ends.
+  - Faiths, houses and person slots grow slowly.
+- **What is lost.** The chronicle keeps only its newest 1,000 entries, so after a century
+  or two a world's early history (its first faiths, chiefs and wars) is gone.
+- **Numbers that run out.**
+  - Days are 32-bit integers in person and town data, good for millions of years.
+  - The forage clock and the animation times sent to the GPU are 32-bit floats: forage
+    regrowth stays accurate for about 10,000 years, but walking animations would start
+    to stutter after a few thousand. Those times should be sent relative to a recent day.
+
+### Choices for the designer
+
+The designer chose (2026-11-27): worlds should get **pretty large**, with several
+competing civilizations fielding armies and navies, and building forts and castles. So
+growth isn't to be capped at a few thousand; the simulation must scale, with hardship and
+food holding growth in check. Fast forward came first.
+
+1. **How big a world gets.** Fewer births when land is crowded, more deaths of children
+   and more sickness in big towns would hold a world near a target. For example, a few
+   thousand people on a Medium map, with booms and crashes around it. Hardship (Phase 6)
+   is part of this, but not enough on its own.
+2. **How to run it faster.** In order:
+   - a fast-forward mode with no rendering (done, 2026-11-27: **Skip ahead** in the game,
+     and `tools/fast_forward.gd` for debugging, which checks the world's bookkeeping once
+     a year), and the simulation on its own thread, so the window stays smooth;
+   - the hot loops (animal and people turns, path finding) in native code through
+     GDExtension, which reads the same packed arrays in the same process, typically 10
+     to 50 times faster;
+   - big towns simulated partly as a group, with only some of their people shown one by
+     one;
+   - a separate simulation program with Godot only as a viewer, if worlds are to be very
+     large, run on many cores, or run on a server. The simulation already keeps no scene
+     state and is deterministic, so this would be a port rather than a redesign.
+3. **Keeping history.** Annals of the major events (peoples, faiths, chiefs, wars,
+   plagues and famines), kept in full alongside the chronicle's recent detail.
+
+### Scale: the simulation as a native core (in progress)
+
+On 2026-11-28, after Phase 8b, the designer raised breaking the simulation out of Godot,
+with Godot purely as the viewer. Agreed path, in stages (the designer chose C++, with
+godot-cpp, over Rust):
+
+1. **The simulation on its own thread** during play (done, 2026-11-28). The world scene
+   runs each step of the simulation on a worker thread while the frame is drawn, and catches
+   the screen up with the world between steps; clicks, menus, saving and Skip ahead first
+   wait for the step under way. A world that costs more than a frame to simulate slows its
+   clock, not the window.
+2. **Hot loops in a native core**, in the same process, reading and returning the same
+   packed arrays, so saves, tests and the bookkeeping checks keep working; the monthly
+   decisions (diplomacy, armies, building, roads) stay in GDScript while they still change.
+   The toolchain works (native/, built by native/build.sh with CMake into bin/, loaded by
+   bin/simcore.gdextension); the CI builds it for Linux. The people's walking runs there
+   (below).
+3. **Big towns simulated partly as groups**, individuals in full only where watched.
+4. **The native core as a plain library** with a thin Godot binding, so a standalone
+   simulation process, with Godot as the viewer, becomes a packaging step.
+
+Where a day's time goes, measured on a Medium world (seed 1234) at year 100 (2,925 people
+in 56 towns) and year 160 (8,261 people in 102 towns):
+
+| Part of the day | Year 100 | Year 160 |
+| --------------- | -------- | -------- |
+| People's turns | 7.75 ms (50%) | 25.11 ms (67%) |
+| Animals' turns | 3.50 ms (23%) | 5.18 ms (14%) |
+| Towns (daily stores, and each town's monthly round) | 3.17 ms (20%) | 5.93 ms (16%) |
+| The land (tiles' yearly turns, seasonal visits) | 0.90 ms (6%) | 0.91 ms (2%) |
+| A day in all | 15.5 ms | 37.5 ms |
+
+People's turns at year 160, as first measured, by what they're doing: resting at camp
+11.81 ms (2,367 turns a day), at work 5.87 ms (362), heading home 4.09 ms (761), on their
+way 2.83 ms (635).
+
+**The people's first pass, natively (done, 2026-11-28).** The people whose turn it is now
+take it in two passes a day. In the first, everyone idling about camp or walking somewhere
+(to work, home, or a new camp) does so, natively (People._walk_all; native/src/people_walk.cpp).
+In the second, the rest, whose turns take a decision (asking for work, working, hunting,
+coming home with what they carry, the sick and those of towns with sickness about), take
+theirs in GDScript, in order. The first pass runs whole at the start of the people's share
+of the day, so a day still unfolds the same however it's split over frames. The core
+follows the GDScript exactly: the same rolls (it hashes as Godot's hash() hashes an int),
+the same paths (its path finder takes the tiles in the same order), the same ways along
+the roads. The smoke test runs both on three worlds for 30 days each and finds them alike,
+and the GDScript alone still passes every check (HEARTHWARD_NATIVE=off). The core takes the
+arrays it changes and hands them back, once a day.
+
+On the same world over the same 120 days from year 160 (8,274 people in 102 towns):
+
+| | GDScript alone | With the core |
+| --- | --- | --- |
+| The first pass (2,960 turns a day) | 7.40 ms | 0.28 ms |
+| The decisions (about 1,180 turns a day) | 18.2 ms | 18.3 ms |
+| A day in all | 38.7 ms | 31.8 ms |
+
+Idling and walking cost less than first thought (7.4 ms, not the 18.7 estimated): most
+of the time "resting" took was spent asking the town for work. Of the decisions, asking
+for work (Towns.find_work) takes 8.8 ms (266 asks a day, 33 µs each, 226 of them finding
+work); working, 5.8 ms (354 turns, 16 µs each); the sick and those of towns with sickness
+about, 2.4 ms (357, 7 µs); coming home with a load, 0.9 ms (205). Next, biggest first:
+
+- **Asking for work** (done, 2026-11-28; below).
+- **A day's work** (People._work), 16 µs a turn.
+- **The animals' turns** (5.6 ms), natively, as the people's walking.
+- **The towns' daily round** (6.2 ms).
+
+**Asking for work, cheaper (done, 2026-11-28).** Timed by its parts, an ask's 36 µs went
+mostly (23 µs) on its last look at a few places at random for food: four each of shore to
+fish from, land to forage and (with a canoe) water to fish out on, each worked out by a
+dozen small calls, seven tiles at a time for fish. The building sites and roads it scans
+cost under 2 µs. Without changing a single choice:
+
+- the fish near a shore tile are worked out only for its tiles of water, and the growing
+  days once an ask rather than once a tile (People.fish_at_grown, forage_at_grown);
+- the looks are done natively (Towns._look_for_food, native/src/food.cpp), in the same
+  order, from the same floats, in doubles, with fused multiply-adds turned off so the
+  sums round alike (the smoke test checks 800 looks; 20,400 on the year-160 world
+  agreed); here and in GDScript the rolls and distances are worked out in place.
+
+On the same world over the same 120 days from year 160: an ask costs 16.4 µs (from 33),
+asking for work 4.4 ms a day (from 8.8), and a day 27.6 ms (from 31.8; 38.0 on GDScript
+alone, where asking costs 7.3 ms). What's left of an ask: farm work (6 µs, scanning the
+town's fields), the firewood search (3 µs) and the rest.
+
+## Open questions
+
+- How fast the ages should go is to be tuned while playing: progress should feel
+  steady rather than sudden. The current aim is first sowing within about 30 to 60
+  game years.

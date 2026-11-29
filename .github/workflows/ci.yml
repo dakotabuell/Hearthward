@@ -1,0 +1,125 @@
+# Hearthward CI: smoke-test the game, then export Windows (x86_64), Linux (x86_64, arm64) and
+# macOS (universal) builds. The Godot version is pinned in .godot-version.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch, tag or pull request cancels the run before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    # Branches of this repository are tested when pushed; pull requests run only from forks,
+    # whose pushes don't run here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      # The simulation's native core (native/, a GDExtension) is built for Linux in each job
+      # that runs or exports the game. The macOS libraries (bin/libsimcore.macos.*) are built
+      # on a Mac (native/build.sh) and committed.
+      - run: native/build.sh
+      - run: tools/godot.sh --headless --import
+      # --quit-after stops Godot if the test script itself fails to load (the errors still
+      # fail the job).
+      - run: tools/run-checked.sh tools/godot.sh --headless --quit-after 9000 res://tests/smoke_test.tscn
+
+  linux:
+    needs: smoke-test
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            runner: ubuntu-24.04
+            binary: build/linux-x86_64/Hearthward.x86_64
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+            binary: build/linux-arm64/Hearthward.arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: native/build.sh
+      - run: tools/export.sh ${{ matrix.target }}
+      # Boot the exported game on its native architecture to catch broken builds.
+      - run: tools/run-checked.sh ${{ matrix.binary }} --headless --quit-after 300
+      - run: echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Hearthward-${{ matrix.target }}-${{ env.SHORT_SHA }}
+          path: build/dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  # The native core is cross-compiled for Windows with MinGW-w64, and Godot exports the
+  # Windows build from Linux.
+  windows:
+    needs: smoke-test
+    name: windows-x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          mingw: true
+      - run: native/build.sh windows-x86_64
+      - run: tools/export.sh windows-x86_64
+      - run: echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Hearthward-windows-x86_64-${{ env.SHORT_SHA }}
+          path: build/dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  # Boot the Windows build on Windows, as the Linux jobs boot theirs, to catch a broken one
+  # (a native core that won't load, say). Its console version shows the game's output.
+  windows-boot:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - shell: bash
+        run: echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v7
+        with:
+          name: Hearthward-windows-x86_64-${{ env.SHORT_SHA }}
+          path: build/dist
+      - shell: pwsh
+        run: Expand-Archive build/dist/Hearthward-windows-x86_64.zip -DestinationPath build/windows-x86_64
+      - shell: bash
+        run: bash tools/run-checked.sh build/windows-x86_64/Hearthward.console.exe --headless --quit-after 300
+
+  # Godot exports macOS builds from Linux; the app is ad-hoc signed, not notarized.
+  macos:
+    needs: smoke-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: tools/export.sh macos
+      - run: echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Hearthward-macos-${{ env.SHORT_SHA }}
+          path: build/dist/
+          if-no-files-found: error
+          retention-days: 30

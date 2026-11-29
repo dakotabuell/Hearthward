@@ -1,0 +1,186 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/new_world_menu/new_world_menu.gd" id="1_new_world"]
+
+[node name="NewWorldMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_new_world")
+first_focus = NodePath("Center/Panel/Layout/Footer/CreateButton")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.45)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+
+[node name="Layout" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="Center/Panel/Layout"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "New World"
+
+[node name="Options" type="GridContainer" parent="Center/Panel/Layout"]
+layout_mode = 2
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="NameLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Name"
+
+[node name="NameEdit" type="LineEdit" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "New World"
+max_length = 40
+
+[node name="LandscapeLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Landscape"
+
+[node name="LandscapeOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SizeLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Size"
+
+[node name="SizeOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MountainsLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Mountains"
+
+[node name="MountainsOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HillsLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Hills"
+
+[node name="HillsOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ForestsLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Forests"
+
+[node name="ForestsOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WaterLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Water"
+
+[node name="WaterOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WildlifeLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Wildlife"
+
+[node name="WildlifeOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PeopleLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "People"
+
+[node name="PeopleOption" type="OptionButton" parent="Center/Panel/Layout/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SeedLabel" type="Label" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+text = "Seed"
+
+[node name="SeedRow" type="HBoxContainer" parent="Center/Panel/Layout/Options"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="SeedEdit" type="LineEdit" parent="Center/Panel/Layout/Options/SeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Any number or text. The same seed and settings always create the same world."
+placeholder_text = "Any number or text"
+
+[node name="NewSeedButton" type="Button" parent="Center/Panel/Layout/Options/SeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Pick a new random seed"
+text = "New Seed"
+
+[node name="LandscapeDescription" type="Label" parent="Center/Panel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="Footer" type="HBoxContainer" parent="Center/Panel/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RandomizeButton" type="Button" parent="Center/Panel/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "New seed with random amounts of mountains, hills and forests"
+text = "Randomize"
+
+[node name="Spacer" type="Control" parent="Center/Panel/Layout/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackButton" type="Button" parent="Center/Panel/Layout/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Back"
+
+[node name="CreateButton" type="Button" parent="Center/Panel/Layout/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_type_variation = &"PrimaryButton"
+text = "Create World"

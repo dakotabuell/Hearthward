@@ -1,0 +1,976 @@
+class_name WorldSaves
+extends RefCounted
+## Saving and loading worlds. Each world is one compressed file in `directory`: a short
+## summary (what the Load screen lists) followed by the tile data. Files only hold plain
+## values, never objects or scripts, so loading one can't run code.
+
+const EXTENSION := "save"
+## Version 2 replaced version 1's yes/no "trees" layer with "vegetation". Version 3 added
+## the date and the living land: natural fertility, tree ages, wood, food and the last
+## crop on each tile. Version 4 maps are hexagonal; the tiles are stored the same way, so
+## the square maps of older versions load with every other row shifted. Version 5 added
+## the wild animals, and the forage they graze, and version 6 wolves. Version 7 added
+## people: their bands, peoples, what the bands think of each other, the chronicle, and
+## the camps on the map. Version 8 added what each band knows and is learning, its stone
+## and clay, whether it has settled, and its buildings going up. Version 9 added wars,
+## truces, vassals, and the raiding, trading and tribute parties on their way. Version 10
+## added tools: each town's stock and the tool it's making, and the tool each person
+## carries. Version 11 added the town that keeps each tame group of animals. Version 12
+## added rule and faith: each town's leader, legitimacy, shaman and faith, each person's
+## house, and the faiths and houses. Version 13 added sickness: what each person is sick
+## with, until when, and what they're immune to, and each town's outbreak. The weather
+## isn't saved: it comes from the seed and the year. Version 14 added metals: the ore in
+## each tile and the loads left, each town's bars of metal, which of its tools are metal and
+## whether the tool it's making is, and the war gear and ore each person carries. Version 15
+## added states and armies: the walls along each tile's edges, the day each town proclaimed
+## a kingdom, and the armies in the field and their soldiers. Version 16 added roads: the
+## road on each tile, the rings each town builds in, and the roads being built. Version 17
+## added work and leisure: each town's unrest, cheer and share out of work, its last
+## festival, and this month's asks for work and shifts at its inns. Version 18 added arms of
+## quality: each town's skill at making each kind of arms, the quality of its stock of each,
+## and those its makers are known for. Version 19 added each town's charcoal, tallow and
+## lamp oil, and version 20 ships: where each is, its crew, and its way out to sea. Saves from
+## before version 3 start the simulation afresh, saves from before version 5 get new
+## animals, saves from version 5 get wolves, saves from before version 7 get bands of
+## people, the bands of version 7 saves know nothing new yet, those of version 8 saves are
+## at peace, those of version 9 saves get the tools their knowledge allows, the animals of
+## saves before version 11 are all wild, the towns of saves before version 12 choose their
+## leaders afresh, and follow no faith until they learn of the spirits, and the people of
+## saves before version 13 are all well and immune to nothing, worlds saved before version 14
+## get their ore laid from their seed, as a new world would, those saved before version 15
+## have no walls, kingdoms or armies, those saved before version 16 no roads, with every
+## town in two rings round its fire, those saved before version 17 have nobody out of work
+## or restless, those saved before version 18 have plain arms, made with plain skill, those
+## saved before version 19 no charcoal, tallow or lamp oil, and those saved before version
+## 20 no ships.
+##
+## Each town's lessons and tools are saved as one value per tech and per kind of tool, so a
+## save from before some were added holds fewer: they're spread out to the current count as
+## it loads (see _per_town).
+const FORMAT_VERSION := 20
+## What the animals' layers hold, for checking them when a save loads.
+const ANIMAL_LAYERS := {
+	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
+	"tile": TYPE_PACKED_INT32_ARRAY, "energy": TYPE_PACKED_FLOAT32_ARRAY, "thirst": TYPE_PACKED_BYTE_ARRAY,
+	"herd": TYPE_PACKED_INT32_ARRAY, "look": TYPE_PACKED_BYTE_ARRAY, "litters": TYPE_PACKED_BYTE_ARRAY,
+	"pose": TYPE_PACKED_BYTE_ARRAY, "facing_left": TYPE_PACKED_BYTE_ARRAY,
+}
+const HERD_LAYERS := {
+	"herd_species": TYPE_PACKED_BYTE_ARRAY, "herd_leader": TYPE_PACKED_INT32_ARRAY,
+	"herd_home": TYPE_PACKED_INT32_ARRAY, "herd_size": TYPE_PACKED_INT32_ARRAY,
+}
+## The groups' layer added in version 11.
+const HERD_LAYERS_11 := {"herd_owner": TYPE_PACKED_INT32_ARRAY}
+## What the people's and towns' layers hold.
+const PEOPLE_LAYERS := {
+	"town": TYPE_PACKED_INT32_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
+	"tile": TYPE_PACKED_INT32_ARRAY, "names": TYPE_PACKED_STRING_ARRAY, "look": TYPE_PACKED_BYTE_ARRAY,
+	"task": TYPE_PACKED_BYTE_ARRAY, "job": TYPE_PACKED_BYTE_ARRAY, "target": TYPE_PACKED_INT32_ARRAY,
+	"carried": TYPE_PACKED_FLOAT32_ARRAY, "busy": TYPE_PACKED_BYTE_ARRAY, "pose": TYPE_PACKED_BYTE_ARRAY,
+	"facing_left": TYPE_PACKED_BYTE_ARRAY,
+}
+const TOWN_LAYERS := {
+	"town_name": TYPE_PACKED_STRING_ARRAY, "culture": TYPE_PACKED_INT32_ARRAY, "home": TYPE_PACKED_INT32_ARRAY,
+	"founded": TYPE_PACKED_INT32_ARRAY, "parent": TYPE_PACKED_INT32_ARRAY, "food": TYPE_PACKED_FLOAT32_ARRAY,
+	"wood": TYPE_PACKED_FLOAT32_ARRAY, "ration": TYPE_PACKED_FLOAT32_ARRAY,
+}
+## The towns' layers added in version 8, and its buildings going up.
+const TOWN_LAYERS_8 := {
+	"stone": TYPE_PACKED_FLOAT32_ARRAY, "clay": TYPE_PACKED_FLOAT32_ARRAY, "settled": TYPE_PACKED_BYTE_ARRAY,
+	"known": TYPE_PACKED_INT64_ARRAY,
+}
+const SITE_LAYERS := {
+	"site_tile": TYPE_PACKED_INT32_ARRAY, "site_town": TYPE_PACKED_INT32_ARRAY, "site_kind": TYPE_PACKED_BYTE_ARRAY,
+	"site_work": TYPE_PACKED_FLOAT32_ARRAY,
+}
+## The towns' layers added in version 10, and the people's.
+const TOWN_LAYERS_10 := {
+	"made": TYPE_PACKED_INT32_ARRAY, "craft_kind": TYPE_PACKED_BYTE_ARRAY, "craft_work": TYPE_PACKED_FLOAT32_ARRAY,
+}
+const PEOPLE_LAYERS_10 := {"tool": TYPE_PACKED_BYTE_ARRAY}
+## The towns' layer added in version 9, and the wars and parties.
+const TOWN_LAYERS_9 := {"overlord": TYPE_PACKED_INT32_ARRAY}
+## The towns' layers added in version 12, the people's, and the faiths'.
+const TOWN_LAYERS_12 := {
+	"leader": TYPE_PACKED_INT32_ARRAY, "leader_born": TYPE_PACKED_INT32_ARRAY, "leader_since": TYPE_PACKED_INT32_ARRAY,
+	"legitimacy": TYPE_PACKED_FLOAT32_ARRAY, "ruling_house": TYPE_PACKED_INT32_ARRAY, "shaman": TYPE_PACKED_INT32_ARRAY,
+	"shaman_born": TYPE_PACKED_INT32_ARRAY, "faith": TYPE_PACKED_INT32_ARRAY,
+}
+const PEOPLE_LAYERS_12 := {"house": TYPE_PACKED_INT32_ARRAY}
+## The towns' and people's layers added in version 13.
+const TOWN_LAYERS_13 := {
+	"disease": TYPE_PACKED_INT32_ARRAY, "outbreak_began": TYPE_PACKED_INT32_ARRAY,
+	"outbreak_dead": TYPE_PACKED_INT32_ARRAY,
+}
+const PEOPLE_LAYERS_13 := {
+	"sick": TYPE_PACKED_BYTE_ARRAY, "sick_until": TYPE_PACKED_INT32_ARRAY, "immune": TYPE_PACKED_BYTE_ARRAY,
+}
+## The towns' and people's layers added in version 14 (besides the towns' metals, three to a
+## town, and metal_items, one per kind of tool).
+const TOWN_LAYERS_14 := {"craft_metal": TYPE_PACKED_BYTE_ARRAY}
+const PEOPLE_LAYERS_14 := {"kit": TYPE_PACKED_BYTE_ARRAY}
+## The towns' layer added in version 16, and the roads being built.
+const TOWN_LAYERS_16 := {"radius": TYPE_PACKED_BYTE_ARRAY}
+const ROAD_WORK_LAYERS := {
+	"town": TYPE_PACKED_INT32_ARRAY, "kind": TYPE_PACKED_BYTE_ARRAY, "street": TYPE_PACKED_BYTE_ARRAY,
+	"next": TYPE_PACKED_INT32_ARRAY, "work": TYPE_PACKED_FLOAT32_ARRAY, "sizes": TYPE_PACKED_INT32_ARRAY,
+}
+## The towns' layers added in version 17.
+const TOWN_LAYERS_17 := {
+	"unrest": TYPE_PACKED_FLOAT32_ARRAY, "cheer": TYPE_PACKED_FLOAT32_ARRAY, "out_of_work": TYPE_PACKED_FLOAT32_ARRAY,
+	"feasted": TYPE_PACKED_INT32_ARRAY, "asks": TYPE_PACKED_INT32_ARRAY, "idle_asks": TYPE_PACKED_INT32_ARRAY,
+	"inn_shifts": TYPE_PACKED_INT32_ARRAY,
+}
+## The towns' layers added in version 18: one value a town (arms_renown), and one for each of
+## Arms.KINDS (ARMS_LAYERS).
+const TOWN_LAYERS_18 := {"arms_renown": TYPE_PACKED_BYTE_ARRAY}
+const ARMS_LAYERS := ["arms_skill", "arms_quality"]
+## The towns' layers added in version 19.
+const TOWN_LAYERS_19 := {
+	"charcoal": TYPE_PACKED_FLOAT32_ARRAY, "tallow": TYPE_PACKED_FLOAT32_ARRAY, "oil": TYPE_PACKED_FLOAT32_ARRAY,
+}
+## The ships' layers, added in version 20, besides their ways out (route_tiles, route_sizes
+## long each) and their crews (crew_people, crew_sizes each).
+const SHIP_LAYERS := {
+	"town": TYPE_PACKED_INT32_ARRAY, "kind": TYPE_PACKED_BYTE_ARRAY, "tile": TYPE_PACKED_INT32_ARRAY,
+	"dock": TYPE_PACKED_INT32_ARRAY, "berth": TYPE_PACKED_INT32_ARRAY, "task": TYPE_PACKED_BYTE_ARRAY,
+	"busy": TYPE_PACKED_INT32_ARRAY, "catch": TYPE_PACKED_FLOAT32_ARRAY, "launched": TYPE_PACKED_INT32_ARRAY,
+	"facing_left": TYPE_PACKED_BYTE_ARRAY, "leg": TYPE_PACKED_INT32_ARRAY, "route_sizes": TYPE_PACKED_INT32_ARRAY,
+	"crew_sizes": TYPE_PACKED_INT32_ARRAY,
+}
+## The towns' layer added in version 15, and the armies'.
+const TOWN_LAYERS_15 := {"kingdom_since": TYPE_PACKED_INT32_ARRAY}
+const ARMY_LAYERS := {
+	"realm": TYPE_PACKED_INT32_ARRAY, "target": TYPE_PACKED_INT32_ARRAY, "kind": TYPE_PACKED_BYTE_ARRAY,
+	"phase": TYPE_PACKED_BYTE_ARRAY, "raised": TYPE_PACKED_INT32_ARRAY, "siege_since": TYPE_PACKED_INT32_ARRAY,
+	"mustered": TYPE_PACKED_INT32_ARRAY, "foe": TYPE_PACKED_INT32_ARRAY, "sizes": TYPE_PACKED_INT32_ARRAY,
+}
+const FAITH_LAYERS := {
+	"deity": TYPE_PACKED_STRING_ARRAY, "spirit": TYPE_PACKED_BYTE_ARRAY, "tenets": TYPE_PACKED_INT32_ARRAY,
+	"people": TYPE_PACKED_INT32_ARRAY, "founded": TYPE_PACKED_INT32_ARRAY, "parent": TYPE_PACKED_INT32_ARRAY,
+}
+const WAR_LAYERS := {
+	"war_a": TYPE_PACKED_INT32_ARRAY, "war_b": TYPE_PACKED_INT32_ARRAY, "war_since": TYPE_PACKED_INT32_ARRAY,
+	"war_losses_a": TYPE_PACKED_INT32_ARRAY, "war_losses_b": TYPE_PACKED_INT32_ARRAY,
+	"war_last_raid": TYPE_PACKED_INT32_ARRAY,
+}
+const PARTY_LAYERS := {
+	"from": TYPE_PACKED_INT32_ARRAY, "to": TYPE_PACKED_INT32_ARRAY, "kind": TYPE_PACKED_BYTE_ARRAY,
+	"launched": TYPE_PACKED_INT32_ARRAY, "goods": TYPE_PACKED_BYTE_ARRAY, "amount": TYPE_PACKED_FLOAT32_ARRAY,
+	"sizes": TYPE_PACKED_INT32_ARRAY,
+}
+const MODIFIER_LAYERS := {
+	"mod_a": TYPE_PACKED_INT32_ARRAY, "mod_b": TYPE_PACKED_INT32_ARRAY, "mod_reason": TYPE_PACKED_BYTE_ARRAY,
+	"mod_value": TYPE_PACKED_FLOAT32_ARRAY, "mod_day": TYPE_PACKED_INT32_ARRAY,
+}
+const CHRONICLE_LAYERS := {
+	"days": TYPE_PACKED_INT32_ARRAY, "kinds": TYPE_PACKED_BYTE_ARRAY, "texts": TYPE_PACKED_STRING_ARRAY,
+	"towns": TYPE_PACKED_INT32_ARRAY,
+}
+const OLDEST_VERSION := 1
+
+## Where saves are kept. The smoke test points this somewhere else.
+static var directory := "user://saves"
+
+
+## Saves `world`, replacing its previous save if it has one. Returns OK or the error.
+static func save(world: WorldData) -> Error:
+	var error := DirAccess.make_dir_recursive_absolute(directory)
+	if error != OK:
+		return error
+	if world.save_id.is_empty():
+		world.save_id = "%d-%d" % [int(Time.get_unix_time_from_system()), randi() % 1000000]
+	# Write a temporary file first, so a crash halfway through can't ruin the last save.
+	var path := _path(world.save_id)
+	var file := FileAccess.open_compressed(path + ".tmp", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_var({
+		"version": FORMAT_VERSION,
+		"name": world.name,
+		"saved_at": int(Time.get_unix_time_from_system()),
+		"size": world.size,
+		"seed": world.world_seed,
+		"day": world.day,
+		"day_progress": world.day_progress,
+	})
+	file.store_var({
+		"terrain": world.terrain,
+		"elevation": world.elevation,
+		"fertility": world.fertility,
+		"natural_fertility": world.natural_fertility,
+		"vegetation": world.vegetation,
+		"plant_age": world.plant_age,
+		"wood": world.wood,
+		"food": world.food,
+		"last_crop": world.last_crop,
+		"forage": world.forage,
+		"forage_grown": world.forage_grown,
+		"structure": world.structure,
+		"ore": world.ore,
+		"ore_left": world.ore_left,
+		"walls": world.walls,
+		"roads": world.roads,
+	})
+	var animals := {"abundance": world.wildlife.abundance}
+	for layer: String in ANIMAL_LAYERS.keys() + HERD_LAYERS.keys() + HERD_LAYERS_11.keys():
+		animals[layer] = world.wildlife.get(layer)
+	file.store_var(animals)
+	file.store_var(_society(world))
+	error = file.get_error()
+	file.close()
+	if error != OK:
+		return error
+	return DirAccess.rename_absolute(path + ".tmp", path)
+
+
+## A summary of every save, newest first. Each has an "id" (for load_world and delete),
+## "name", "saved_at" (Unix time), "size", "seed" and, from version 3, "day" (and, in newer
+## saves, "day_progress": how far through the day it was).
+static func list() -> Array[Dictionary]:
+	var saves: Array[Dictionary] = []
+	if not DirAccess.dir_exists_absolute(directory):
+		return saves
+	for file_name in DirAccess.get_files_at(directory):
+		if file_name.get_extension() != EXTENSION:
+			continue
+		var file := FileAccess.open_compressed(directory.path_join(file_name), FileAccess.READ,
+				FileAccess.COMPRESSION_ZSTD)
+		if file == null:
+			continue
+		var summary: Variant = file.get_var()
+		if summary is Dictionary and _is_readable_version(summary.get("version")):
+			summary["id"] = file_name.get_basename()
+			saves.append(summary)
+	saves.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.saved_at > b.saved_at)
+	return saves
+
+
+## Loads a save by id. Returns null if it is missing, damaged or from another version.
+static func load_world(id: String) -> WorldData:
+	if not FileAccess.file_exists(_path(id)):
+		return null
+	var file := FileAccess.open_compressed(_path(id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if file == null:
+		return null
+	var summary: Variant = file.get_var()
+	var tiles: Variant = file.get_var()
+	if not (summary is Dictionary and tiles is Dictionary) or not _is_readable_version(summary.get("version")):
+		return null
+	if not (summary.get("size") is Vector2i and summary.get("seed") is int and summary.get("name") is String):
+		return null
+	var version: int = summary.version
+	var world := WorldData.new(summary.size, summary.seed)
+	world.name = summary.name
+	world.save_id = id
+	var count := world.size.x * world.size.y
+	var layers := {
+		"terrain": TYPE_PACKED_BYTE_ARRAY,
+		"elevation": TYPE_PACKED_FLOAT32_ARRAY,
+		"fertility": TYPE_PACKED_FLOAT32_ARRAY,
+	}
+	if version == 1:
+		layers["trees"] = TYPE_PACKED_BYTE_ARRAY
+	else:
+		layers["vegetation"] = TYPE_PACKED_BYTE_ARRAY
+	if version >= 3:
+		layers.merge({
+			"natural_fertility": TYPE_PACKED_FLOAT32_ARRAY,
+			"plant_age": TYPE_PACKED_BYTE_ARRAY,
+			"wood": TYPE_PACKED_FLOAT32_ARRAY,
+			"food": TYPE_PACKED_FLOAT32_ARRAY,
+			"last_crop": TYPE_PACKED_BYTE_ARRAY,
+		})
+		if not summary.get("day") is int:
+			return null
+	if version >= 5:
+		layers.merge({"forage": TYPE_PACKED_FLOAT32_ARRAY, "forage_grown": TYPE_PACKED_FLOAT32_ARRAY})
+	if version >= 7:
+		layers["structure"] = TYPE_PACKED_BYTE_ARRAY
+	if version >= 14:
+		layers.merge({"ore": TYPE_PACKED_BYTE_ARRAY, "ore_left": TYPE_PACKED_BYTE_ARRAY})
+	if version >= 15:
+		layers["walls"] = TYPE_PACKED_BYTE_ARRAY
+	if version >= 16:
+		layers["roads"] = TYPE_PACKED_BYTE_ARRAY
+	for layer: String in layers:
+		if not _is_array(tiles.get(layer), layers[layer], count):
+			return null
+	var animals: Variant = file.get_var() if version >= 5 else null
+	if version >= 5 and not _valid_animals(animals, count, version):
+		return null
+	var society: Variant = file.get_var() if version >= 7 else null
+	if version >= 7 and not _valid_society(society, count, version):
+		return null
+	if version >= 11 and not _valid_owners(animals.herd_owner, society.towns.culture.size()):
+		return null
+
+	world.terrain = tiles.terrain
+	world.elevation = tiles.elevation
+	world.fertility = tiles.fertility
+	world.vegetation = _vegetation_from_trees(tiles.trees, world.terrain) if version == 1 else tiles.vegetation
+	if version >= 14:
+		world.ore = tiles.ore
+		world.ore_left = tiles.ore_left
+	else:
+		WorldGenerator.lay_ore(world)
+	if version >= 15:
+		world.walls = tiles.walls
+	if version >= 16:
+		world.roads = tiles.roads
+	if version < 3:
+		WorldSimulation.establish(world)
+	else:
+		world.day = summary.day
+		# How far through that day it was saved. Optional: older saves were made between days.
+		var progress: Variant = summary.get("day_progress", 0.0)
+		world.day_progress = clampf(progress, 0.0, 0.999) if progress is float else 0.0
+		world.natural_fertility = tiles.natural_fertility
+		world.plant_age = tiles.plant_age
+		world.wood = tiles.wood
+		world.food = tiles.food
+		world.last_crop = tiles.last_crop
+	if version < 5:
+		world.wildlife.populate(world, WorldSettings.Amount.NORMAL)
+		return world
+	world.forage = tiles.forage
+	world.forage_grown = tiles.forage_grown
+	world.wildlife.abundance = animals.abundance
+	for layer: String in ANIMAL_LAYERS.keys() + HERD_LAYERS.keys():
+		world.wildlife.set(layer, animals[layer])
+	if version >= 11:
+		world.wildlife.herd_owner = animals.herd_owner
+	if version < 6:
+		world.wildlife.populate_kind(world, Species.Kind.WOLF)
+	if version < 7:
+		_add_people(world)
+		return world
+	world.structure = tiles.structure
+	for layer: String in PEOPLE_LAYERS:
+		world.people.set(layer, society.people[layer])
+	for layer: String in TOWN_LAYERS:
+		world.towns.set(layer, society.towns[layer])
+	if version >= 10:
+		for layer: String in PEOPLE_LAYERS_10:
+			world.people.set(layer, society.people[layer])
+		for layer: String in TOWN_LAYERS_10:
+			world.towns.set(layer, society.towns[layer])
+		world.towns.items = _per_town(society.towns.items, society.towns.culture.size(), Items.Kind.size())
+	if version >= 8:
+		for layer: String in TOWN_LAYERS_8:
+			world.towns.set(layer, society.towns[layer])
+		world.towns.lessons = _per_town(society.towns.lessons, society.towns.culture.size(), Knowledge.Tech.size())
+		for layer: String in SITE_LAYERS:
+			world.towns.set(layer, society.sites[layer])
+	if version >= 9:
+		world.towns.overlord = society.towns.overlord
+		for layer: String in WAR_LAYERS:
+			world.relations.set(layer, society.wars[layer])
+		for k in society.truce_pairs.size():
+			world.relations.truces[society.truce_pairs[k]] = society.truce_days[k]
+		var parties := world.parties
+		for layer: String in PARTY_LAYERS:
+			if layer != "sizes":
+				parties.set(layer, society.parties[layer])
+		var first := 0
+		for party_size: int in society.parties.sizes:
+			parties.members.append(society.parties.people.slice(first, first + party_size))
+			first += party_size
+	if version >= 12:
+		for layer: String in TOWN_LAYERS_12:
+			world.towns.set(layer, society.towns[layer])
+		for layer: String in PEOPLE_LAYERS_12:
+			world.people.set(layer, society.people[layer])
+		for layer: String in FAITH_LAYERS:
+			world.faiths.set(layer, society.faiths[layer])
+		world.houses = society.houses
+	if version >= 13:
+		for layer: String in TOWN_LAYERS_13:
+			world.towns.set(layer, society.towns[layer])
+		for layer: String in PEOPLE_LAYERS_13:
+			world.people.set(layer, society.people[layer])
+	if version >= 14:
+		for layer: String in TOWN_LAYERS_14:
+			world.towns.set(layer, society.towns[layer])
+		for layer: String in PEOPLE_LAYERS_14:
+			world.people.set(layer, society.people[layer])
+		world.towns.metals = society.towns.metals
+		world.towns.metal_items = _per_town(society.towns.metal_items, society.towns.culture.size(), Items.Kind.size())
+	if version >= 15:
+		for layer: String in TOWN_LAYERS_15:
+			world.towns.set(layer, society.towns[layer])
+		var armies := world.armies
+		for layer: String in ARMY_LAYERS:
+			if layer != "sizes":
+				armies.set(layer, society.armies[layer])
+		var first := 0
+		for army_size: int in society.armies.sizes:
+			armies.members.append(society.armies.people.slice(first, first + army_size))
+			first += army_size
+		first = 0
+		for engine_count: int in society.armies.get("engine_sizes", PackedInt32Array()):
+			armies.engines.append(society.armies.engine_tiles.slice(first, first + engine_count))
+			first += engine_count
+	if version >= 16:
+		for layer: String in TOWN_LAYERS_16:
+			world.towns.set(layer, society.towns[layer])
+		var works := world.road_works
+		for layer: String in ROAD_WORK_LAYERS:
+			if layer != "sizes":
+				works.set(layer, society.road_works[layer])
+		var first := 0
+		for work_size: int in society.road_works.sizes:
+			works.tiles.append(society.road_works.path_tiles.slice(first, first + work_size))
+			first += work_size
+	if version >= 17:
+		for layer: String in TOWN_LAYERS_17:
+			world.towns.set(layer, society.towns[layer])
+	if version >= 18:
+		for layer: String in TOWN_LAYERS_18.keys() + ARMS_LAYERS:
+			world.towns.set(layer, society.towns[layer])
+	if version >= 19:
+		for layer: String in TOWN_LAYERS_19:
+			world.towns.set(layer, society.towns[layer])
+	if version >= 20:
+		var ships := world.ships
+		var saved: Dictionary = society.ships
+		for layer: String in SHIP_LAYERS:
+			if not layer.ends_with("_sizes"):
+				ships.set(layer, saved[layer])
+		var first := 0
+		for way_size: int in saved.route_sizes:
+			ships.route.append(saved.route_tiles.slice(first, first + way_size))
+			first += way_size
+		first = 0
+		for crew_size: int in saved.crew_sizes:
+			ships.crew.append(saved.crew_people.slice(first, first + crew_size))
+			first += crew_size
+	world.cultures.seeds = society.cultures
+	for k in society.known_pairs.size():
+		world.relations.known[society.known_pairs[k]] = society.known_days[k]
+	for layer: String in MODIFIER_LAYERS:
+		world.relations.set(layer, society.modifiers[layer])
+	for layer: String in CHRONICLE_LAYERS:
+		world.chronicle.set(layer, society.chronicle[layer])
+	return world
+
+
+## A world saved before there were people gets bands, as a new world would.
+static func _add_people(world: WorldData) -> void:
+	world.wildlife.prepare(world)
+	world.towns.found_starting_bands(world, WorldSettings.Amount.NORMAL)
+
+
+## The people, their towns, peoples, relations and chronicle, as plain values for a save.
+static func _society(world: WorldData) -> Dictionary:
+	var society := {"people": {}, "towns": {}, "sites": {}, "modifiers": {}, "chronicle": {}, "wars": {}, "parties": {},
+			"faiths": {}}
+	for layer: String in PEOPLE_LAYERS.keys() + PEOPLE_LAYERS_10.keys() + PEOPLE_LAYERS_12.keys() \
+			+ PEOPLE_LAYERS_13.keys() + PEOPLE_LAYERS_14.keys():
+		society.people[layer] = world.people.get(layer)
+	for layer: String in TOWN_LAYERS.keys() + TOWN_LAYERS_8.keys() + TOWN_LAYERS_9.keys() + TOWN_LAYERS_10.keys() \
+			+ TOWN_LAYERS_12.keys() + TOWN_LAYERS_13.keys() + TOWN_LAYERS_14.keys() + TOWN_LAYERS_15.keys() \
+			+ TOWN_LAYERS_16.keys() + TOWN_LAYERS_17.keys() + TOWN_LAYERS_18.keys() + ARMS_LAYERS \
+			+ TOWN_LAYERS_19.keys():
+		society.towns[layer] = world.towns.get(layer)
+	society.towns["metals"] = world.towns.metals
+	society.towns["metal_items"] = world.towns.metal_items
+	for layer: String in FAITH_LAYERS:
+		society.faiths[layer] = world.faiths.get(layer)
+	society["houses"] = world.houses
+	society.towns["items"] = world.towns.items
+	for layer: String in WAR_LAYERS:
+		society.wars[layer] = world.relations.get(layer)
+	var truce_pairs := PackedInt64Array()
+	var truce_days := PackedInt32Array()
+	for pair: int in world.relations.truces:
+		truce_pairs.append(pair)
+		truce_days.append(world.relations.truces[pair])
+	society["truce_pairs"] = truce_pairs
+	society["truce_days"] = truce_days
+	var parties := world.parties
+	for layer: String in PARTY_LAYERS:
+		if layer != "sizes":
+			society.parties[layer] = parties.get(layer)
+	var sizes := PackedInt32Array()
+	var members := PackedInt32Array()
+	for party: PackedInt32Array in parties.members:
+		sizes.append(party.size())
+		members.append_array(party)
+	society.parties["sizes"] = sizes
+	society.parties["people"] = members
+	var armies := world.armies
+	society["armies"] = {}
+	for layer: String in ARMY_LAYERS:
+		if layer != "sizes":
+			society.armies[layer] = armies.get(layer)
+	var army_sizes := PackedInt32Array()
+	var soldiers := PackedInt32Array()
+	for army: PackedInt32Array in armies.members:
+		army_sizes.append(army.size())
+		soldiers.append_array(army)
+	society.armies["sizes"] = army_sizes
+	society.armies["people"] = soldiers
+	var engine_sizes := PackedInt32Array()
+	var engine_tiles := PackedInt32Array()
+	for placed: PackedInt32Array in armies.engines:
+		engine_sizes.append(placed.size())
+		engine_tiles.append_array(placed)
+	society.armies["engine_sizes"] = engine_sizes
+	society.armies["engine_tiles"] = engine_tiles
+	var works := world.road_works
+	society["road_works"] = {}
+	for layer: String in ROAD_WORK_LAYERS:
+		if layer != "sizes":
+			society.road_works[layer] = works.get(layer)
+	var work_sizes := PackedInt32Array()
+	var path_tiles := PackedInt32Array()
+	for path: PackedInt32Array in works.tiles:
+		work_sizes.append(path.size())
+		path_tiles.append_array(path)
+	society.road_works["sizes"] = work_sizes
+	society.road_works["path_tiles"] = path_tiles
+	var ships := world.ships
+	society["ships"] = {}
+	for layer: String in SHIP_LAYERS:
+		if not layer.ends_with("_sizes"):
+			society.ships[layer] = ships.get(layer)
+	var route_sizes := PackedInt32Array()
+	var route_tiles := PackedInt32Array()
+	for way: PackedInt32Array in ships.route:
+		route_sizes.append(way.size())
+		route_tiles.append_array(way)
+	var crew_sizes := PackedInt32Array()
+	var crew_people := PackedInt32Array()
+	for hands: PackedInt32Array in ships.crew:
+		crew_sizes.append(hands.size())
+		crew_people.append_array(hands)
+	society.ships["route_sizes"] = route_sizes
+	society.ships["route_tiles"] = route_tiles
+	society.ships["crew_sizes"] = crew_sizes
+	society.ships["crew_people"] = crew_people
+	society.towns["lessons"] = world.towns.lessons
+	for layer: String in SITE_LAYERS:
+		society.sites[layer] = world.towns.get(layer)
+	society["cultures"] = world.cultures.seeds
+	var pairs := PackedInt64Array()
+	var days := PackedInt32Array()
+	for pair: int in world.relations.known:
+		pairs.append(pair)
+		days.append(world.relations.known[pair])
+	society["known_pairs"] = pairs
+	society["known_days"] = days
+	for layer: String in MODIFIER_LAYERS:
+		society.modifiers[layer] = world.relations.get(layer)
+	for layer: String in CHRONICLE_LAYERS:
+		society.chronicle[layer] = world.chronicle.get(layer)
+	return society
+
+
+## Whether a save's people hold together: every layer there and the same length, everyone
+## on the map and in a town that exists, and every town of a people that exists.
+static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
+	if not society is Dictionary:
+		return false
+	for part: String in ["people", "towns", "modifiers", "chronicle"]:
+		if not society.get(part) is Dictionary:
+			return false
+	if not society.get("cultures") is PackedInt64Array or not society.get("known_pairs") is PackedInt64Array \
+			or not society.get("known_days") is PackedInt32Array or society.known_pairs.size() != society.known_days.size():
+		return false
+	var people: Dictionary = society.people
+	var towns: Dictionary = society.towns
+	var slots: int = people.get("town", PackedInt32Array()).size()
+	var town_slots: int = towns.get("culture", PackedInt32Array()).size()
+	for layer: String in PEOPLE_LAYERS:
+		if not _is_array(people.get(layer), PEOPLE_LAYERS[layer], slots):
+			return false
+	for layer: String in TOWN_LAYERS:
+		if not _is_array(towns.get(layer), TOWN_LAYERS[layer], town_slots):
+			return false
+	if version >= 8:
+		for layer: String in TOWN_LAYERS_8:
+			if not _is_array(towns.get(layer), TOWN_LAYERS_8[layer], town_slots):
+				return false
+		if not _is_per_town(towns.get("lessons"), TYPE_PACKED_FLOAT32_ARRAY, town_slots, Knowledge.Tech.size()) \
+				or not society.get("sites") is Dictionary:
+			return false
+		var sites: int = society.sites.get("site_tile", PackedInt32Array()).size()
+		for layer: String in SITE_LAYERS:
+			if not _is_array(society.sites.get(layer), SITE_LAYERS[layer], sites):
+				return false
+		for k in sites:
+			if society.sites.site_tile[k] < 0 or society.sites.site_tile[k] >= tiles or society.sites.site_town[k] < 0 \
+					or society.sites.site_town[k] >= town_slots or society.sites.site_kind[k] >= WorldData.Structure.size():
+				return false
+	if version >= 9 and not _valid_conflict(society, slots, town_slots):
+		return false
+	if version >= 10:
+		for layer: String in PEOPLE_LAYERS_10:
+			if not _is_array(people.get(layer), PEOPLE_LAYERS_10[layer], slots):
+				return false
+		for layer: String in TOWN_LAYERS_10:
+			if not _is_array(towns.get(layer), TOWN_LAYERS_10[layer], town_slots):
+				return false
+		if not _is_per_town(towns.get("items"), TYPE_PACKED_INT32_ARRAY, town_slots, Items.Kind.size()):
+			return false
+		for i in slots:
+			if Items.kind_of(people.tool[i]) >= Items.Kind.size():
+				return false
+		for t in town_slots:
+			if towns.craft_kind[t] >= Items.Kind.size() and towns.craft_kind[t] != Towns.NO_TOOL:
+				return false
+	var modifiers := society.modifiers.get("mod_a", PackedInt32Array()).size() as int
+	for layer: String in MODIFIER_LAYERS:
+		if not _is_array(society.modifiers.get(layer), MODIFIER_LAYERS[layer], modifiers):
+			return false
+	var entries := society.chronicle.get("days", PackedInt32Array()).size() as int
+	for layer: String in CHRONICLE_LAYERS:
+		if not _is_array(society.chronicle.get(layer), CHRONICLE_LAYERS[layer], entries):
+			return false
+	if version >= 12 and not _valid_faith(society, slots, town_slots):
+		return false
+	if version >= 13 and not _valid_sickness(society, slots, town_slots):
+		return false
+	if version >= 14 and not _valid_metals(society, slots, town_slots):
+		return false
+	if version >= 15 and not _valid_states(society, slots, town_slots, tiles):
+		return false
+	if version >= 16 and not _valid_roads(society, town_slots, tiles):
+		return false
+	if version >= 17:
+		for layer: String in TOWN_LAYERS_17:
+			if not _is_array(society.towns.get(layer), TOWN_LAYERS_17[layer], town_slots):
+				return false
+	if version >= 18:
+		if not _is_array(society.towns.get("arms_renown"), TYPE_PACKED_BYTE_ARRAY, town_slots):
+			return false
+		for layer: String in ARMS_LAYERS:
+			if not _is_array(society.towns.get(layer), TYPE_PACKED_FLOAT32_ARRAY, town_slots * Arms.KINDS.size()):
+				return false
+	if version >= 19:
+		for layer: String in TOWN_LAYERS_19:
+			if not _is_array(society.towns.get(layer), TOWN_LAYERS_19[layer], town_slots):
+				return false
+	if version >= 20 and not _valid_ships(society, slots, town_slots, tiles):
+		return false
+	var peoples: int = society.cultures.size()
+	for t in town_slots:
+		if towns.culture[t] >= peoples or towns.culture[t] < -1 \
+				or (towns.culture[t] >= 0 and (towns.home[t] < 0 or towns.home[t] >= tiles)):
+			return false
+	for i in slots:
+		var t: int = people.town[i]
+		if t < -1 or t >= town_slots or (t >= 0 and (towns.culture[t] < 0 or people.tile[i] < 0 or people.tile[i] >= tiles)):
+			return false
+	for k in modifiers:
+		if society.modifiers.mod_a[k] >= town_slots or society.modifiers.mod_b[k] >= town_slots \
+				or society.modifiers.mod_reason[k] >= Relations.Reason.size():
+			return false
+	return true
+
+
+## Whether a save's rule and faith hold together (version 12 on): the layers there, and each
+## leader and shaman a person, each faith and house one there is.
+static func _valid_faith(society: Dictionary, slots: int, town_slots: int) -> bool:
+	if not society.get("faiths") is Dictionary or not society.get("houses") is PackedStringArray:
+		return false
+	var towns: Dictionary = society.towns
+	for layer: String in TOWN_LAYERS_12:
+		if not _is_array(towns.get(layer), TOWN_LAYERS_12[layer], town_slots):
+			return false
+	for layer: String in PEOPLE_LAYERS_12:
+		if not _is_array(society.people.get(layer), PEOPLE_LAYERS_12[layer], slots):
+			return false
+	var faiths: int = society.faiths.get("deity", PackedStringArray()).size()
+	for layer: String in FAITH_LAYERS:
+		if not _is_array(society.faiths.get(layer), FAITH_LAYERS[layer], faiths):
+			return false
+	var houses: int = society.houses.size()
+	for t in town_slots:
+		if towns.leader[t] < -1 or towns.leader[t] >= slots or towns.shaman[t] < -1 or towns.shaman[t] >= slots \
+				or towns.faith[t] < -1 or towns.faith[t] >= faiths or towns.ruling_house[t] < -1 \
+				or towns.ruling_house[t] >= houses:
+			return false
+	for house: int in society.people.house:
+		if house < -1 or house >= houses:
+			return false
+	for k in faiths:
+		if society.faiths.parent[k] < -1 or society.faiths.parent[k] >= faiths or society.faiths.spirit[k] >= Faiths.Spirit.size():
+			return false
+	return true
+
+
+## Whether a save's sickness holds together (version 13 on): the layers there, and each
+## sickness one there is.
+static func _valid_sickness(society: Dictionary, slots: int, town_slots: int) -> bool:
+	var towns: Dictionary = society.towns
+	for layer: String in TOWN_LAYERS_13:
+		if not _is_array(towns.get(layer), TOWN_LAYERS_13[layer], town_slots):
+			return false
+	for layer: String in PEOPLE_LAYERS_13:
+		if not _is_array(society.people.get(layer), PEOPLE_LAYERS_13[layer], slots):
+			return false
+	for t in town_slots:
+		if towns.disease[t] < -1 or towns.disease[t] >= Diseases.Kind.size():
+			return false
+	for sick: int in society.people.sick:
+		if sick > Diseases.Kind.size():
+			return false
+	return true
+
+
+## Whether a save's metals hold together (version 14 on): the layers there, three bars to a
+## town, and a count of metal tools for each kind of tool.
+static func _valid_metals(society: Dictionary, slots: int, town_slots: int) -> bool:
+	var towns: Dictionary = society.towns
+	for layer: String in TOWN_LAYERS_14:
+		if not _is_array(towns.get(layer), TOWN_LAYERS_14[layer], town_slots):
+			return false
+	for layer: String in PEOPLE_LAYERS_14:
+		if not _is_array(society.people.get(layer), PEOPLE_LAYERS_14[layer], slots):
+			return false
+	if not _is_array(towns.get("metals"), TYPE_PACKED_FLOAT32_ARRAY, town_slots * 3):
+		return false
+	return _is_per_town(towns.get("metal_items"), TYPE_PACKED_INT32_ARRAY, town_slots, Items.Kind.size())
+
+
+## Whether a save's kingdoms and armies hold together (version 15 on): the layers there,
+## each army's towns ones there are, and its soldiers people there are.
+static func _valid_states(society: Dictionary, slots: int, town_slots: int, tiles: int) -> bool:
+	for layer: String in TOWN_LAYERS_15:
+		if not _is_array(society.towns.get(layer), TOWN_LAYERS_15[layer], town_slots):
+			return false
+	if not society.get("armies") is Dictionary:
+		return false
+	var armies: Dictionary = society.armies
+	var count: int = armies.get("realm", PackedInt32Array()).size()
+	for layer: String in ARMY_LAYERS:
+		if not _is_array(armies.get(layer), ARMY_LAYERS[layer], count):
+			return false
+	if not armies.get("people") is PackedInt32Array:
+		return false
+	var soldiers := 0
+	for k in count:
+		if armies.realm[k] < 0 or armies.realm[k] >= town_slots or armies.target[k] < 0 \
+				or armies.target[k] >= town_slots or armies.foe[k] < -1 or armies.foe[k] >= town_slots \
+				or armies.kind[k] >= Armies.Kind.size() or armies.phase[k] >= Armies.Phase.size() or armies.sizes[k] < 0:
+			return false
+		soldiers += armies.sizes[k]
+	if soldiers != armies.people.size():
+		return false
+	for i: int in armies.people:
+		if i < 0 or i >= slots:
+			return false
+	if armies.has("engine_sizes"):
+		if not _is_array(armies.get("engine_sizes"), TYPE_PACKED_INT32_ARRAY, count) \
+				or not armies.get("engine_tiles") is PackedInt32Array:
+			return false
+		var engines := 0
+		for n: int in armies.engine_sizes:
+			engines += n
+		if engines != armies.engine_tiles.size():
+			return false
+		for i: int in armies.engine_tiles:
+			if i < 0 or i >= tiles:
+				return false
+	return true
+
+
+## Whether a save's roads hold together (version 16 on): each town's rings, and the roads
+## being built, by towns there are, over tiles on the map.
+static func _valid_roads(society: Dictionary, town_slots: int, tiles: int) -> bool:
+	for layer: String in TOWN_LAYERS_16:
+		if not _is_array(society.towns.get(layer), TOWN_LAYERS_16[layer], town_slots):
+			return false
+	if not society.get("road_works") is Dictionary:
+		return false
+	var works: Dictionary = society.road_works
+	var count: int = works.get("town", PackedInt32Array()).size()
+	for layer: String in ROAD_WORK_LAYERS:
+		if not _is_array(works.get(layer), ROAD_WORK_LAYERS[layer], count):
+			return false
+	if not works.get("path_tiles") is PackedInt32Array:
+		return false
+	var laid := 0
+	for k in count:
+		if works.town[k] < 0 or works.town[k] >= town_slots or works.kind[k] >= Roads.Kind.size() or works.sizes[k] < 0:
+			return false
+		laid += works.sizes[k]
+	if laid != works.path_tiles.size():
+		return false
+	for i: int in works.path_tiles:
+		if i < 0 or i >= tiles:
+			return false
+	return true
+
+
+## Whether a save's ships hold together (version 20 on): every layer there and the same
+## length, each of a town there could be, on the map, along its way, with a crew of people
+## there could be.
+static func _valid_ships(society: Dictionary, slots: int, town_slots: int, tiles: int) -> bool:
+	if not society.get("ships") is Dictionary:
+		return false
+	var ships: Dictionary = society.ships
+	var count: int = ships.get("town", PackedInt32Array()).size()
+	for layer: String in SHIP_LAYERS:
+		if not _is_array(ships.get(layer), SHIP_LAYERS[layer], count):
+			return false
+	if not ships.get("route_tiles") is PackedInt32Array or not ships.get("crew_people") is PackedInt32Array:
+		return false
+	var way_tiles := 0
+	var hands := 0
+	for k in count:
+		if ships.town[k] < 0 or ships.town[k] >= town_slots or ships.kind[k] >= Ships.Kind.size() \
+				or ships.task[k] >= Ships.Task.size() or ships.route_sizes[k] < 0 or ships.crew_sizes[k] < 0 \
+				or ships.leg[k] < 0 or (ships.leg[k] > 0 and ships.leg[k] >= ships.route_sizes[k]):
+			return false
+		for tile: int in [ships.tile[k], ships.dock[k], ships.berth[k]]:
+			if tile < 0 or tile >= tiles:
+				return false
+		way_tiles += ships.route_sizes[k]
+		hands += ships.crew_sizes[k]
+	if way_tiles != ships.route_tiles.size() or hands != ships.crew_people.size():
+		return false
+	for i: int in ships.route_tiles:
+		if i < 0 or i >= tiles:
+			return false
+	for i: int in ships.crew_people:
+		if i < 0 or i >= slots:
+			return false
+	return true
+
+
+## Whether a save's wars, truces, vassals and parties hold together (version 9 on).
+static func _valid_conflict(society: Dictionary, slots: int, town_slots: int) -> bool:
+	if not _is_array(society.towns.get("overlord"), TYPE_PACKED_INT32_ARRAY, town_slots) \
+			or not society.get("wars") is Dictionary or not society.get("parties") is Dictionary \
+			or not society.get("truce_pairs") is PackedInt64Array or not society.get("truce_days") is PackedInt32Array \
+			or society.truce_pairs.size() != society.truce_days.size():
+		return false
+	for t in town_slots:
+		if society.towns.overlord[t] < -1 or society.towns.overlord[t] >= town_slots:
+			return false
+	var wars: int = society.wars.get("war_a", PackedInt32Array()).size()
+	for layer: String in WAR_LAYERS:
+		if not _is_array(society.wars.get(layer), WAR_LAYERS[layer], wars):
+			return false
+	for k in wars:
+		if society.wars.war_a[k] < 0 or society.wars.war_a[k] >= town_slots or society.wars.war_b[k] < 0 \
+				or society.wars.war_b[k] >= town_slots:
+			return false
+	var parties: Dictionary = society.parties
+	var count: int = parties.get("from", PackedInt32Array()).size()
+	for layer: String in PARTY_LAYERS:
+		if not _is_array(parties.get(layer), PARTY_LAYERS[layer], count):
+			return false
+	if not parties.get("people") is PackedInt32Array:
+		return false
+	var members := 0
+	for k in count:
+		if parties.from[k] < 0 or parties.from[k] >= town_slots or parties.to[k] < 0 or parties.to[k] >= town_slots \
+				or parties.kind[k] >= Parties.Kind.size() or parties.goods[k] >= Diplomacy.Goods.size() or parties.sizes[k] < 0:
+			return false
+		members += parties.sizes[k]
+	if members != parties.people.size():
+		return false
+	for i: int in parties.people:
+		if i < 0 or i >= slots:
+			return false
+	return true
+
+
+static func delete(id: String) -> Error:
+	if not FileAccess.file_exists(_path(id)):
+		return ERR_FILE_NOT_FOUND
+	return DirAccess.remove_absolute(_path(id))
+
+
+static func _path(id: String) -> String:
+	return directory.path_join("%s.%s" % [id, EXTENSION])
+
+
+static func _is_array(value: Variant, type: Variant.Type, length: int) -> bool:
+	return typeof(value) == type and value.size() == length
+
+
+## Whether a save's per-town array holds the same number of values, from 1 to `most`, for
+## each of its `towns` (a save made before some techs or tools were added holds fewer).
+@warning_ignore("integer_division")
+static func _is_per_town(value: Variant, type: Variant.Type, towns: int, most: int) -> bool:
+	if typeof(value) != type:
+		return false
+	if towns == 0:
+		return value.size() == 0
+	var each: int = value.size() / towns
+	return value.size() == each * towns and each >= 1 and each <= most
+
+
+## A per-town array from a save, spread out to `each` values a town: the values of techs
+## or tools added since it was saved are 0.
+@warning_ignore("integer_division")
+static func _per_town(values: Variant, towns: int, each: int) -> Variant:
+	if towns == 0 or values.size() == towns * each:
+		return values
+	var saved: int = values.size() / towns
+	var spread: Variant = values.duplicate()
+	spread.resize(towns * each)
+	spread.fill(0)
+	for t in towns:
+		for k in saved:
+			spread[t * each + k] = values[t * saved + k]
+	return spread
+
+
+## Whether a save's animals hold together: every layer there and the same length, and
+## every animal on the map and in a group that exists.
+static func _valid_animals(animals: Variant, tiles: int, version: int) -> bool:
+	if not animals is Dictionary or not animals.get("abundance") is int \
+			or animals.abundance < 0 or animals.abundance >= WorldSettings.Amount.size():
+		return false
+	var slots: int = animals.get("species", PackedByteArray()).size()
+	var groups: int = animals.get("herd_species", PackedByteArray()).size()
+	for layer: String in ANIMAL_LAYERS:
+		if not _is_array(animals.get(layer), ANIMAL_LAYERS[layer], slots):
+			return false
+	for layer: String in HERD_LAYERS:
+		if not _is_array(animals.get(layer), HERD_LAYERS[layer], groups):
+			return false
+	if version >= 11:
+		for layer: String in HERD_LAYERS_11:
+			if not _is_array(animals.get(layer), HERD_LAYERS_11[layer], groups):
+				return false
+	for i in slots:
+		if animals.species[i] != Species.NONE and (animals.species[i] >= Species.Kind.size()
+				or animals.tile[i] < 0 or animals.tile[i] >= tiles or animals.herd[i] < 0 or animals.herd[i] >= groups):
+			return false
+	for group in groups:
+		if animals.herd_leader[group] < -1 or animals.herd_leader[group] >= slots \
+				or animals.herd_home[group] < -1 or animals.herd_home[group] >= tiles:
+			return false
+	return true
+
+
+## Whether every tame group's keeper is one of the save's town slots (version 11 on).
+static func _valid_owners(owners: PackedInt32Array, town_slots: int) -> bool:
+	for owner in owners:
+		if owner < -1 or owner >= town_slots:
+			return false
+	return true
+
+
+static func _is_readable_version(version: Variant) -> bool:
+	return version is int and version >= OLDEST_VERSION and version <= FORMAT_VERSION
+
+
+## Version 1 saves only knew whether a tile had trees. Those become leafy trees, and the
+## rest of the grassland and hills gets short grass.
+static func _vegetation_from_trees(trees: PackedByteArray, terrain: PackedByteArray) -> PackedByteArray:
+	var vegetation := PackedByteArray()
+	vegetation.resize(trees.size())
+	for i in trees.size():
+		if trees[i]:
+			vegetation[i] = WorldData.Vegetation.TREES
+		elif terrain[i] == WorldData.Terrain.GRASS or terrain[i] == WorldData.Terrain.HILLS:
+			vegetation[i] = WorldData.Vegetation.GRASS
+	return vegetation

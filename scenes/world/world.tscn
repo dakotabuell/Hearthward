@@ -1,0 +1,366 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/world/world.gd" id="1_world"]
+[ext_resource type="Script" path="res://scenes/world/terrain_layer.gd" id="2_terrain"]
+[ext_resource type="Script" path="res://scenes/world/world_camera.gd" id="3_camera"]
+[ext_resource type="Shader" path="res://scenes/world/terrain.gdshader" id="4_shader"]
+[ext_resource type="PackedScene" path="res://scenes/pause_menu/pause_menu.tscn" id="5_pause"]
+[ext_resource type="Texture2D" path="res://art/tiles.png" id="6_tiles"]
+[ext_resource type="Script" path="res://scenes/world/animal_layer.gd" id="7_animals"]
+[ext_resource type="Shader" path="res://scenes/world/animals.gdshader" id="8_animal_shader"]
+[ext_resource type="Texture2D" path="res://art/animals.png" id="9_animal_sprites"]
+[ext_resource type="Script" path="res://scenes/world/people_layer.gd" id="10_people"]
+[ext_resource type="Texture2D" path="res://art/people.png" id="11_people_sprites"]
+[ext_resource type="Script" path="res://scenes/world/ship_layer.gd" id="12_ships"]
+[ext_resource type="Texture2D" path="res://art/ships.png" id="13_ship_sprites"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_terrain"]
+shader = ExtResource("4_shader")
+shader_parameter/sprites = ExtResource("6_tiles")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_animals"]
+shader = ExtResource("8_animal_shader")
+shader_parameter/animal_sprites = ExtResource("9_animal_sprites")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ships"]
+shader = ExtResource("8_animal_shader")
+shader_parameter/animal_sprites = ExtResource("13_ship_sprites")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_people"]
+shader = ExtResource("8_animal_shader")
+shader_parameter/animal_sprites = ExtResource("11_people_sprites")
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_speed"]
+
+[sub_resource type="Gradient" id="Gradient_sky"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.058824, 0.113725, 0.160784, 1, 0.070588, 0.164706, 0.133333, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_sky"]
+gradient = SubResource("Gradient_sky")
+fill_to = Vector2(0, 1)
+
+[node name="World" type="Node2D"]
+script = ExtResource("1_world")
+
+[node name="Terrain" type="Sprite2D" parent="."]
+unique_name_in_owner = true
+texture_filter = 1
+material = SubResource("ShaderMaterial_terrain")
+centered = false
+script = ExtResource("2_terrain")
+
+[node name="Ships" type="MultiMeshInstance2D" parent="."]
+unique_name_in_owner = true
+texture_filter = 1
+material = SubResource("ShaderMaterial_ships")
+script = ExtResource("12_ships")
+
+[node name="Animals" type="MultiMeshInstance2D" parent="."]
+unique_name_in_owner = true
+texture_filter = 1
+material = SubResource("ShaderMaterial_animals")
+script = ExtResource("7_animals")
+
+[node name="People" type="MultiMeshInstance2D" parent="."]
+unique_name_in_owner = true
+texture_filter = 1
+material = SubResource("ShaderMaterial_people")
+script = ExtResource("10_people")
+
+[node name="Camera" type="Camera2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3_camera")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+
+[node name="Panel" type="PanelContainer" parent="HUD"]
+offset_left = 16.0
+offset_top = 16.0
+theme_type_variation = &"HudPanel"
+
+[node name="Layout" type="VBoxContainer" parent="HUD/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Info" type="Label" parent="HUD/Panel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="Wildlife" type="Label" parent="HUD/Panel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+
+[node name="PeopleCount" type="Label" parent="HUD/Panel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+
+[node name="Hover" type="Label" parent="HUD/Panel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="Controls" type="Label" parent="HUD/Panel/Layout"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Move: WASD, arrow keys, right-drag or two-finger swipe
+Zoom: scroll wheel, pinch, or + and -
+Time: Space pauses; 1, 2 and 3 set the speed; F skips ahead
+B shows or hides realms' borders
+Click a camp or a person to see their band · Esc: menu"
+
+[node name="MenuButton" type="Button" parent="HUD"]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -136.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 60.0
+grow_horizontal = 0
+focus_mode = 0
+text = "Menu"
+
+[node name="ChronicleButton" type="Button" parent="HUD"]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -296.0
+offset_top = 16.0
+offset_right = -148.0
+offset_bottom = 60.0
+grow_horizontal = 0
+focus_mode = 0
+toggle_mode = true
+text = "Chronicle"
+
+[node name="BandPanel" type="PanelContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -476.0
+offset_top = 76.0
+offset_right = -16.0
+offset_bottom = 120.0
+grow_horizontal = 0
+theme_type_variation = &"HudPanel"
+
+[node name="Layout" type="VBoxContainer" parent="HUD/BandPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BandTitle" type="Label" parent="HUD/BandPanel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+
+[node name="BandDetails" type="Label" parent="HUD/BandPanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(428, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="BandRelations" type="Label" parent="HUD/BandPanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(428, 0)
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="ChroniclePanel" type="PanelContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -496.0
+offset_top = 76.0
+offset_right = -16.0
+offset_bottom = 556.0
+grow_horizontal = 0
+theme_type_variation = &"HudPanel"
+
+[node name="Layout" type="VBoxContainer" parent="HUD/ChroniclePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ChronicleTitle" type="Label" parent="HUD/ChroniclePanel/Layout"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Chronicle"
+
+[node name="Scroll" type="ScrollContainer" parent="HUD/ChroniclePanel/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ChronicleText" type="Label" parent="HUD/ChroniclePanel/Layout/Scroll"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+autowrap_mode = 3
+
+[node name="TimePanel" type="PanelContainer" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -16.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_type_variation = &"HudPanel"
+
+[node name="Layout" type="HBoxContainer" parent="HUD/TimePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Date" type="Label" parent="HUD/TimePanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Year 1 · Spring, day 1"
+vertical_alignment = 1
+
+[node name="PauseButton" type="Button" parent="HUD/TimePanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(84, 0)
+layout_mode = 2
+tooltip_text = "Stop the clock (Space)"
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "Pause"
+
+[node name="NormalButton" type="Button" parent="HUD/TimePanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+tooltip_text = "Normal speed: a year in three minutes (1)"
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "1×"
+
+[node name="FastButton" type="Button" parent="HUD/TimePanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+tooltip_text = "Four times as fast (2)"
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "4×"
+
+[node name="FastestButton" type="Button" parent="HUD/TimePanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+tooltip_text = "Sixteen times as fast (3)"
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_speed")
+text = "16×"
+
+[node name="SkipButton" type="MenuButton" parent="HUD/TimePanel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+tooltip_text = "Fast forward some years, as fast as the world will run, without drawing it as it goes (F)"
+focus_mode = 0
+text = "Skip ahead"
+flat = false
+
+[node name="PauseMenu" parent="HUD" instance=ExtResource("5_pause")]
+unique_name_in_owner = true
+visible = false
+
+[node name="Loading" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+layer = 2
+
+[node name="Background" type="TextureRect" parent="Loading"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradientTexture2D_sky")
+expand_mode = 1
+
+[node name="Shade" type="ColorRect" parent="Loading"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.031, 0.051, 0.071, 0.55)
+
+[node name="Center" type="CenterContainer" parent="Loading"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Loading/Center"]
+layout_mode = 2
+
+[node name="Layout" type="VBoxContainer" parent="Loading/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="LoadingTitle" type="Label" parent="Loading/Center/Panel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Making a world"
+horizontal_alignment = 1
+
+[node name="LoadingStep" type="Label" parent="Loading/Center/Panel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Shaping the land…"
+horizontal_alignment = 1
+
+[node name="LoadingBar" type="ProgressBar" parent="Loading/Center/Panel/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 14)
+layout_mode = 2
+max_value = 1.0
+step = 0.0
+show_percentage = false
+
+[node name="LoadingNews" type="Label" parent="Loading/Center/Panel/Layout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="LoadingStop" type="Button" parent="Loading/Center/Panel/Layout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Stop"

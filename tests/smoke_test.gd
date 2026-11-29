@@ -1,0 +1,4916 @@
+extends Node
+## Headless smoke test of the menus, world creation, the living land, pausing and saving.
+## CI runs it before exporting builds:
+##   tools/run-checked.sh tools/godot.sh --headless --quit-after 9000 res://tests/smoke_test.tscn
+## Exits with code 0 when every check passes, 1 otherwise. The player's own settings and
+## saves are never touched: the test uses its own files and removes them afterwards.
+
+const MAIN_MENU := "res://scenes/main_menu/main_menu.tscn"
+const WORLD := "res://scenes/world/world.tscn"
+const TEST_SETTINGS := "user://smoke_test_settings.cfg"
+const TEST_SAVES := "user://smoke_test_saves"
+const TIMEOUT_SECONDS := 60.0
+
+var _failures := PackedStringArray()
+var _finished := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # Keep testing while the game is paused.
+	get_tree().create_timer(TIMEOUT_SECONDS).timeout.connect(_finish.bind("timed out"))
+	Settings.file_path = TEST_SETTINGS
+	WorldSaves.directory = TEST_SAVES
+	_remove_test_files()
+	# Free the current-scene slot so the game's own scene changes can't free this runner.
+	get_tree().current_scene = null
+	await _run()
+	_finish()
+
+
+func _run() -> void:
+	get_tree().change_scene_to_file(MAIN_MENU)
+	var menu: Node = await _wait_for_scene(MAIN_MENU)
+	if not _check(menu != null, "main menu loads"):
+		return
+	var content: Control = menu.get_node("%Content")
+	var new_button: Button = menu.get_node("%NewButton")
+	var load_button: Button = menu.get_node("%LoadButton")
+	var settings_button: Button = menu.get_node("%SettingsButton")
+	var quit_button: Button = menu.get_node("%QuitButton")
+	var new_world_menu: NewWorldMenu = menu.get_node("%NewWorldMenu")
+	var settings_menu: Control = menu.get_node("%SettingsMenu")
+	_check(new_button.has_focus(), "New World starts with keyboard focus")
+	_check(load_button.disabled, "Load World is disabled while there are no saves")
+	_check(not quit_button.pressed.get_connections().is_empty(), "Quit is connected")
+	_check_fullscreen_default()
+
+	await _check_submenu(settings_button, settings_menu, content, "Settings")
+	await _check_submenu(new_button, new_world_menu, content, "New World")
+	_check_settings_round_trip()
+	_check_hex_grid()
+	_check_world_generation()
+	_check_simulation()
+	_check_wildlife()
+	_check_people()
+	_check_knowledge()
+	_check_farming()
+	_check_herding()
+	_check_boats()
+	_check_faith_and_rule()
+	_check_hardship()
+	_check_metals()
+	_check_conflict()
+	_check_states()
+	_check_roads()
+	_check_leisure()
+	_check_forestry()
+	_check_eras()
+	_check_arms()
+	_check_fuel()
+	_check_light()
+	_check_seas()
+	_check_farm_buildings()
+	_check_solid_buildings()
+	_check_building_styles()
+	_check_ships()
+	_check_native()
+	_check_saves()
+
+	new_button.pressed.emit()
+	await get_tree().process_frame
+	_create_world_from_menu(new_world_menu)
+	var world: World = await _wait_for_scene(WORLD)
+	if not _check(world != null, "Create World generates a world and shows it"):
+		return
+	var data := world.data
+	var terrain: Sprite2D = world.get_node("%Terrain")
+	_check(data.name == "Smoke Test" and data.world_seed == 1234
+			and data.size == WorldSettings.MAP_SIZES[WorldSettings.Size.SMALL],
+			"the world has the chosen name, size and seed")
+	_check(terrain.texture != null and Vector2i(terrain.texture.get_size()) == data.size
+			and (terrain.texture.get_size() * terrain.scale).is_equal_approx(HexGrid.map_size(data.size)),
+			"the terrain is drawn from one pixel per tile, stretched over the hexagons")
+	var sprites: Texture2D = (terrain.material as ShaderMaterial).get_shader_parameter("sprites")
+	var sprite_rows: Array = load("res://tools/draw_tiles.gd").ROWS
+	_check(sprites != null and Vector2i(sprites.get_size()) == Vector2i(16 * 8, 24 * sprite_rows.size()),
+			"the map's sprite sheet is in place, with a row for each kind of sprite")
+	var peak := data.cell_of(data.terrain.find(WorldData.Terrain.IMPASSABLE_MOUNTAIN))
+	var deep := data.cell_of(data.terrain.find(WorldData.Terrain.DEEP_WATER))
+	var shallow := data.cell_of(data.terrain.find(WorldData.Terrain.SHALLOW_WATER))
+	_check(world.describe_tile(peak).begins_with("Impassable mountain")
+			and world.describe_tile(deep).begins_with("Deep water · needs a boat or swimming")
+			and world.describe_tile(shallow).begins_with("Shallow water · slow to wade through"),
+			"pointing at a tile describes it")
+	var tree_cell := Vector2i(-1, -1)
+	var wheat_cell := Vector2i(-1, -1)
+	for i in data.vegetation.size():
+		if Plants.is_tree(data.vegetation[i]) and data.plant_age[i] >= WorldSimulation.SAPLING_YEARS:
+			tree_cell = data.cell_of(i)
+		elif data.vegetation[i] == WorldData.Vegetation.WHEAT and data.terrain[i] == WorldData.Terrain.GRASS:
+			wheat_cell = data.cell_of(i)
+	_check(data.has_cell(tree_cell) and data.has_cell(wheat_cell) and " logs, " in world.describe_tile(tree_cell)
+			and "with wild wheat · ripens in late summer" in world.describe_tile(wheat_cell),
+			"pointing at trees shows their lumber, and at wild food when it ripens")
+	_check_animals_shown(world)
+	_check_people_shown(world)
+	await _check_time_controls(world)
+	await _check_fast_forward(world)
+
+	var main_menu: Node = await _check_pause_menu(world)
+	if main_menu != null:
+		await _check_main_menu_load(main_menu)
+
+
+## The animals are drawn, counted in the HUD, and described when pointed at.
+func _check_animals_shown(world: World) -> void:
+	var data := world.data
+	var animals: AnimalLayer = world.get_node("%Animals")
+	_check(animals.multimesh != null and animals.multimesh.instance_count >= data.wildlife.slot_count()
+			and (world.get_node("%Wildlife") as Label).text.begins_with("Wildlife: "),
+			"the animals are drawn, and counted at the top of the screen")
+	var camera: Camera2D = world.get_node("%Camera")
+	camera.zoom = Vector2.ONE * 4.0
+	var animal := data.wildlife.species.find(Species.Kind.COW)
+	var now := float(data.day)
+	var body := animals.animal_position(animal, now) - Vector2(0.0, 4.0)
+	var pointed := world.animal_at(body, now)
+	_check(pointed >= 0 and data.wildlife.species[pointed] == Species.Kind.COW
+			and data.wildlife.describe(pointed, data.day).begins_with("Cow: "),
+			"pointing at an animal describes it (%s)" % data.wildlife.describe(maxi(pointed, 0), data.day))
+
+
+## Skip ahead runs the world on a year on a worker thread, then draws it afresh with the
+## clock stopped; Stop ends a long one early; and its yearly checks of the world's
+## bookkeeping find nothing wrong, though they would find a miscount.
+func _check_fast_forward(world: World) -> void:
+	var data := world.data
+	var day := data.day
+	var loading: CanvasLayer = world.get_node("%Loading")
+	world.fast_forward(1)
+	var shown := world.is_fast_forwarding() and loading.visible and (world.get_node("%LoadingStop") as Button).visible
+	var started := Time.get_ticks_msec()
+	while world.is_fast_forwarding() and Time.get_ticks_msec() - started < 60000:
+		await get_tree().process_frame
+	var buttons: Array[Button] = [world.get_node("%PauseButton")]
+	_check(shown and not world.is_fast_forwarding() and not loading.visible and data.day >= day + WorldData.DAYS_PER_YEAR
+			and buttons[0].button_pressed and (world.get_node("%Date") as Label).text == data.date_text()
+			and WorldChecks.problems(data).is_empty(),
+			"Skip ahead runs the world on a year, then draws it afresh with the clock stopped (%s)" % data.date_text())
+	day = data.day
+	world.fast_forward(100)
+	await get_tree().create_timer(0.3).timeout
+	(world.get_node("%LoadingStop") as Button).pressed.emit()
+	started = Time.get_ticks_msec()
+	while world.is_fast_forwarding() and Time.get_ticks_msec() - started < 60000:
+		await get_tree().process_frame
+	_check(not world.is_fast_forwarding() and not loading.visible and data.day > day
+			and data.day < day + 100 * WorldData.DAYS_PER_YEAR,
+			"Stop ends a long fast forward early (%d days in)" % (data.day - day))
+	var t := _live_bands(data)[0]
+	data.towns.size[t] += 1
+	var miscount := WorldChecks.problems(data)
+	data.towns.size[t] -= 1
+	_check(miscount.size() == 1 and miscount[0].contains("counts") and WorldChecks.problems(data).is_empty(),
+			"the world's bookkeeping checks find a miscount (%s)" % (miscount[0] if not miscount.is_empty() else "none"))
+
+
+## The clock runs at normal speed from the start. Space stops and restarts it, 1, 2 and 3
+## pick the speed, and the buttons show which is chosen.
+func _check_time_controls(world: World) -> void:
+	var buttons: Array[Button] = [world.get_node("%PauseButton"), world.get_node("%NormalButton"),
+			world.get_node("%FastButton"), world.get_node("%FastestButton")]
+	var chosen := func() -> int: return buttons.filter(func(b: Button) -> bool: return b.button_pressed).size()
+	_check(buttons[1].button_pressed and chosen.call() == 1, "the clock starts at normal speed")
+	await _press(&"time_pause")
+	var stopped_on := world.data.day
+	await get_tree().create_timer(0.3).timeout
+	_check(buttons[0].button_pressed and chosen.call() == 1 and world.data.day == stopped_on, "Space stops the clock")
+	await _press(&"time_pause")
+	_check(buttons[1].button_pressed and chosen.call() == 1, "Space again restarts it at the same speed")
+	buttons[2].pressed.emit()
+	_check(buttons[2].button_pressed and chosen.call() == 1, "clicking a speed button picks that speed")
+	await _press(&"time_fastest")
+	var started_on := world.data.day
+	await get_tree().create_timer(0.3).timeout
+	_check(buttons[3].button_pressed and world.data.day > started_on,
+			"3 runs the clock fastest, and the days go by (%d days in 0.3 s)" % (world.data.day - started_on))
+	var date: Label = world.get_node("%Date")
+	_check(date.text == world.data.date_text() and date.text.begins_with("Year 1 · Spring, day "),
+			"the date is shown (%s)" % date.text)
+	await _press(&"time_normal")
+	_check(buttons[1].button_pressed and chosen.call() == 1, "1 goes back to normal speed")
+
+
+func _check_fullscreen_default() -> void:
+	var fresh: Node = load("res://autoload/settings.gd").new()
+	_check(fresh.fullscreen and ProjectSettings.get_setting("display/window/size/mode") == Window.MODE_EXCLUSIVE_FULLSCREEN,
+			"the game starts fullscreen by default")
+	fresh.free()
+
+
+## Opens a submenu with its button, then closes it with Esc.
+func _check_submenu(button: Button, submenu: Control, content: Control, label: String) -> void:
+	button.pressed.emit()
+	await get_tree().process_frame
+	_check(submenu.visible and not content.visible, "%s opens in place of the menu" % label)
+	await _press(&"ui_cancel")
+	_check(not submenu.visible and content.visible, "Esc closes %s" % label)
+	_check(button.has_focus(), "focus returns to the %s button" % label)
+
+
+## Checks the New World defaults and Randomize, then creates a small, mountainous world
+## named "Smoke Test" with seed 1234.
+func _create_world_from_menu(new_world_menu: NewWorldMenu) -> void:
+	var defaults := new_world_menu.current_settings()
+	var normal := WorldSettings.Amount.NORMAL
+	_check(defaults.world_name == "New World" and defaults.landscape == NewWorldMenu.FIRST_LANDSCAPE
+			and defaults.landscape == WorldSettings.Landscape.CONTINENTS
+			and defaults.size == WorldSettings.Size.MEDIUM and defaults.mountains == normal
+			and defaults.hills == normal and defaults.forests == normal and defaults.water == normal
+			and defaults.wildlife == normal,
+			"New World starts with medium continents named New World, normal terrain and wildlife")
+	var seed_edit: LineEdit = new_world_menu.get_node("%SeedEdit")
+	_check(seed_edit.text.is_valid_int(), "New World starts with a random seed")
+
+	var old_seed := seed_edit.text
+	var randomize_button: Button = new_world_menu.get_node("%RandomizeButton")
+	randomize_button.pressed.emit()
+	var randomized := new_world_menu.current_settings()
+	var none := WorldSettings.Amount.NONE
+	_check(seed_edit.text != old_seed and randomized.mountains != none and randomized.hills != none
+			and randomized.forests != none and randomized.water != none and randomized.wildlife != none,
+			"Randomize picks a new seed and some of every terrain and wildlife")
+
+	var name_edit: LineEdit = new_world_menu.get_node("%NameEdit")
+	var size_option: OptionButton = new_world_menu.get_node("%SizeOption")
+	var mountains_option: OptionButton = new_world_menu.get_node("%MountainsOption")
+	var wildlife_option: OptionButton = new_world_menu.get_node("%WildlifeOption")
+	var create_button: Button = new_world_menu.get_node("%CreateButton")
+	var landscape_option: OptionButton = new_world_menu.get_node("%LandscapeOption")
+	landscape_option.select(landscape_option.get_item_index(WorldSettings.Landscape.GRASSLAND))
+	name_edit.text = "Smoke Test"
+	seed_edit.text = "1234"
+	size_option.select(WorldSettings.Size.SMALL)
+	mountains_option.select(WorldSettings.Amount.MANY)
+	wildlife_option.select(WorldSettings.Amount.NORMAL)
+	create_button.pressed.emit()
+
+
+## People are drawn and counted, clicking a camp opens its band's panel, and the chronicle
+## opens and closes.
+func _check_people_shown(world: World) -> void:
+	var data := world.data
+	var layer: PeopleLayer = world.get_node("%People")
+	_check(layer.multimesh != null and layer.multimesh.instance_count >= data.people.slot_count()
+			and (world.get_node("%PeopleCount") as Label).text.begins_with("People: %d in " % data.people.count),
+			"the people are drawn, and counted at the top of the screen")
+	var t := data.towns.culture.find(0)
+	world.select_town(world.town_at(data.cell_of(data.towns.home[t])))
+	var panel: Control = world.get_node("%BandPanel")
+	_check(panel.visible and (world.get_node("%BandTitle") as Label).text == data.towns.town_name[t]
+			and "days of food" in (world.get_node("%BandDetails") as Label).text
+			and "Old Stone Age · knows only the old ways" in (world.get_node("%BandDetails") as Label).text,
+			"clicking a camp opens its band's panel, with its people, stores, work and what it knows")
+	var someone := data.people.town.find(t)
+	_check(data.people.describe(data, someone, data.day).begins_with(data.people.names[someone] + ", a "),
+			"pointing at a person tells who they are and what they're doing")
+	world.select_town(-1)
+	var chronicle_button: Button = world.get_node("%ChronicleButton")
+	chronicle_button.button_pressed = true
+	var shown := (world.get_node("%ChroniclePanel") as Control).visible \
+			and (world.get_node("%ChronicleText") as Label).text.begins_with("Year 1, early spring: The ")
+	chronicle_button.button_pressed = false
+	_check(shown and not (world.get_node("%ChroniclePanel") as Control).visible and not panel.visible,
+			"the Chronicle button opens the world's history, and closes it again")
+
+
+## Pauses and resumes, saves, opens Settings, loads the save and quits to the main menu.
+## Returns the main menu, or null if the test could not get that far.
+func _check_pause_menu(world: World) -> Node:
+	var pause_menu: PauseMenu = world.get_node("%PauseMenu")
+	await _press(&"ui_cancel")
+	_check(pause_menu.visible and get_tree().paused, "Esc in the world pauses it and opens the pause menu")
+	await _press(&"ui_cancel")
+	_check(not pause_menu.visible and not get_tree().paused, "Esc again resumes")
+	var menu_button: Button = world.get_node("%MenuButton")
+	menu_button.pressed.emit()
+	_check(pause_menu.visible and get_tree().paused, "the Menu button opens the pause menu too")
+
+	var quit_button: ConfirmButton = pause_menu.get_node("%QuitButton")
+	quit_button.pressed.emit()
+	await get_tree().process_frame
+	_check(get_tree().current_scene == world, "quitting an unsaved world asks for confirmation first")
+
+	var save_button: Button = pause_menu.get_node("%SaveButton")
+	save_button.pressed.emit()
+	var saves := WorldSaves.list()
+	_check(saves.size() == 1 and saves[0].name == "Smoke Test", "Save writes the world to a save file")
+
+	var panel: Control = pause_menu.get_node("%Panel")
+	var settings_button: Button = pause_menu.get_node("%SettingsButton")
+	await _check_submenu(settings_button, pause_menu.get_node("%SettingsMenu"), panel, "pause menu Settings")
+	_check(get_tree().paused, "the world stays paused after closing Settings")
+
+	var load_button: Button = pause_menu.get_node("%LoadButton")
+	load_button.pressed.emit()
+	await get_tree().process_frame
+	var save_list: Control = pause_menu.get_node("%LoadMenu").get_node("%SaveList")
+	if not _check(save_list.get_child_count() == 1, "Load lists the saved world"):
+		return null
+	var details: Label = save_list.get_child(0).get_child(0).get_child(1)
+	_check(details.text.begins_with("Year %d · " % world.data.year()), "the save list shows the world's year (%s)" % details.text)
+	var terrain := world.data.terrain
+	var load_save_button: Button = save_list.get_child(0).get_node("Load")
+	load_save_button.pressed.emit()
+	var reloaded: World = await _wait_for_scene(WORLD, world)
+	if not _check(reloaded != null and not get_tree().paused and reloaded.data.name == "Smoke Test"
+			and reloaded.data.terrain == terrain, "loading the save brings the world back, unpaused"):
+		return null
+
+	await _press(&"ui_cancel")
+	var reloaded_quit: ConfirmButton = reloaded.get_node("%PauseMenu").get_node("%QuitButton")
+	reloaded_quit.pressed.emit()
+	var main_menu: Node = await _wait_for_scene(MAIN_MENU)
+	_check(main_menu != null and not get_tree().paused, "Quit to Main Menu leaves a saved world straight away")
+	return main_menu
+
+
+## Load World on the main menu: enabled with a save, Delete needs two presses, and the
+## button disables again once the last save is gone.
+func _check_main_menu_load(main_menu: Node) -> void:
+	var load_button: Button = main_menu.get_node("%LoadButton")
+	_check(not load_button.disabled, "Load World is enabled once a save exists")
+	load_button.pressed.emit()
+	await get_tree().process_frame
+	var save_list: Control = main_menu.get_node("%LoadMenu").get_node("%SaveList")
+	var delete_button: ConfirmButton = save_list.get_child(0).get_child(2)
+	delete_button.pressed.emit()
+	_check(WorldSaves.list().size() == 1, "Delete asks for confirmation first")
+	delete_button.pressed.emit()
+	_check(WorldSaves.list().is_empty(), "pressing Delete again deletes the save")
+	await _press(&"ui_cancel")
+	await get_tree().process_frame
+	_check(load_button.disabled, "Load World is disabled again once the last save is gone")
+
+
+## People: bands camped by water, a year of their lives, splitting, moving camp, meeting.
+func _check_people() -> void:
+	var year := WorldData.DAYS_PER_YEAR
+	var world := WorldGenerator.generate(_settings(1234))
+	var people := world.people
+	var towns := world.towns
+	var start := people.count
+	var camps := true
+	var named := true
+	for t in towns.culture.size():
+		if towns.culture[t] < 0:
+			continue
+		var home := towns.home[t]
+		camps = camps and world.structure[home] == WorldData.Structure.CAMPFIRE \
+				and world.wildlife.water_distance[home] <= 2 and towns.size[t] >= Humans.BAND_MIN
+		named = named and not towns.town_name[t].is_empty()
+	for i in people.slot_count():
+		if people.town[i] >= 0:
+			named = named and not people.names[i].is_empty()
+			camps = camps and PathFinder.distance(world, people.tile[i], towns.home[people.town[i]]) <= 1
+	_check(towns.count() > 0 and start > 0 and camps and world.structure.count(WorldData.Structure.TENT) >= towns.count(),
+			"a new world has bands of people camped by water, with a fire and tents (%d people in %d bands)" % [
+			start, towns.count()])
+	_check(named and world.cultures.count() > 0 and not world.cultures.people_name(0).is_empty()
+			and world.chronicle.size() == world.cultures.count(),
+			"its peoples, bands and people have names in their own languages, and the chronicle tells of them")
+
+	# A year of their lives.
+	WorldSimulation.advance_days(world, year)
+	world.changed_tiles.clear()
+	var hunted := 0
+	for kind: int in Species.Kind.values():
+		hunted += world.wildlife.deaths[kind * Wildlife.Death.size() + Wildlife.Death.HUNTED]
+	var babies := 0
+	for i in people.slot_count():
+		if people.town[i] >= 0 and people.born[i] > 0:
+			babies += 1
+	_check(people.count >= start * 0.7 and hunted > 0,
+			"after a year the bands live on, by gathering, foraging, fishing and hunting (%d of %d people, %d animals hunted)" % [
+			people.count, start, hunted])
+	_check(babies > 0, "mothers in bands that eat well have children (%d born and living)" % babies)
+
+	# A band too big for its land splits, and the two stay kin.
+	var big := towns.culture.find(0)
+	var seed_value := 1
+	while towns.size[big] <= Humans.SPLIT_SIZE:
+		people.add(world, big, towns.home[big], world.day - 20 * year, towns.size[big] % 2 == 0, seed_value)
+		seed_value += 1
+	var bands := towns.count()
+	towns._split(world, big, world.day)
+	var split_off := -1
+	for t in towns.culture.size():
+		if towns.culture[t] >= 0 and towns.parent[t] == big and towns.founded[t] == world.day:
+			split_off = t
+	_check(towns.count() == bands + 1 and split_off >= 0 and towns.culture[split_off] == towns.culture[big]
+			and world.relations.affinity(world, big, split_off, world.day) >= Relations.KIN
+			and world.chronicle.kinds[world.chronicle.size() - 1] == Chronicle.Kind.SPLIT
+			and towns.size[big] <= Humans.SPLIT_SIZE and towns.size[split_off] >= 4,
+			"a band too big for its land splits, the two stay kin, and the chronicle tells of it")
+
+	# A hungry band whose land has been stripped moves camp.
+	var mover := big
+	towns.food[mover] = 0.0
+	towns.ration[mover] = 0.5
+	for tile in Towns._tiles_within(world, towns.home[mover], Humans.FORAGE_RANGE):
+		world.forage[tile] = 0.0
+		world.forage_grown[tile] = Wildlife.growing_days(world.day)
+		world.food[tile] = 0.0
+	var old_home := towns.home[mover]
+	towns._consider_moving(world, mover, world.day)
+	var someone := people.members(mover)[0]
+	_check(towns.home[mover] != old_home and world.structure[towns.home[mover]] == WorldData.Structure.CAMPFIRE
+			and world.structure[old_home] == WorldData.Structure.NONE and people.task[someone] == People.Task.MOVE,
+			"a hungry band whose land is stripped moves camp, and its people set off for the new one")
+
+	# Bands of different peoples that come near each other meet.
+	var a := towns.culture.find(0)
+	var b := towns.culture.find(1)
+	var met_before := world.relations.knows(a, b)
+	var near_a := Towns._tiles_within(world, towns.home[a], 3)
+	towns.home[b] = near_a[near_a.size() - 1]
+	towns._meet_neighbours(world, a, world.day)
+	_check(world.relations.knows(a, b) and (met_before or world.chronicle.kinds[world.chronicle.size() - 1] == Chronicle.Kind.CONTACT),
+			"bands of different peoples that come near each other meet, and the chronicle tells of it")
+
+	# The band on the move has a canoe to ferry its people over the water; the other, far
+	# from its people now, has them walk the long way to its new camp.
+	towns.items[mover * Items.Kind.size() + Items.Kind.CANOE] += 1
+	_check_walks_alike(world, 30, "bands moving camp, by canoe and on foot,")
+
+
+## Knowledge and building: bands learn by doing and from the bands they know, what they
+## know helps them, and bands that can store food and build huts settle down and build.
+func _check_knowledge() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var day := world.day
+	var techs := Knowledge.Tech.size()
+	var a := towns.culture.find(0)
+	var b := towns.culture.find(1)
+	_check(towns.known[a] == 0 and Knowledge.age(towns.known[a]) == "Old Stone Age"
+			and Knowledge.can_learn(0, Knowledge.Tech.SPEARS) and not Knowledge.can_learn(0, Knowledge.Tech.BOWS),
+			"bands start out knowing only the old ways, and some things must be learned before others")
+
+	# Hunting teaches fire-hardened spears, and only then bows. A spear is a tool: once they
+	# know how, they make one, and the chronicle tells of their first.
+	for trip in int(Knowledge.LESSONS[Knowledge.Tech.SPEARS]) - 1:
+		towns.learn_by_doing(world, a, Towns.Job.HUNT, day)
+	var not_yet := not towns.knows(a, Knowledge.Tech.SPEARS) and towns.lessons[a * techs + Knowledge.Tech.BOWS] == 0.0
+	towns.wood[a] = 50.0
+	towns.learn_by_doing(world, a, Towns.Job.HUNT, day)
+	var making := towns.craft_kind[a] == Items.Kind.SPEAR
+	while towns.craft(world, a, Humans.TURN_DAYS, day):
+		pass
+	var last := world.chronicle.size() - 1
+	_check(not_yet and towns.knows(a, Knowledge.Tech.SPEARS) and making and towns.tool_count(a, Items.Kind.SPEAR) == 1
+			and world.chronicle.kinds[last] == Chronicle.Kind.MADE and "made their first spear." in world.chronicle.texts[last],
+			"hunting teaches a band to harden spears in the fire, before it can learn bows, and it makes its first spear")
+
+	# What a band knows spreads to the bands it knows: in about a year to its own people,
+	# more slowly to strangers.
+	towns._learn(world, a, Knowledge.Tech.DRYING, day, -1)
+	var kin := towns._new_town(world, towns.culture[a], towns.home[a], day, a, 7)
+	world.relations.meet(a, kin, day)
+	world.relations.meet(a, b, day)
+	for month in 13:
+		towns._learn_from_neighbours(world, kin, day)
+		towns._learn_from_neighbours(world, b, day)
+	last = world.chronicle.size() - 1
+	_check(towns.knows(kin, Knowledge.Tech.DRYING) and not towns.knows(b, Knowledge.Tech.DRYING)
+			and towns.lessons[b * techs + Knowledge.Tech.DRYING] > 0.0
+			and world.chronicle.texts[last].ends_with(" from %s." % towns.town_name[a]),
+			"what a band knows spreads to the bands it knows, faster to its own people than to strangers")
+	towns._end(world, kin, day, false)
+
+	# What they know helps them: a basket carries more and an axe cuts more firewood (for
+	# whoever takes one), dried food keeps longer, and storage pits and pots longer still.
+	var worker := world.people.members(b)[0]
+	world.people.job[worker] = Towns.Job.GATHER
+	var bare_hands := world.people._load(world, worker)
+	world.people.tool[worker] = Items.Kind.BASKET + 1
+	var with_basket := world.people._load(world, worker)
+	world.people.job[worker] = Towns.Job.WOOD
+	world.people.tool[worker] = 0
+	var no_axe := world.people._load(world, worker)
+	world.people.tool[worker] = Items.Kind.AXE + 1
+	var with_axe := world.people._load(world, worker)
+	world.people.tool[worker] = 0
+	world.people.job[worker] = Towns.Job.NONE
+	var fresh := towns.spoiling(b)
+	towns.known[b] |= 1 << Knowledge.Tech.BASKETS | 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.DRYING
+	var dried := towns.spoiling(b)
+	var pits := ceili(towns.size[b] / float(Knowledge.PIT_HOLDS))
+	for tile in Towns._tiles_within(world, towns.home[b], 2):
+		if pits > 0 and world.structure[tile] == WorldData.Structure.NONE:
+			world.structure[tile] = WorldData.Structure.STORAGE_PIT
+			pits -= 1
+	towns._count_buildings(world, b)
+	var pitted := towns.spoiling(b)
+	towns.items[b * Items.Kind.size() + Items.Kind.POT] = ceili(towns.food[b] / Items.POT_HOLDS)
+	_check(is_equal_approx(with_basket, bare_hands * Knowledge.BASKET_LOAD) and is_equal_approx(with_axe, no_axe * Knowledge.AXE_CUT)
+			and is_equal_approx(dried, fresh * Knowledge.DRIED_SPOILING) and is_equal_approx(pitted, dried * 0.5)
+			and is_equal_approx(towns.spoiling(b), pitted * 0.5),
+			"a basket carries more and an axe cuts more, dried food keeps longer, and storage pits and pots longer still")
+	var old_ways := Knowledge.age(towns.known[b])
+	towns.known[b] |= 1 << Knowledge.Tech.NETS
+	_check(old_ways == "Old Stone Age" and Knowledge.age(towns.known[b]) == "Middle Stone Age",
+			"a band that comes to know baskets, drying and nets is in the Middle Stone Age")
+
+	# A band that knows huts and how to keep food settles down as a homestead, where there's
+	# wood around to build with. (Fed, so it doesn't split or move instead.)
+	var c := -1
+	var bare := -1
+	for t in towns.culture.size():
+		if towns.culture[t] < 0 or t == b or towns.size[t] < Humans.BAND_MIN:
+			continue
+		if towns._wood_around(world, t) >= Humans.SETTLE_WOOD * towns.size[t]:
+			c = t if c < 0 else c
+		elif bare < 0:
+			bare = t
+	for t: int in [c, bare]:
+		if t >= 0:
+			towns.known[t] |= 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.DRYING
+			towns.food[t] = 30.0 * towns.size[t]
+			towns.ration[t] = 1.0
+			towns._monthly(world, t, day)
+	_check(c >= 0 and bare >= 0 and towns.settled[c] == 1 and towns.settled[bare] == 0
+			and _chronicled(world, Chronicle.Kind.SETTLED, c) and towns.title(world, c).contains(", a homestead of "),
+			"a band that knows huts and how to keep food settles down where there's wood to build with, and the chronicle tells of it")
+	if c < 0:
+		return
+
+	# With the wood and clay to hand, the homestead starts a hut by the fire, and its people
+	# build it.
+	towns.wood[c] = 100.0
+	towns.clay[c] = 20.0
+	towns.stone[c] = 20.0
+	towns._monthly(world, c, day + WorldData.DAYS_PER_MONTH)
+	var going_up: Array = towns.building(c)
+	var site := towns.site_tile[towns.site_town.find(c)] if towns.site_town.has(c) else -1
+	_check(going_up[0] == WorldData.Structure.HUT and site >= 0 and world.structure[site] == WorldData.Structure.SITE
+			and PathFinder.distance(world, site, towns.home[c]) == 1,
+			"with wood and clay to hand, a homestead starts building a hut by the fire")
+	WorldSimulation.advance_days(world, WorldData.DAYS_PER_MONTH)
+	_check(world.structure[site] == WorldData.Structure.HUT and towns._count(world, c, WorldData.Structure.HUT) >= 1
+			and _chronicled(world, Chronicle.Kind.BUILT, c) and towns.buildings_text(world, c).contains("hut"),
+			"its people build the hut within a month, and the chronicle tells of it")
+
+
+## Tools, farming and water: bands make the tools they know and lend them out, sow gardens
+## in spring that yield less than plots (and more beside a ditch), reap and bring the
+## harvest home, lay out plots and become villages, need water at camp (or a well), and
+## animals cut off from water die of thirst. Raids burn buildings, which are repaired, and
+## abandoned camps fall into ruin. Tools survive a save, and older saves get them.
+func _check_farming() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var t := towns.culture.find(0)
+	var kinds := Items.Kind.size()
+
+	# Tools: a band that knows baskets makes them, and lends one to a gatherer for a trip.
+	towns.known[t] |= 1 << Knowledge.Tech.BASKETS
+	towns._choose_tool(t)
+	var making := towns.craft_kind[t] == Items.Kind.BASKET
+	while towns.craft(world, t, Humans.TURN_DAYS, day):
+		pass
+	var gatherer := people.members(t)[0]
+	people.job[gatherer] = Towns.Job.GATHER
+	people._take_tool(world, gatherer, t)
+	var lent := people.tool[gatherer] == Items.Kind.BASKET + 1 and towns.in_use[t * kinds + Items.Kind.BASKET] == 1
+	people._place(world, gatherer, towns.home[t])
+	people.task[gatherer] = People.Task.RETURN
+	people._return(world, gatherer, t, day)
+	_check(making and towns.tool_count(t, Items.Kind.BASKET) >= 1 and lent and people.tool[gatherer] == 0
+			and towns.in_use[t * kinds + Items.Kind.BASKET] == 0 and _told(world, Chronicle.Kind.MADE, t, "first basket"),
+			"a band that knows baskets makes them, lends one to a gatherer for a trip, and gets it back")
+
+	# Gardens: in spring a band that knows them sows one beside its camp, from wild seed.
+	towns.known[t] |= 1 << Knowledge.Tech.GARDENS
+	towns._find_places(world, t)
+	var garden := towns._farm_work(world, t, day)
+	var sowed := garden >= 0 and towns.sow(world, t, garden)
+	_check(sowed and world.terrain[garden] == WorldData.Terrain.FARMLAND and world.structure[garden] == WorldData.Structure.GARDEN
+			and world.vegetation[garden] in Plants.CROPS and _told(world, Chronicle.Kind.FARMED, t, "first garden"),
+			"in spring a band that knows gardens sows one beside its camp")
+
+	# A garden yields half what a plot does, and a ditch beside a field half as much again.
+	var plots := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(8, 6))
+	plots.ensure_neighbour_table()
+	for cell: Vector2i in [Vector2i(1, 1), Vector2i(4, 1), Vector2i(4, 4)]:
+		WorldSimulation.sow_crop(plots, cell, WorldData.Vegetation.WHEAT)
+	plots.structure[plots.index_of(Vector2i(1, 1))] = WorldData.Structure.GARDEN
+	plots.structure[plots.index_of(Vector2i(5, 4))] = WorldData.Structure.DITCH
+	_advance_to(plots, 6 * WorldData.DAYS_PER_MONTH + 1)  # Through the first month wheat is ripe.
+	var plot_crop := plots.food[plots.index_of(Vector2i(4, 1))]
+	_check(plot_crop > 0.0 and is_equal_approx(plots.food[plots.index_of(Vector2i(1, 1))], plot_crop * WorldSimulation.GARDEN_YIELD)
+			and is_equal_approx(plots.food[plots.index_of(Vector2i(4, 4))], plot_crop * WorldSimulation.IRRIGATED_YIELD),
+			"a garden yields half what a plot does, and a field beside a ditch half as much again (%.2f, %.2f, %.2f)" % [
+			plots.food[plots.index_of(Vector2i(1, 1))], plot_crop, plots.food[plots.index_of(Vector2i(4, 4))]])
+
+	# A farmer reaps a ripe field and brings the harvest home.
+	world.food[garden] = 3.0
+	world.plant_age[garden] = WorldSimulation.FoodStage.RIPE
+	var farmer := people.members(t)[1]
+	people.job[farmer] = Towns.Job.FARM
+	people.target[farmer] = garden
+	people.task[farmer] = People.Task.WORK
+	people._place(world, farmer, garden)
+	people._farm(world, farmer, t, day)
+	var reaped := people.carried[farmer]
+	var stores := towns.food[t]
+	people._place(world, farmer, towns.home[t])
+	people.task[farmer] = People.Task.RETURN
+	people._return(world, farmer, t, day)
+	_check(reaped > 0.0 and is_equal_approx(towns.food[t], stores + reaped) and world.food[garden] < 3.0,
+			"a farmer reaps a ripe field and brings the harvest home (%.0f days of food)" % reaped)
+
+	# A homestead that knows plots lays them out, and its gardens become plots as they're sown
+	# again; with four fields it becomes a village.
+	towns.settled[t] = 1
+	towns.known[t] |= 1 << Knowledge.Tech.DIGGING_STICKS | 1 << Knowledge.Tech.FIELDS | 1 << Knowledge.Tech.HUTS
+	WorldSimulation.harvest_crop(world, world.cell_of(garden))
+	towns.sow(world, t, garden)
+	var laid_out := 0
+	for site in towns._field_sites[t]:
+		if laid_out < 4 and Towns.sowable(world, site) and towns.sow(world, t, site):
+			laid_out += 1
+	towns.food[t] = 60.0 * towns.size[t]
+	towns.ration[t] = 1.0
+	towns._monthly(world, t, day)
+	_check(world.structure[garden] == WorldData.Structure.NONE and laid_out == 4 and towns.settled[t] == 2
+			and towns.title(world, t).contains(", a village of ") and _told(world, Chronicle.Kind.VILLAGE, t, "became a village")
+			and _told(world, Chronicle.Kind.FARMED, t, "first plots"),
+			"a homestead that knows plots lays them out, its gardens become plots, and with four fields it's a village")
+	_check(Knowledge.age(1 << Knowledge.Tech.FIELDS | 1 << Knowledge.Tech.HOES | 1 << Knowledge.Tech.SICKLES) == "New Stone Age",
+			"a town that knows plots, hoes and sickles is in the New Stone Age")
+
+	# Water: a camp needs it within reach, or a well (which comes first); without it, people
+	# die of thirst and the band moves.
+	var w := towns.culture.find(1)
+	var dry := -1
+	var parched := -1
+	for i in Towns._tiles_within(world, towns.home[w], 16):
+		var away := world.wildlife.water_distance[i]
+		if dry < 0 and away > Humans.WATER_RANGE + 1 and away <= Humans.WELL_RANGE and Towns._open(world, i):
+			dry = i
+		if parched < 0 and away > Humans.WELL_RANGE + 2 and Towns._open(world, i):
+			parched = i
+	var wet_home := towns.home[w]
+	towns._strike_camp(world, w)
+	towns.home[w] = dry
+	towns._count_buildings(world, w)
+	var no_water := not towns.has_water(world, w)
+	towns.known[w] |= 1 << Knowledge.Tech.WELLS
+	var fetching := towns.has_water(world, w)
+	towns.wood[w] = 100.0
+	towns.stone[w] = 20.0
+	towns.settled[w] = 1
+	towns._plan_building(world, w, day)
+	_check(dry >= 0 and no_water and fetching and towns.building(w)[0] == WorldData.Structure.WELL,
+			"a band needs water near its camp, or (knowing wells) fetches it while it digs a well, first of all")
+	for k in range(towns.site_tile.size() - 1, -1, -1):
+		if towns.site_town[k] == w:
+			world.structure[towns.site_tile[k]] = WorldData.Structure.NONE
+			towns._remove_site(k)
+	if parched >= 0:
+		towns.known[w] &= ~(1 << Knowledge.Tech.WELLS)
+		towns.settled[w] = 0
+		towns.home[w] = parched
+		var thirsty_before: int = people.deaths[People.Death.THIRST]
+		_run_while(world, func() -> bool: return true, WorldData.DAYS_PER_MONTH + 1)
+		_check(people.deaths[People.Death.THIRST] > thirsty_before and towns.has_water(world, w),
+				"a band with no water at its camp loses people to thirst, and moves to water")
+	towns.home[w] = wet_home
+
+	# Animals cut off from water for months weaken, and die of thirst.
+	var wildlife := world.wildlife
+	var deer := wildlife.species.find(Species.Kind.DEER)
+	wildlife.thirst[deer] = 255
+	wildlife.energy[deer] = 0.01
+	var thirst_deaths: int = wildlife.deaths[Species.Kind.DEER * Wildlife.Death.size() + Wildlife.Death.THIRST]
+	_check(wildlife._parched(deer, Species.Kind.DEER) and wildlife.species[deer] == Species.NONE
+			and wildlife.deaths[Species.Kind.DEER * Wildlife.Death.size() + Wildlife.Death.THIRST] == thirst_deaths + 1,
+			"an animal cut off from water for months weakens and dies of thirst")
+
+	# Raids burn buildings, which the band repairs first; an abandoned camp falls into ruin.
+	var h := towns.culture.find(0, t + 1)
+	var hut := Towns._around(world, towns.home[h])[0]
+	world.structure[hut] = WorldData.Structure.HUT
+	towns._count_buildings(world, h)
+	towns.settled[h] = 1
+	towns.known[h] |= 1 << Knowledge.Tech.HUTS
+	towns.wood[h] = 100.0
+	towns.clay[h] = 20.0
+	var burned := towns.damage_camp(world, h, day)
+	var damaged := world.structure[hut] == WorldData.Structure.DAMAGED_HUT
+	towns._plan_building(world, h, day)
+	var repairing := world.structure[hut] == WorldData.Structure.SITE
+	towns.build(world, h, hut, Humans.BUILD_DAYS[WorldData.Structure.HUT], day)
+	var repaired := world.structure[hut] == WorldData.Structure.HUT
+	towns._strike_camp(world, h)
+	_check(burned == "a hut" and damaged and repairing and repaired and world.structure[hut] == WorldData.Structure.RUIN,
+			"raiders' fires leave buildings damaged until they're repaired, and an abandoned camp falls into ruin")
+
+	# Tools, and the tool being made, survive a save; older saves get the tools they know.
+	towns._choose_tool(t)
+	people.tool[gatherer] = Items.Kind.BASKET + 1
+	towns.in_use[t * kinds + Items.Kind.BASKET] += 1
+	world.name = "Farming"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.towns.items == towns.items and back.towns.made == towns.made
+			and back.towns.craft_kind == towns.craft_kind and back.towns.craft_work == towns.craft_work
+			and back.people.tool == people.tool and back.towns.settled == towns.settled,
+			"tools, and the tools being made and carried, load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 9
+		for layer: String in WorldSaves.TOWN_LAYERS_10.keys() + ["items"]:
+			parts[3].towns.erase(layer)
+		for layer: String in WorldSaves.PEOPLE_LAYERS_10:
+			parts[3].people.erase(layer)
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-9"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var ninth := WorldSaves.load_world("version-9")
+		if ninth != null:
+			WorldSimulation.prepare(ninth)
+		_check(ninth != null and ninth.towns.tool_count(t, Items.Kind.BASKET) == ninth.towns.tools_wanted(t, Items.Kind.BASKET)
+				and ninth.towns.tool_count(t, Items.Kind.BASKET) > 0 and ninth.people.tool.count(0) == ninth.people.tool.size(),
+				"saves from before tools still load, and each band gets the tools its knowledge allows")
+		WorldSaves.delete("version-9")
+		WorldSaves.delete(world.save_id)
+
+
+## Herding and the plough, on a Small world: a band that knows how to keep cattle but has
+## none sends people to catch some, and they bring one home alive; tame animals are nobody's
+## prey, graze around their camp, are watered and kept off the crops; each month their town
+## takes their milk and slaughters what it doesn't want, and it builds them a pen; kin give a
+## pair, a splitting band takes a share, raiders drive cattle off and riders fight harder; a
+## sower with a plough and an ox sows six fields; herds go wild when their town is no more,
+## and survive a save, while older saves load with every animal wild.
+func _check_herding() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var wildlife := world.wildlife
+	var day := world.day
+	var cow := Species.Kind.COW
+	var bands := _live_bands(world)
+	var t := bands[0]
+	var home := towns.home[t]
+	towns.known[t] |= 1 << Knowledge.Tech.CATTLE
+
+	# A wild herd a few tiles from camp.
+	var pasture := -1
+	for i in Towns._tiles_within(world, home, 12):
+		if PathFinder.distance(world, home, i) >= 6 and world.terrain[i] == WorldData.Terrain.GRASS \
+				and world.structure[i] == WorldData.Structure.NONE:
+			pasture = i
+			break
+	wildlife.add_group(world, cow, pasture, 6)
+	var wild_herd := -1
+	for i in wildlife.animals_near(world, world.cell_of(pasture), 1):
+		if wildlife.species[i] == cow and wildlife.herd_size[wildlife.herd[i]] == 6:
+			wild_herd = wildlife.herd[i]
+	towns._tend_herds(world, t, day, [])
+	var sent := Vector2i(Towns.Job.NONE, -1)
+	for person in people.members(t):
+		for d in 30:
+			var work := towns.find_work(world, t, person, day + d)
+			if work.x == Towns.Job.TAME:
+				sent = work
+				break
+		if sent.x == Towns.Job.TAME:
+			break
+	_check(wild_herd >= 0 and towns.taming(t) == cow and towns.taming_sex(t) == 2 and sent.x == Towns.Job.TAME
+			and wildlife.herd_species[-1 - sent.y] == cow and wildlife.herd_owner[-1 - sent.y] < 0,
+			"a band that knows how to herd cattle, but has none, sends people to catch some")
+
+	# A catcher closes in, picks out an animal, and with luck brings it home alive.
+	var catcher := people.members(t)[0]
+	people.job[catcher] = Towns.Job.TAME
+	people.task[catcher] = People.Task.HUNT
+	people.target[catcher] = -1 - wild_herd
+	var called := people.describe(world, catcher, day).contains("taming cattle")
+	for d in 120:
+		if people.task[catcher] != People.Task.HUNT:
+			break
+		people.busy[catcher] = 0
+		people._hunt(world, catcher, t, day + d)
+	var cattle := towns.herd_animals(world, t)
+	_check(called and cattle.size() == 1 and wildlife.owner_of(cattle[0]) == t and wildlife.tame_counts[cow] == 1
+			and towns.taming_sex(t) == 1 - wildlife.male[cattle[0]] and _told(world, Chronicle.Kind.TAMED, t, "began to herd cattle"),
+			"a catcher brings a wild cow home alive, and the band wants one of the other sex next (%d caught)" % cattle.size())
+
+	# The rest of the herd, and they're nobody's prey.
+	for i in wildlife._members(wild_herd):
+		towns.tamed(world, t, i, day)
+	cattle = towns.herd_animals(world, t)
+	var tame_herd := wildlife.herd[cattle[0]]
+	wildlife._prey_indexed = -1000
+	var prey := wildlife._find_prey(world, wildlife.tile[cattle[0]], day)
+	_check(cattle.size() == 6 and not wildlife.groups_near(world, wildlife.group_position(tame_herd), 4).has(tame_herd)
+			and not wildlife._is_prey(cattle[0]) and (prey < 0 or wildlife.owner_of(prey) < 0) and wildlife.tame_counts[cow] == 6
+			and wildlife.describe(cattle[0], day, towns.town_name[t]).contains("%s's herd of 6" % towns.town_name[t]),
+			"tame cattle are nobody's prey: neither wolves nor hunters go after them")
+
+	# Their keepers keep them off the crops, water them, and keep them round the camp.
+	var field := pasture
+	world.terrain[field] = WorldData.Terrain.FARMLAND
+	world.vegetation[field] = WorldData.Vegetation.WHEAT
+	world.food[field] = 2.0
+	wildlife._eat(world, cattle[0], cow, field, day, Wildlife.growing_days(day), true)
+	var spared := world.food[field] == 2.0
+	wildlife._eat(world, cattle[0], cow, field, day, Wildlife.growing_days(day), false)
+	var eaten := world.food[field] < 2.0
+	world.terrain[field] = WorldData.Terrain.GRASS
+	world.vegetation[field] = WorldData.Vegetation.GRASS
+	world.food[field] = 0.0
+	for d in 90:
+		wildlife.advance_day(world)
+		world.day += 1
+	day = world.day
+	var near := true
+	var watered := true
+	for i in towns.herd_animals(world, t):
+		near = near and PathFinder.distance(world, wildlife.tile[i], home) <= Humans.TAME_RANGE + Species.RANGE[cow] + 3
+		watered = watered and wildlife.thirst[i] == 0
+	_check(spared and eaten and near and watered and towns.herd_animals(world, t).size() >= 5,
+			"tame cattle are kept off the crops, watered, and graze round their camp")
+
+	# Each month the town takes their milk and slaughters those it doesn't want, keeping a
+	# breeding pair.
+	wildlife.add_group(world, cow, pasture, 6)
+	for i in wildlife.animals_near(world, world.cell_of(pasture), 1):
+		if wildlife.species[i] == cow and wildlife.owner_of(i) < 0:
+			towns.tamed(world, t, i, day)
+	var herd_before := towns.herd_animals(world, t).size()
+	var wanted := maxi(mini(ceili(Humans.KEPT_PER_HEAD[cow] * towns.size[t]), Species.GROUP_MAX[cow]), 2)
+	var slaughtered: int = wildlife.deaths[cow * Wildlife.Death.size() + Wildlife.Death.SLAUGHTERED]
+	var stores := towns.food[t]
+	towns._tend_herds(world, t, day, towns.herd_animals(world, t))
+	var sexes := [0, 0]
+	for i in towns.herd_animals(world, t):
+		sexes[wildlife.male[i]] += 1
+	_check(herd_before > wanted and towns.herd_animals(world, t).size() == wanted and sexes[0] > 0 and sexes[1] > 0
+			and wildlife.deaths[cow * Wildlife.Death.size() + Wildlife.Death.SLAUGHTERED] == slaughtered + herd_before - wanted
+			and towns.food[t] > stores + Humans.MEAT_DAYS[cow] * 0.5 * (herd_before - wanted) and towns.livestock(t) == wanted,
+			"each month a town milks its cows and slaughters the cattle it doesn't want, keeping a breeding pair (%d of %d)" % [
+			towns.herd_animals(world, t).size(), herd_before])
+
+	# A homestead with animals builds them a pen, which becomes their home.
+	towns.settled[t] = 1
+	towns.wood[t] = 100.0
+	towns._plan_building(world, t, day)
+	var pen := -1
+	if towns.building(t)[0] == WorldData.Structure.PEN:
+		for k in towns.site_tile.size():
+			if towns.site_town[k] == t:
+				pen = towns.site_tile[k]
+		towns.build(world, t, pen, Humans.BUILD_DAYS[WorldData.Structure.PEN], day)
+	_check(pen >= 0 and world.structure[pen] == WorldData.Structure.PEN and towns.herd_home(t) == pen
+			and wildlife.herd_home[wildlife.herd[towns.herd_animals(world, t)[0]]] == pen
+			and towns.buildings_text(world, t).contains("a pen") and towns.herds_text(world, t).contains("(kept in a pen)")
+			and _told(world, Chronicle.Kind.BUILT, t, "first pen"),
+			"a homestead with animals builds them a pen, and they make it their home")
+
+	# A sower with a plough and an ox to pull it sows six fields a turn, and a town with
+	# ploughs lays out more fields.
+	towns.known[t] |= 1 << Knowledge.Tech.FIELDS | 1 << Knowledge.Tech.HOES | 1 << Knowledge.Tech.PLOUGH \
+			| 1 << Knowledge.Tech.GARDENS
+	towns._find_places(world, t)
+	var plots := towns.fields_wanted(t)
+	towns.items[t * Items.Kind.size() + Items.Kind.PLOUGH] = 1
+	var more_plots := towns.fields_wanted(t)
+	var site := -1
+	for candidate in towns._field_sites[t]:
+		var open := 0
+		for next in Towns._around(world, candidate):
+			if Towns.sowable(world, next) and PathFinder.distance(world, next, home) >= Humans.FIELD_NEAR:
+				open += 1
+		if open >= Knowledge.PLOUGH_SOWS and Towns.sowable(world, candidate):
+			site = candidate
+			break
+	var sower := people.members(t)[1]
+	people.job[sower] = Towns.Job.FARM
+	people.target[sower] = site
+	people.task[sower] = People.Task.WORK
+	people._take_tool(world, sower, t)
+	var ploughing := people.tool[sower] == Items.Kind.PLOUGH + 1
+	people._place(world, sower, site)
+	var farmland := 0
+	for i in Towns._tiles_within(world, site, 1):
+		farmland -= 1 if world.terrain[i] == WorldData.Terrain.FARMLAND else 0
+	people._farm(world, sower, t, day)
+	for i in Towns._tiles_within(world, site, 1):
+		farmland += 1 if world.terrain[i] == WorldData.Terrain.FARMLAND else 0
+	_check(site >= 0 and ploughing and farmland == Knowledge.PLOUGH_SOWS and more_plots > plots,
+			"a sower with a plough and an ox sows %d fields a turn, and ploughs mean more fields (%d sown, %d to %d plots)" % [
+			Knowledge.PLOUGH_SOWS, farmland, plots, more_plots])
+
+	# Kin who keep cattle give a pair to a band of their people that knows how but has none.
+	var u := -1
+	for o in bands:
+		if o != t and towns.culture[o] == towns.culture[t] \
+				and PathFinder.distance(world, home, towns.home[o]) <= Humans.SHARING_RANGE:
+			u = o
+			break
+	towns.known[u] |= 1 << Knowledge.Tech.CATTLE
+	towns._tend_herds(world, u, day, [])
+	_check(u >= 0 and towns.herd_animals(world, u).size() >= 1 and _told(world, Chronicle.Kind.TAMED, u, "from " + towns.town_name[t]),
+			"kin who keep cattle give some to a band of their people that knows how but has none")
+
+	# A band that splits takes a share of the herd, never the last of a sex.
+	var ours := towns.herd_animals(world, t).size()
+	var theirs := towns.herd_animals(world, u).size()
+	towns._share_herds(world, t, u, 0.4)
+	var given := ours - towns.herd_animals(world, t).size()
+	sexes = [0, 0]
+	for i in towns.herd_animals(world, t):
+		sexes[wildlife.male[i]] += 1
+	_check(given > 0 and given <= int(ours * 0.4) and towns.herd_animals(world, u).size() == theirs + given
+			and sexes[0] > 0 and sexes[1] > 0, "a band that splits takes a share of the herd, never the last bull or cow")
+
+	# Raiders who win drive off cattle, and riders fight harder.
+	var r := -1
+	for o in bands:
+		if o != t and o != u and towns.herd_animals(world, o).is_empty():
+			r = o
+			break
+	var before := towns.herd_animals(world, t).size()
+	var driven := towns.drive_off(world, t, r)
+	var taken := mini(before, Humans.DRIVEN_OFF)
+	towns._horses[r] = 4
+	_check(driven == Towns.animals_text(cow, taken) and towns.herd_animals(world, t).size() == before - taken
+			and towns.herd_animals(world, r).size() == taken
+			and is_equal_approx(Diplomacy._horseback(towns, r, 4), Diplomacy.HORSEBACK)
+			and is_equal_approx(Diplomacy._horseback(towns, r, 8), 1.0 + (Diplomacy.HORSEBACK - 1.0) * 0.5),
+			"raiders who win drive off cattle (%s), and riders fight harder" % driven)
+
+	# A town's herds go wild when it is no more.
+	var gone := towns.herd_animals(world, r)
+	var tame := wildlife.tame_counts[cow]
+	for i in people.members(r):
+		people.remove(world, i, People.Death.ILLNESS)
+	towns._end(world, r, day, true)
+	_check(not gone.is_empty() and wildlife.owner_of(gone[0]) < 0 and wildlife.tame_counts[cow] == tame - gone.size(),
+			"when a town is no more, its herds go wild")
+
+	# Herds survive a save; older saves load with every animal wild.
+	world.name = "Herding"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	if back != null:
+		WorldSimulation.prepare(back)
+	_check(back != null and back.wildlife.herd_owner == wildlife.herd_owner and back.wildlife.tame_counts == wildlife.tame_counts
+			and back.towns.herd_home(t) == pen and back.towns.livestock(t) == towns.herd_animals(world, t).size(),
+			"tame herds, and whose they are, load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 10
+		parts[2].erase("herd_owner")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-10"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var tenth := WorldSaves.load_world("version-10")
+		if tenth != null:
+			WorldSimulation.prepare(tenth)
+		_check(tenth != null and tenth.wildlife.herd_owner.count(-1) == tenth.wildlife.herd_owner.size()
+				and tenth.wildlife.tame_counts.count(0) == Species.Kind.size() and tenth.towns.livestock(t) == 0,
+				"saves from before herding still load, with every animal wild")
+		WorldSaves.delete("version-10")
+		WorldSaves.delete(world.save_id)
+
+
+## Boats: the land is split into regions people can walk around, and a boat crosses the
+## water between them; towns work only their own region, but with boats settle across the
+## water, and send parties over it; a fisher with a canoe fishes out on the water; people in
+## boats, and the gear people carry, are drawn; and saves from before techs or tools were
+## added load with them spread out.
+func _check_boats() -> void:
+	# A strait of deep water, five tiles wide, between two shores.
+	var strait := WorldData.new(Vector2i(48, 24), 7)
+	strait.terrain.fill(WorldData.Terrain.GRASS)
+	strait.vegetation.fill(WorldData.Vegetation.GRASS)
+	strait.fertility.fill(0.6)
+	strait.natural_fertility.fill(0.6)
+	for y in 24:
+		for x in range(21, 28):
+			var deep := x >= 22 and x <= 26
+			strait.terrain[strait.index_of(Vector2i(x, y))] = WorldData.Terrain.DEEP_WATER if deep \
+					else WorldData.Terrain.SHALLOW_WATER
+		for x: int in [8, 9, 30]:  # Woods on both shores, within reach of a camp on the west one.
+			strait.vegetation[strait.index_of(Vector2i(x, y))] = WorldData.Vegetation.TREES
+	strait.ensure_neighbour_table()
+	strait.wildlife.prepare(strait)
+	var regions := strait.ensure_regions()
+	var west := strait.index_of(Vector2i(14, 12))
+	var east := strait.index_of(Vector2i(34, 12))
+	var on_foot := PathFinder.find(strait, strait.neighbour_table, west, east, Humans.ACCESS, 2000)
+	var by_boat := PathFinder.find(strait, strait.neighbour_table, west, east, Humans.BOAT_ACCESS, 2000)
+	_check(regions[west] >= 0 and regions[east] >= 0 and regions[west] != regions[east]
+			and regions[strait.index_of(Vector2i(24, 12))] == -1 and regions[strait.index_of(Vector2i(21, 12))] == regions[west]
+			and (on_foot.is_empty() or on_foot[-1] != east) and not by_boat.is_empty() and by_boat[-1] == east,
+			"deep water splits the land into regions; on foot there's no way across, and in a boat there is")
+	# A town on the west shore works its own shore, not the far one, and fishes the water.
+	var people := strait.cultures.add(11)
+	var t := strait.towns._new_town(strait, people, strait.index_of(Vector2i(18, 12)), 0, -1, 5)
+	var far_trees := 0
+	for i: int in strait.towns._trees[t]:
+		if regions[i] != regions[west]:
+			far_trees += 1
+	var water := 0
+	for i: int in strait.towns._waters[t]:
+		if strait.terrain[i] == WorldData.Terrain.DEEP_WATER:
+			water += 1
+	_check(not strait.towns._trees[t].is_empty() and far_trees == 0 and water > 0,
+			"a town works only the land it can walk to, and lists the water its canoes can fish")
+	# Without boats a new camp stays on this shore; with them it may be across the water.
+	var rng := RandomNumberGenerator.new()
+	var same_shore := true
+	var crossed := false
+	for attempt in 40:
+		rng.seed = attempt
+		var walked := strait.towns._find_site(strait, rng, west, 5, 30, PackedInt32Array(), 0, 0)
+		same_shore = same_shore and (walked < 0 or regions[walked] == regions[west])
+		rng.seed = attempt
+		var sailed := strait.towns._find_site(strait, rng, west, 5, 30, PackedInt32Array(), 0, 0, Humans.WATER_RANGE, true)
+		crossed = crossed or (sailed >= 0 and regions[sailed] == regions[east])
+	_check(same_shore and crossed, "without boats a band makes camp on its own shore; with them, across the water too")
+
+	# On a real world: rafts, then canoes, and fishing out on the water.
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var folk := world.people
+	var day := world.day
+	var bands := _live_bands(world)
+	var b := bands[0]
+	towns.known[b] |= 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.BASKETS | 1 << Knowledge.Tech.RAFTS
+	towns.wood[b] = 50.0
+	towns.craft_kind[b] = Towns.NO_TOOL
+	towns._choose_tool(b)
+	var making_raft := towns.craft_kind[b] == Items.Kind.RAFT or towns.tools_wanted(b, Items.Kind.RAFT) > 0
+	towns.items[b * Items.Kind.size() + Items.Kind.RAFT] = 2
+	towns.known[b] |= 1 << Knowledge.Tech.NETS | 1 << Knowledge.Tech.FISHING_RODS | 1 << Knowledge.Tech.CANOES
+	towns.items[b * Items.Kind.size() + Items.Kind.CANOE] = 2
+	towns.items[b * Items.Kind.size() + Items.Kind.BASKET] = 2
+	_check(making_raft and towns.tools_wanted(b, Items.Kind.RAFT) == 0 and towns.tools_wanted(b, Items.Kind.CANOE) > 0
+			and towns.best_boat(b) == Items.Kind.CANOE and towns.free_boats(b) == 4,
+			"a band by the water makes rafts to cross it, and canoes once it knows them")
+	var fisher := -1
+	var spot := -1
+	for person in folk.members(b):
+		for d in 40:
+			if folk.is_child(person, day):
+				continue
+			var work := towns.find_work(world, b, person, day + d)
+			if work.x == Towns.Job.FISH and world.terrain[work.y] == WorldData.Terrain.DEEP_WATER:
+				fisher = person
+				spot = work.y
+				break
+		if fisher >= 0:
+			break
+	var paddled := false
+	var caught := 0.0
+	if fisher >= 0:
+		folk.job[fisher] = Towns.Job.FISH
+		folk.target[fisher] = spot
+		folk._take_tool(world, fisher, b)
+		folk.task[fisher] = People.Task.GO
+		for d in 60:
+			if folk.tile[fisher] == spot:
+				break
+			folk._turn(world, fisher, b, day + d)
+		paddled = folk.tile[fisher] == spot and folk.boat_of(world, fisher) == Items.Kind.CANOE
+		var before := People.fish_in(world, spot, day)
+		folk.task[fisher] = People.Task.WORK
+		folk._work(world, fisher, b, day)
+		caught = folk.carried[fisher]
+		paddled = paddled and People.fish_in(world, spot, day) < before
+	_check(fisher >= 0 and paddled and caught > 0.0 and folk.describe(world, fisher, day).contains("in a canoe"),
+			"a fisher with a canoe paddles out and fishes the deep water (%.0f days of fish)" % caught)
+	# Drawn in the canoe out there, with nothing in hand; on land, with what they carry.
+	var on_water := PeopleLayer.look_code(world, fisher) if fisher >= 0 else 0
+	var gatherer := -1
+	for person in folk.members(b):
+		if person != fisher and not folk.is_child(person, day):
+			gatherer = person
+			break
+	folk.job[gatherer] = Towns.Job.GATHER
+	folk._take_tool(world, gatherer, b)
+	var carrying := PeopleLayer.look_code(world, gatherer)
+	_check(fisher >= 0 and (on_water & 15) < PeopleLayer.WARRIOR_ROW and (on_water & PeopleLayer.SEATED) != 0
+			and ((on_water >> 16) & 31) == PeopleLayer.afloat_row(Items.Kind.CANOE) + 1 and folk.tool[gatherer] == Items.Kind.BASKET + 1
+			and ((carrying >> 16) & 31) == Items.Kind.BASKET + 1 and (carrying & PeopleLayer.SEATED) == 0
+			and (carrying & 15) < PeopleLayer.WARRIOR_ROW,
+			"people out in a canoe are drawn sitting with the canoe laid over them, and on land with the tool they carry")
+
+	# A party to a town across the water takes boats, as far as they go round.
+	var o := _nearest_band(world, b, PackedInt32Array([b]))
+	var saved_regions := world.regions.duplicate()
+	world.regions[towns.home[o]] = 100000  # Put the other camp on an island, for the test.
+	var raiders := Diplomacy._raiders(world, b, o)
+	var party := Diplomacy._free_people(world, b, true, raiders)
+	world.parties.launch(world, b, o, Parties.Kind.RAID, party, Diplomacy.Goods.FOOD, 0.0, day)
+	var boats := 0
+	for i in party:
+		if folk.tool[i] - 1 in Items.BOATS:
+			boats += 1
+	_check(Towns.across_water(world, b, o) and raiders <= 4 and boats == party.size() and not party.is_empty(),
+			"raiders bound across the water take a boat each, and only as many go as there are boats (%d of %d)" % [
+			boats, party.size()])
+	world.regions = saved_regions
+
+	# Saves from before some techs and tools were added load with them spread out.
+	world.name = "Boats"
+	var saved := WorldSaves.save(world) == OK
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		var techs := Knowledge.Tech.size()
+		var kinds := Items.Kind.size()
+		var town_slots: int = parts[3].towns.culture.size()
+		var fewer_techs := PackedFloat32Array()
+		var fewer_items := PackedInt32Array()
+		for slot in town_slots:
+			for k in techs - 5:
+				fewer_techs.append(towns.lessons[slot * techs + k])
+			for k in kinds - 2:
+				fewer_items.append(towns.items[slot * kinds + k])
+		parts[0].version = 10
+		parts[2].erase("herd_owner")
+		parts[3].towns.lessons = fewer_techs
+		parts[3].towns.items = fewer_items
+		var writer := FileAccess.open_compressed(WorldSaves._path("older-tools"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("older-tools")
+		var kept := older != null
+		if older != null:
+			for slot in town_slots:
+				for k in techs:
+					var want := towns.lessons[slot * techs + k] if k < techs - 5 else 0.0
+					kept = kept and is_equal_approx(older.towns.lessons[slot * techs + k], want)
+				for k in kinds:
+					var want_items := towns.items[slot * kinds + k] if k < kinds - 2 else 0
+					kept = kept and older.towns.items[slot * kinds + k] == want_items
+		_check(kept, "saves from before some techs and tools were added load, with what each town had kept in place")
+		WorldSaves.delete("older-tools")
+		WorldSaves.delete(world.save_id)
+
+
+## Rule and faith, on a Small world: every town has a leader (the eldest; a council's; a
+## chief, whose heir is of their house, or failing that a new house), whose legitimacy
+## follows the town's fortunes; a faith begins where a town learns of the spirits, is taken
+## up by kin and pupils, spreads to towns it pulls on, and breaks away in quarrels; towns of
+## one faith like each other; shamans, shrines, standing stones and temples; festivals; the
+## insignia and buildings are drawn; and it all survives a save, while older saves start
+## afresh.
+func _check_faith_and_rule() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var bands := _live_bands(world)
+	var t := bands[0]
+
+	# Elders: the eldest grown-up leads, and the next eldest when they die.
+	Leaders.monthly(world, t, day)
+	var eldest := Leaders._eldest(world, people.members(t), day, -2, false)
+	var first := towns.leader[t]
+	var first_name := people.names[first]
+	people.remove(world, first, People.Death.OLD_AGE)
+	var noted := towns.late_leader[t] == first_name
+	Leaders.monthly(world, t, day)
+	_check(first >= 0 and first == eldest and noted and towns.leader[t] >= 0 and towns.leader[t] != first
+			and towns.leader[t] == Leaders._eldest(world, people.members(t), day, -2, false)
+			and not Leaders.describe(world, t).is_empty(),
+			"every band is led by its eldest, and by the next eldest when they die (%s)" % Leaders.describe(world, t))
+	# Living together teaches councils, and a council's eldest speaks for it.
+	towns.known[t] |= 1 << Knowledge.Tech.HUTS
+	var before := towns.lessons[t * Knowledge.Tech.size() + Knowledge.Tech.COUNCILS]
+	towns.learn_by_doing(world, t, Towns.Job.NONE, day, towns.size[t] / Humans.PEOPLE_PER_LESSON)
+	var taught := towns.lessons[t * Knowledge.Tech.size() + Knowledge.Tech.COUNCILS] - before
+	towns.known[t] |= 1 << Knowledge.Tech.COUNCILS
+	_check(taught > 0.0 and Leaders.rule(towns, t) == Leaders.Rule.COUNCIL
+			and Leaders.describe(world, t).contains("for the council"),
+			"living together teaches a town councils (%.1f lessons a month), and its eldest speaks for the council" % taught)
+
+	# Chiefs: the first founds a house, and one who's a man takes a wife into it (a house
+	# passes through its women); an heir of the house follows; with none, a new house.
+	towns.known[t] |= 1 << Knowledge.Tech.FIELDS | 1 << Knowledge.Tech.CHIEFDOMS
+	Leaders.monthly(world, t, day)
+	var chief := towns.leader[t]
+	var house := towns.ruling_house[t]
+	var wife := -1
+	for i in people.members(t):
+		if i != chief and people.house[i] == house:
+			wife = i
+	var wife_years := (day - people.born[wife]) / float(WorldData.DAYS_PER_YEAR) if wife >= 0 else 0.0
+	var married := wife >= 0 and not people.male[wife] and wife_years >= Humans.MOTHER_YEARS \
+			and wife_years <= Humans.LAST_CHILD_YEARS if people.male[chief] else wife < 0
+	_check(chief >= 0 and not people.is_elder(chief, day) and house >= 0 and people.house[chief] == house
+			and towns.is_dignitary(t, chief) and people.describe(world, chief, day).contains("chief of")
+			and _told(world, Chronicle.Kind.LEADER, t, "first chief") and married,
+			"a town that comes to follow chiefs chooses one in their prime, who founds a house (%s), taking a wife into it if a man"
+			% Leaders.describe(world, t))
+	var heir := wife
+	if heir < 0:
+		for i in people.members(t):
+			if i != chief and not people.male[i] and not people.is_child(i, day):
+				heir = i
+				break
+		people.house[heir] = house
+	people.remove(world, chief, People.Death.KILLED)
+	Leaders.monthly(world, t, day)
+	_check(towns.leader[t] == heir and towns.ruling_house[t] == house and _told(world, Chronicle.Kind.LEADER, t, "died, "),
+			"a dead chief's heir is the eldest of their house, through the women of the line")
+	towns.legitimacy[t] = 80.0
+	people.remove(world, heir, People.Death.ILLNESS)
+	Leaders.monthly(world, t, day)
+	_check(towns.leader[t] >= 0 and towns.ruling_house[t] != house and world.houses.size() == 2
+			and _told(world, Chronicle.Kind.LEADER, t, "With no heir of"),
+			"with no heir, a new chief founds a new house")
+	# Legitimacy falls with hunger, and rises with a shaman.
+	towns.known[t] |= 1 << Knowledge.Tech.SHAMANS
+	Leaders.monthly(world, t, day)
+	var shaman := towns.shaman[t]
+	towns.legitimacy[t] = 50.0
+	towns.ration[t] = 0.3
+	Leaders._drift(world, t, day)
+	var hungry := towns.legitimacy[t]
+	towns.ration[t] = 1.0
+	for k in 20:
+		Leaders._drift(world, t, day)
+	_check(shaman >= 0 and shaman != towns.leader[t] and towns.is_dignitary(t, shaman)
+			and people.describe(world, shaman, day).contains("shaman") and hungry < 50.0 and towns.legitimacy[t] > 55.0,
+			"a town that knows shamans has one; hunger lowers legitimacy and a shaman raises it (%.0f, then %.0f)" % [
+			hungry, towns.legitimacy[t]])
+
+	# Faiths: begun where a town learns of the spirits, taken up by kin and by pupils.
+	towns._learn(world, t, Knowledge.Tech.SPIRITS, day, -1)
+	var faiths := world.faiths
+	var f := towns.faith[t]
+	var tenets := 0
+	for tenet in Faiths.Tenet.size():
+		tenets += 1 if faiths.tenets[f] & (1 << tenet) else 0
+	_check(f == 0 and faiths.count() == 1 and tenets == 2 and faiths.name_of(f).contains(Faiths.SPIRIT_NAMES[faiths.spirit[f]])
+			and _told(world, Chronicle.Kind.FAITH, t, "began to honour"),
+			"a town that learns of the spirits begins a faith, with two tenets (%s: %s)" % [faiths.name_of(f), faiths.tenets_text(f)])
+	var kin := -1
+	var stranger := -1
+	for o in world.relations.acquaintances(t):
+		if towns.culture[o] == towns.culture[t] and kin < 0:
+			kin = o
+	for o in bands:
+		if towns.culture[o] != towns.culture[t] and stranger < 0:
+			stranger = o
+	towns._learn(world, kin, Knowledge.Tech.SPIRITS, day, -1)
+	towns._learn(world, stranger, Knowledge.Tech.SPIRITS, day, t)
+	_check(kin >= 0 and stranger >= 0 and towns.faith[kin] == f and towns.faith[stranger] == f and faiths.count() == 1,
+			"kin take up their kin's faith, and a town learns its teacher's")
+	# Towns of a faith like each other; a zealous faith dislikes the rest.
+	var shared: Array = world.relations.breakdown(world, t, kin, day)
+	var liked := false
+	for part: Array in shared:
+		liked = liked or (part[0] == "same faith" and is_equal_approx(part[1], Faiths.SAME_FAITH))
+	# A spirit from what the town lives with: farmers far from water and woods honour the earth.
+	var field := WorldData.new(Vector2i(30, 20), 3)
+	field.terrain.fill(WorldData.Terrain.GRASS)
+	field.vegetation.fill(WorldData.Vegetation.GRASS)
+	field.fertility.fill(0.7)
+	field.ensure_neighbour_table()
+	field.wildlife.prepare(field)
+	var farmers := field.towns._new_town(field, field.cultures.add(5), field.index_of(Vector2i(15, 10)), 0, -1, 1)
+	field.towns.known[farmers] |= 1 << Knowledge.Tech.FIELDS
+	_check(liked and Faiths._spirit_of(field, farmers) == Faiths.Spirit.EARTH,
+			"towns of one faith like each other more, and farmers come to honour the earth mother")
+	# The faith that pulls hardest wins a town over: here a zealous one all around it.
+	var other := faiths.found(world, stranger, day)
+	faiths.tenets[other] |= 1 << Faiths.Tenet.ZEAL
+	var zealous := Faiths.between(world, stranger, t)
+	for o in world.relations.acquaintances(kin):
+		towns.faith[o] = other
+	var month := 0
+	while towns.faith[kin] != other and month < 240:
+		month += 1
+		Faiths.monthly(world, kin, day + month * WorldData.DAYS_PER_MONTH)
+	towns.faith[t] = f
+	_check(towns.faith[kin] == other and _told(world, Chronicle.Kind.FAITH, kin, "turned from") and zealous == Faiths.UNBELIEVERS,
+			"a town turns to the faith that pulls on it hardest (in %d months), and the zealous dislike other faiths" % month)
+	# A band that splits in a quarrel may break away into a faith of its own.
+	var split := kin
+	towns.faith[split] = f
+	var tries := 0
+	while towns.faith[split] == f and tries < 60:
+		tries += 1
+		Faiths.quarrelled(world, t, split, day + tries)
+	var broke := towns.faith[split]
+	_check(broke != f and faiths.parent[broke] == f and faiths.spirit[broke] == faiths.spirit[f]
+			and _told(world, Chronicle.Kind.FAITH, split, "broke away"),
+			"a band that splits in a quarrel may break away into a faith of its own")
+
+	# Shrines, standing stones and temples, drawn from the structure texture, at a village
+	# with a neighbour near enough to come to its festivals.
+	var v := -1
+	var guest := -1
+	for b in bands:
+		for o in world.relations.acquaintances(b):
+			if v < 0 and b != t and towns.culture[o] >= 0 \
+					and PathFinder.distance(world, towns.home[o], towns.home[b]) <= Faiths.FESTIVAL_RANGE:
+				v = b
+				guest = o
+	towns.settled[v] = 2
+	towns.faith[v] = f
+	towns.known[v] |= 1 << Knowledge.Tech.SHRINES | 1 << Knowledge.Tech.SACRED_PLACES | 1 << Knowledge.Tech.PRIESTS \
+			| 1 << Knowledge.Tech.FESTIVALS
+	towns.wood[v] = 300.0
+	towns.stone[v] = 100.0
+	towns.clay[v] = 100.0
+	towns.food[v] = 100.0 * towns.size[v]
+	var built := []
+	for k in 3:
+		towns._plan_building(world, v, day)
+		var at := -1
+		for s_k in towns.site_tile.size():
+			if towns.site_town[s_k] == v:
+				at = towns.site_tile[s_k]
+				built.append(towns.site_kind[s_k])
+		if at >= 0:
+			towns.build(world, v, at, Humans.BUILD_DAYS[built[-1]], day)
+	towns._count_buildings(world, v)
+	var image := TerrainLayer.build_structures(world)
+	var drawn := 0
+	for i in world.structure.size():
+		var kind := world.structure[i]
+		if kind == WorldData.Structure.SHRINE or kind == WorldData.Structure.TEMPLE or kind == WorldData.Structure.STONES:
+			drawn += 1 if roundi(image.get_pixelv(world.cell_of(i)).r * 255.0) == kind else 0
+	_check(built == [WorldData.Structure.SHRINE, WorldData.Structure.STONES, WorldData.Structure.TEMPLE]
+			and towns.has_shrine(v) and towns.has_stones(v) and towns.has_temple(v) and drawn == 3
+			and towns.buildings_text(world, v).contains("a ring of standing stones"),
+			"a village builds a shrine, standing stones at its sacred place and a temple, each drawn (%s)" % towns.buildings_text(world, v))
+	# Festivals: towns of the faith come at midsummer, feast, and like their hosts the more.
+	towns.faith[guest] = f
+	world.day = Faiths.FESTIVAL_MONTHS[0] * WorldData.DAYS_PER_MONTH + 2
+	Faiths.festival(world, v, world.day)
+	var invited := world.parties.is_out(guest, Parties.Kind.FESTIVAL)
+	_run_while(world, func() -> bool: return not _told(world, Chronicle.Kind.FESTIVAL, v, "gathered at"), 90)
+	_check(guest >= 0 and invited and _told(world, Chronicle.Kind.FESTIVAL, v, "midsummer festival")
+			and world.relations.has(guest, v, Relations.Reason.FEASTED),
+			"towns of the faith come to a village's midsummer festival, and like their hosts the more")
+
+	# Chiefs and shamans are drawn with their insignia.
+	var leader := towns.leader[t]
+	var shaman_now := towns.shaman[t]
+	var chief_code := PeopleLayer.look_code(world, leader) if leader >= 0 else 0
+	var shaman_code := PeopleLayer.look_code(world, shaman_now) if shaman_now >= 0 else 0
+	_check(towns.is_dignitary(t, leader) and ((chief_code >> 16) & 31) == PeopleLayer.insignia_row(false) + 1
+			and shaman_now >= 0 and ((shaman_code >> 16) & 31) == PeopleLayer.insignia_row(true) + 1,
+			"chiefs and shamans are drawn with their insignia")
+
+	# Rule and faith survive a save; older saves start afresh.
+	world.name = "Faith"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.towns.leader == towns.leader and back.towns.legitimacy == towns.legitimacy
+			and back.towns.faith == towns.faith and back.towns.shaman == towns.shaman
+			and back.towns.ruling_house == towns.ruling_house and back.people.house == people.house
+			and back.faiths.deity == faiths.deity and back.faiths.tenets == faiths.tenets and back.faiths.parent == faiths.parent
+			and back.houses == world.houses, "leaders, houses, shamans and faiths load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 11
+		for layer: String in WorldSaves.TOWN_LAYERS_12:
+			parts[3].towns.erase(layer)
+		for layer: String in WorldSaves.PEOPLE_LAYERS_12:
+			parts[3].people.erase(layer)
+		parts[3].erase("faiths")
+		parts[3].erase("houses")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-11"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var eleventh := WorldSaves.load_world("version-11")
+		if eleventh != null:
+			WorldSimulation.prepare(eleventh)
+		_check(eleventh != null and eleventh.towns.faith.count(-1) == eleventh.towns.faith.size()
+				and eleventh.faiths.count() == 0 and eleventh.houses.is_empty()
+				and eleventh.towns.leader.count(-1) == eleventh.towns.leader.size(),
+				"saves from before rule and faith still load, with leaders chosen afresh and no faiths yet")
+		WorldSaves.delete("version-11")
+		WorldSaves.delete(world.save_id)
+
+
+## Hardship (Phase 6): weather systems come from the seed and the year; a drought withers
+## crops, forage and fish and shrinks the water near camps; floods ruin crops, damage
+## buildings and spoil stores, and leave silt; a hard winter burns more firewood; famine is
+## told with its cause, and allies share; sickness breaks out, keeps the sick at camp, kills
+## some and leaves survivors immune, spreads along parties, teaches herbal remedies and
+## weakens a town; and it all survives a save.
+@warning_ignore("integer_division")
+func _check_hardship() -> void:
+	# Weather: the first year is calm, the systems are the same however often they're worked
+	# out, and a few come each year.
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var weather := world.weather
+	var calm := weather.kinds.is_empty()
+	var systems := 0
+	var same := true
+	for year in range(1, 21):
+		world.day = year * WorldData.DAYS_PER_YEAR
+		weather.ensure(world)
+		var made := [weather.kinds.duplicate(), weather.centers.duplicate(), weather.strengths.duplicate()]
+		weather.year = -1
+		weather.ensure(world)
+		same = same and made == [weather.kinds, weather.centers, weather.strengths]
+		systems += weather.kinds.size()
+	world.day = 0
+	weather.prepare(world)
+	_check(calm and same and systems >= 20 and systems <= 90 and weather.for_drawing(world).is_empty(),
+			"the weather comes from the seed and the year: a calm first year, then about 2.5 systems a year (%d in 20)" % systems)
+
+	# A valley with a river down the middle, and a band camped two tiles from it.
+	var valley := WorldData.new(Vector2i(40, 24), 3)
+	valley.terrain.fill(WorldData.Terrain.GRASS)
+	valley.vegetation.fill(WorldData.Vegetation.GRASS)
+	valley.fertility.fill(0.6)
+	valley.natural_fertility.fill(0.6)
+	for y in 24:
+		for x in [20, 21]:
+			valley.terrain[valley.index_of(Vector2i(x, y))] = WorldData.Terrain.SHALLOW_WATER
+	valley.ensure_neighbour_table()
+	valley.wildlife.prepare(valley)
+	valley.ensure_regions()
+	valley.people.prepare(valley)
+	var towns := valley.towns
+	var band := towns._new_town(valley, valley.cultures.add(3), valley.index_of(Vector2i(18, 12)), 0, -1, 1)
+	var middle := valley.index_of(Vector2i(20, 12))
+	var field := valley.index_of(Vector2i(10, 12))
+	var shallows := valley.index_of(Vector2i(20, 5))
+	var forage := Wildlife.forage_capacity(valley, field)
+	var fish := People.fish_capacity(valley, shallows)
+	valley.day = 4 * WorldData.DAYS_PER_MONTH  # Summer, when water shrinks back in a drought.
+	var short_before := towns.water_short(valley, band)
+	_set_weather(valley, Weather.Kind.DROUGHT, middle, 1.0)
+	var withered := is_equal_approx(Wildlife.forage_capacity(valley, field), forage * (1.0 - Weather.DROUGHT_GROWTH))
+	var ripe: int = Plants.FOOD[WorldData.Vegetation.WHEAT].ripe[0]
+	WorldSimulation.sow_crop(valley, valley.cell_of(field), WorldData.Vegetation.WHEAT)
+	valley.plant_age[field] = WorldSimulation.FoodStage.GROWING
+	WorldSimulation._grow_food(valley, field, ripe, true)
+	var full := Plants.food_yield(WorldData.Vegetation.WHEAT, valley.fertility[field], true)
+	_check(is_equal_approx(valley.weather.growth_at(valley, field), 1.0 - Weather.DROUGHT_GROWTH)
+			and is_equal_approx(valley.food[field], full * (1.0 - Weather.DROUGHT_GROWTH))
+			and valley.weather.growth_at(valley, field, true) > valley.weather.growth_at(valley, field) and withered
+			and is_equal_approx(People.fish_capacity(valley, shallows), fish * (1.0 - Weather.DROUGHT_FISH))
+			and not short_before and towns.water_short(valley, band) and towns.has_water(valley, band)
+			and valley.weather.describe_at(valley, field).contains("drought"),
+			"a drought withers crops (less beside a ditch), forage and fish, and shrinks the water by a camp")
+
+	# A wet year: the river floods its banks in spring, then goes down and leaves silt.
+	var bank := valley.index_of(Vector2i(19, 6))
+	var hut := valley.index_of(Vector2i(19, 13))
+	var meadow := valley.index_of(Vector2i(19, 18))
+	var sowable_before := Towns.sowable(valley, meadow)
+	var wet_band := towns._new_town(valley, towns.culture[band], valley.index_of(Vector2i(19, 12)), 0, -1, 2)
+	towns.food[wet_band] = 90.0
+	valley.structure[hut] = WorldData.Structure.HUT
+	valley.terrain[field] = WorldData.Terrain.GRASS
+	valley.vegetation[field] = WorldData.Vegetation.GRASS
+	WorldSimulation.sow_crop(valley, valley.cell_of(bank), WorldData.Vegetation.BEANS)
+	valley.day = Weather.FLOOD_DAY
+	_set_weather(valley, Weather.Kind.WET, middle, 1.0)
+	for rise in Weather.FLOOD_RISE:
+		valley.weather.start_day(valley, Weather.FLOOD_DAY + rise)
+	var image := TerrainLayer.build_structures(valley)
+	var drawn := roundi(image.get_pixelv(valley.cell_of(bank)).r * 255.0) >= TerrainLayer.FLOODED
+	var flooded := valley.weather.is_flooded(bank) and valley.weather.is_flooded(hut) \
+			and not valley.weather.is_flooded(field) and valley.vegetation[bank] == WorldData.Vegetation.NONE \
+			and valley.structure[hut] == WorldData.Structure.DAMAGED_HUT \
+			and is_equal_approx(towns.food[wet_band], 90.0 * (1.0 - Weather.FLOOD_STORES)) \
+			and sowable_before and not Towns.sowable(valley, meadow) \
+			and _told(valley, Chronicle.Kind.WEATHER, wet_band, "The floods damaged")
+	valley.weather.start_day(valley, Weather.FLOOD_DAY + Weather.FLOOD_DAYS)
+	_check(flooded and drawn and not valley.weather.is_flooded(bank)
+			and is_equal_approx(valley.fertility[bank], 0.6 + Weather.FLOOD_SILT),
+			"spring floods ruin the crops on the bank, damage a hut and spoil a camp's stores, and leave silt")
+
+	# A hard winter: towns burn more firewood.
+	var t := _live_bands(world)[0]
+	var winter_day := 9 * WorldData.DAYS_PER_MONTH + (t + 1) % WorldData.DAYS_PER_MONTH  # Not the town's monthly day.
+	world.day = winter_day
+	_set_weather(world, -1, 0, 0.0)
+	world.towns.wood[t] = 100.0
+	world.towns.start_day(world, winter_day)
+	var ordinary := 100.0 - world.towns.wood[t]
+	_set_weather(world, Weather.Kind.HARD_WINTER, world.towns.home[t], 1.0)
+	world.towns.wood[t] = 100.0
+	world.towns.start_day(world, winter_day)
+	var hard := 100.0 - world.towns.wood[t]
+	_check(ordinary > 0.0 and absf(hard - ordinary * (1.0 + Weather.WINTER_WOOD)) < 0.01,
+			"a hard winter burns more firewood (%.1f logs a day, not %.1f)" % [hard, ordinary])
+
+	# Famine: told with its cause, and allies share.
+	var ally := _nearest_band(world, t, PackedInt32Array([t]))
+	world.relations.hold(t, ally, Relations.Reason.ALLIES, Diplomacy.ALLIES, world.day)
+	world.towns.food[ally] = 5000.0
+	world.towns.food[t] = 0.0
+	world.towns.ration[t] = 0.3
+	_set_weather(world, Weather.Kind.DROUGHT, world.towns.home[t], 1.0)
+	world.towns._famine(world, t, world.day)
+	_check(world.towns.in_famine(t) and _told(world, Chronicle.Kind.FAMINE, t, "after the drought")
+			and world.towns.food[t] > 0.0 and world.towns.food[ally] < 5000.0,
+			"a town in famine is told of, with what brought it on, and its allies share food")
+	world.towns.ration[t] = 1.0
+	world.towns.food[t] = 100.0 * world.towns.size[t]
+	_set_weather(world, -1, 0, 0.0)
+
+	# Sickness: it breaks out, the sick stay at camp and are drawn pale, it weakens the town,
+	# and it passes, leaving survivors of the coughing sickness immune.
+	var people := world.people
+	var strength := Diplomacy.strength(world, t)
+	Diseases._break_out(world, t, Diseases.Kind.COUGH, world.day)
+	var sick := -1
+	for i in people.members(t):
+		if people.sick[i] != 0:
+			sick = i
+	var pale := sick >= 0 and PeopleLayer.look_code(world, sick) & PeopleLayer.SICK != 0
+	var described := sick >= 0 and people.describe(world, sick, world.day).contains("sick with the coughing sickness")
+	for i in people.members(t):
+		if people.sick[i] == 0 and people.immune[i] == 0 and world.towns.sick_count[t] < world.towns.size[t] / 2:
+			Diseases.infect(world, i, t, Diseases.Kind.COUGH, world.day)
+	var weaker := Diplomacy.strength(world, t) < strength * 0.8
+	_run_while(world, func() -> bool: return people.town[sick] == t and people.sick[sick] != 0, 8)
+	var task := people.task[sick]
+	var resting := people.town[sick] != t or people.sick[sick] == 0 \
+			or (task != People.Task.GO and task != People.Task.WORK and task != People.Task.HUNT)
+	_check(world.towns.disease[t] == Diseases.Kind.COUGH and pale and described and weaker and resting
+			and _told(world, Chronicle.Kind.SICKNESS, t, "The coughing sickness broke out in")
+			and Diseases.describe(world, t).contains("sick"),
+			"sickness breaks out: the sick stay at camp, drawn pale, and the town is weaker for it")
+	_run_while(world, func() -> bool: return world.towns.disease[t] >= 0, 120)
+	var immune := 0
+	for i in people.members(t):
+		immune += 1 if people.immune[i] & (1 << Diseases.Kind.COUGH) else 0
+	_check(world.towns.disease[t] < 0 and world.towns.sick_count[t] == 0 and immune > 0,
+			"an outbreak passes once nobody is sick, and survivors of the coughing sickness are immune (%d)" % immune)
+
+	# The flux leaves no lasting immunity: once it has passed, they can catch it again.
+	var u := -1
+	var host := -1
+	for b in _live_bands(world):
+		if b != t and world.towns.disease[b] < 0 and world.towns.size[b] > 0:
+			if u < 0:
+				u = b
+			elif host < 0:
+				host = b
+	Diseases._break_out(world, u, Diseases.Kind.FLUX, world.day)
+	var had := PackedInt32Array()
+	for i in people.members(u):
+		if people.sick[i] != 0:
+			people.sick_until[i] = world.day
+			Diseases.turn(world, i, u, world.day)
+			had.append(i)
+	var recovered := not had.is_empty() and people.immune[had[0]] & (1 << Diseases.Kind.FLUX) != 0
+	world.towns.known[u] |= 1 << Knowledge.Tech.SHAMANS
+	Diseases.monthly(world, u, world.day)
+	_check(recovered and world.towns.disease[u] < 0 and people.immune[had[0]] & (1 << Diseases.Kind.FLUX) == 0,
+			"the flux leaves no lasting immunity: once it has passed, its survivors can catch it again")
+
+	# It spreads along a party: sick traders pass it to the town they visit.
+	Diseases._break_out(world, u, Diseases.Kind.POX, world.day)
+	var carrier := -1
+	for i in people.members(u):
+		if people.sick[i] != 0:
+			carrier = i
+	var tries := 0
+	while world.towns.disease[host] < 0 and tries < 40:
+		tries += 1
+		Diseases.met(world, u, host, PackedInt32Array([carrier]), "traders", world.day + tries)
+	_check(world.towns.disease[host] == Diseases.Kind.POX
+			and _told(world, Chronicle.Kind.SICKNESS, host, "The spotted fever came to %s with traders from %s" % [
+			world.towns.town_name[host], world.towns.town_name[u]]),
+			"sickness spreads along a party: sick traders bring it to the town they visit")
+
+	# Nursing the sick teaches herbal remedies, which save lives; hard times bring prophets.
+	var lessons := world.towns.lessons[u * Knowledge.Tech.size() + Knowledge.Tech.HERBS]
+	Diseases.monthly(world, u, world.day)
+	var nursed := world.towns.lessons[u * Knowledge.Tech.size() + Knowledge.Tech.HERBS] - lessons
+	var deadly := Diseases._deadliness(world, carrier, u, Diseases.Kind.POX, world.day)
+	world.towns.known[u] |= 1 << Knowledge.Tech.HERBS
+	var healed := Diseases._deadliness(world, carrier, u, Diseases.Kind.POX, world.day)
+	if world.towns.faith[u] < 0:
+		world.faiths.found(world, u, world.day)
+	world.faiths.found(world, u, world.day, world.towns.faith[u], "As the spotted fever went round")
+	_check(nursed > 0.0 and healed < deadly
+			and _told(world, Chronicle.Kind.FAITH, u, "a prophet arose among"),
+			"nursing the sick teaches herbal remedies, which save lives, and hard times bring prophets")
+
+	# Sickness survives a save; older saves load with everyone well.
+	world.name = "Hardship"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.people.sick == people.sick and back.people.sick_until == people.sick_until
+			and back.people.immune == people.immune and back.towns.disease == world.towns.disease
+			and back.towns.outbreak_began == world.towns.outbreak_began and back.towns.outbreak_dead == world.towns.outbreak_dead,
+			"who is sick, until when, who is immune and each town's outbreak load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 12
+		for layer: String in WorldSaves.TOWN_LAYERS_13:
+			parts[3].towns.erase(layer)
+		for layer: String in WorldSaves.PEOPLE_LAYERS_13:
+			parts[3].people.erase(layer)
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-12"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var twelfth := WorldSaves.load_world("version-12")
+		if twelfth != null:
+			WorldSimulation.prepare(twelfth)
+		_check(twelfth != null and twelfth.people.sick.count(0) == twelfth.people.sick.size()
+				and twelfth.towns.disease.count(-1) == twelfth.towns.disease.size()
+				and twelfth.towns.sick_count.count(0) == twelfth.towns.sick_count.size(),
+				"saves from before sickness still load, with everyone well")
+		WorldSaves.delete("version-12")
+		WorldSaves.delete(world.save_id)
+
+
+## Sets this year's weather to one system of `kind` (none for -1), at full strength
+## `strength` over a tile, `radius` tiles across.
+@warning_ignore("integer_division")
+func _set_weather(world: WorldData, kind: int, at: int, strength: float, radius := 200.0) -> void:
+	var weather := world.weather
+	weather.year = world.day / WorldData.DAYS_PER_YEAR
+	weather.kinds = PackedByteArray([kind] if kind >= 0 else [])
+	weather.centers = PackedInt32Array([at] if kind >= 0 else [])
+	weather.radii = PackedFloat32Array([radius] if kind >= 0 else [])
+	weather.strengths = PackedFloat32Array([strength] if kind >= 0 else [])
+	weather._lay_grid(world)
+
+
+## Metals (Phase 7): ore lies where it should and comes from the seed; a town that works a
+## metal mines its ore and smelts it into bars, and makes metal tools that work better, of
+## bronze once it has copper and tin; raiders take swords, shields and armour from the stock,
+## fight better and die less for them, and lose them when they fall; metal gear and dyed
+## cloth are drawn; and it all survives a save.
+func _check_metals() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	var found := [0, 0, 0, 0]
+	var misplaced := 0
+	var full := true
+	for i in world.ore.size():
+		var ore := world.ore[i]
+		if ore == WorldData.Ore.NONE:
+			continue
+		found[ore] += 1
+		full = full and world.ore_left[i] == WorldGenerator.ORE_LOADS
+		var ground := world.terrain[i]
+		match ore:
+			WorldData.Ore.COPPER:
+				misplaced += 0 if ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.MOUNTAIN else 1
+			WorldData.Ore.TIN:
+				misplaced += 0 if ground == WorldData.Terrain.MOUNTAIN else 1
+			WorldData.Ore.IRON:
+				misplaced += 0 if ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.GRASS \
+						or ground == WorldData.Terrain.DIRT else 1
+	var again := WorldGenerator.generate(_settings(1234))
+	_check(found[WorldData.Ore.COPPER] > 0 and found[WorldData.Ore.IRON] > 0 and misplaced == 0 and full
+			and again.ore == world.ore,
+			"ore lies in deposits where it should, the same for the same seed (copper %d, tin %d, iron %d tiles)" % [
+			found[1], found[2], found[3]])
+
+	# A town that works copper, with ore a few steps from camp and a smelter there, wants its
+	# tools in metal: it sends miners for copper, and smelts what they bring home.
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var t := _live_bands(world)[0]
+	var home := towns.home[t]
+	var regions := world.ensure_regions()
+	var vein := -1
+	var furnace := -1
+	for i in Towns._tiles_within(world, home, 6):
+		var walkable := Humans.can_walk(world.terrain[i]) and world.terrain[i] != WorldData.Terrain.SHALLOW_WATER \
+				and regions[i] == regions[home]
+		var steps := PathFinder.distance(world, home, i)
+		if vein < 0 and walkable and steps >= 3:
+			vein = i
+		if furnace < 0 and walkable and steps == 2 and world.structure[i] == WorldData.Structure.NONE:
+			furnace = i
+	world.ore[vein] = WorldData.Ore.COPPER
+	world.ore_left[vein] = 2
+	world.ore_tiles = PackedInt32Array()  # Listed afresh, with the new vein.
+	world.structure[furnace] = WorldData.Structure.SMELTER
+	towns.known[t] |= 1 << Knowledge.Tech.POTTERY | 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.COPPER
+	towns._count_buildings(world, t)
+	towns._find_places(world, t)
+	var kinds := Items.Kind.size()
+	for kind in kinds:
+		towns.items[t * kinds + kind] = towns.tools_wanted(t, kind)  # All the stone tools it wants.
+	towns.wood[t] = 50.0
+	towns.charcoal[t] = 2.0 * Humans.SMELT_CHARCOAL  # (_check_fuel smelts without it.)
+	towns.craft_kind[t] = Towns.NO_TOOL
+	towns._choose_tool(t)
+	var mining := towns._tool_short_of(world, t) == Towns.Job.MINE and towns._mine_for[t] == WorldData.Ore.COPPER
+	var miner := people.members(t)[0]
+	var dug := people._dig_ore(world, miner, vein, 2.0)
+	var spent := world.ore[vein] == WorldData.Ore.NONE and world.ore_left[vein] == 0
+	towns.smelt(t, (people.kit[miner] >> People.KIT_ORE_SHIFT) & 3, dug)
+	_check(mining and is_equal_approx(dug, 2.0) and spent and is_equal_approx(towns.metals[t * 3], 2.0)
+			and towns.wood[t] == 50.0 and towns.charcoal[t] == 0.0 and towns.smelters(t) == furnace,
+			"a town that works copper mines its ore (the tile is bare once dug out) and smelts it into bars")
+
+	# With bars, it makes its tools of copper, which it lends first, and which work better.
+	towns._choose_tool(t)
+	var kind: int = towns.craft_kind[t]
+	var forged := towns.craft_metal[t] == 1 and Items.can_be_metal(kind) and is_equal_approx(towns.metals[t * 3], 1.0)
+	towns.craft(world, t, 100.0, day)
+	var held := towns.lend_tool(t, kind)
+	towns.put_back(t, held)
+	var woodcutter := people.members(t)[1]
+	people.job[woodcutter] = Towns.Job.WOOD
+	towns.metal_items[t * kinds + Items.Kind.AXE] = 1
+	people.tool[woodcutter] = towns.lend_tool(t, Items.Kind.AXE)
+	var metal_load := people._load(world, woodcutter)
+	towns.put_back(t, people.tool[woodcutter])
+	people.tool[woodcutter] = Items.Kind.AXE + 1
+	var stone_load := people._load(world, woodcutter)
+	people.tool[woodcutter] = 0
+	people.job[woodcutter] = Towns.Job.NONE
+	_check(forged and towns.metal_count(t, kind) == 1 and Items.is_metal(held) and Items.kind_of(held) == kind
+			and is_equal_approx(metal_load, stone_load * Items.METAL_BONUS[1])
+			and _told(world, Chronicle.Kind.MADE, t, "made their first copper")
+			and towns.tools_text(t).contains("of copper"),
+			"with bars it forges copper tools, lends them first, and they work better (%s)" % towns.tools_text(t))
+	# Bronze takes copper and tin: three parts to one; without tin, it's copper again.
+	towns.known[t] |= 1 << Knowledge.Tech.BRONZE
+	towns.metals[t * 3] = 1.0
+	towns.metals[t * 3 + 1] = 0.0
+	var without_tin := towns.castable(t)
+	towns.metals[t * 3 + 1] = 0.25
+	var with_tin := towns.castable(t)
+	towns._spend_bars(t, with_tin)
+	var age := Knowledge.age(towns.known[t])
+	_check(without_tin == 1 and with_tin == 2 and is_equal_approx(towns.metals[t * 3], 0.25)
+			and is_equal_approx(towns.metals[t * 3 + 1], 0.0) and age == "Bronze Age"
+			and Knowledge.age(towns.known[t] | 1 << Knowledge.Tech.IRON) == "Iron Age",
+			"bronze is cast from three parts copper to one of tin, and the ages follow the metals")
+
+	# War gear: raiders take a sword, shield and armour, fight better and die less for them,
+	# and lose them when they fall.
+	towns.known[t] |= 1 << Knowledge.Tech.SHIELDS | 1 << Knowledge.Tech.ARMOUR | 1 << Knowledge.Tech.SWORDS
+	var plain_arms := Diplomacy._arms(towns, t)
+	for gear: int in [Items.Kind.SWORD, Items.Kind.SHIELD, Items.Kind.ARMOUR]:
+		towns.items[t * kinds + gear] = 2
+	towns.metal_items[t * kinds + Items.Kind.SWORD] = 2
+	towns.metal_items[t * kinds + Items.Kind.ARMOUR] = 1
+	var raider := -1
+	for i in people.members(t):
+		if raider < 0 and people.is_man(i, day) and people.tool[i] == 0:
+			raider = i
+	var bare := Diplomacy._fighter(world, raider)
+	people.arm(world, raider, t)
+	var armed := Items.kind_of(people.tool[raider]) == Items.Kind.SWORD and Items.is_metal(people.tool[raider]) \
+			and people.kit[raider] & People.KIT_SHIELD and people.kit[raider] & People.KIT_METAL_ARMOUR
+	var fights := Diplomacy._fighter(world, raider)
+	var guard := Diplomacy._guard(world, raider)
+	var code := PeopleLayer.extra_code(world, raider)
+	var shield_row := (code >> 5) & 31
+	var armour_row := code & 31
+	people.remove(world, raider, People.Death.KILLED)
+	var lost := towns.tool_count(t, Items.Kind.SWORD) == 1 and towns.metal_count(t, Items.Kind.SWORD) == 1 \
+			and towns.tool_count(t, Items.Kind.SHIELD) == 1 and towns.metal_count(t, Items.Kind.ARMOUR) == 0
+	_check(armed and is_equal_approx(fights, bare * Diplomacy.SWORD * Items.METAL_BONUS[2] * Diplomacy.SHIELD
+			* Diplomacy.METAL_ARMOUR) and is_equal_approx(guard, Diplomacy.SHIELD_GUARD * Diplomacy.METAL_ARMOUR_GUARD)
+			and Diplomacy._arms(towns, t) > plain_arms and lost and WorldChecks.problems(world).is_empty(),
+			"raiders take a sword, shield and armour, fight better and die less for them, and lose them when they fall")
+	# Drawn: metal tools and gear from their own rows, and the cloth of a people that dyes it.
+	var smith := people.members(t)[2]
+	people.tool[smith] = Items.Kind.AXE + 1 + Items.METAL_BIT
+	var bronze_axe := PeopleLayer.tool_row(world, smith)
+	people.tool[smith] = 0
+	towns.known[t] |= 1 << Knowledge.Tech.WEAVING
+	var woven := PeopleLayer.clothing(world, smith)
+	towns.known[t] |= 1 << Knowledge.Tech.DYEING
+	var dyed := PeopleLayer.clothing(world, smith)
+	var gear_sheet := load("res://art/gear.png") as Texture2D
+	var tile_rows: Array = load("res://tools/draw_tiles.gd").ROWS
+	_check(shield_row == Items.Kind.SHIELD + 1 and armour_row == PeopleLayer.insignia_row(false) + 1
+			+ PeopleLayer.METAL_ARMOUR + 1 and bronze_axe == PeopleLayer.insignia_row(false) + 1 + 1 and woven == 1
+			and dyed >= 2 and gear_sheet.get_height() == 16 * (PeopleLayer.insignia_row(false) + 1 + PeopleLayer.METAL_ARMOUR + 1)
+			and tile_rows.has("copper_ore") and tile_rows.has("smelter"),
+			"metal gear, shields and armour are drawn from their own rows, and a people that dyes its cloth wears its colours")
+
+	# It all survives a save; older saves get their ore from the seed.
+	people.kit[smith] = People.KIT_SHIELD
+	towns.items[t * kinds + Items.Kind.SHIELD] += 1
+	towns.in_use[t * kinds + Items.Kind.SHIELD] += 1
+	world.name = "Metals"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.ore == world.ore and back.ore_left == world.ore_left and back.towns.metals == towns.metals
+			and back.towns.metal_items == towns.metal_items and back.towns.craft_metal == towns.craft_metal
+			and back.people.kit == people.kit,
+			"ore, bars, metal tools and kit load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 13
+		parts[1].erase("ore")
+		parts[1].erase("ore_left")
+		for layer: String in WorldSaves.TOWN_LAYERS_14:
+			parts[3].towns.erase(layer)
+		for layer: String in WorldSaves.PEOPLE_LAYERS_14:
+			parts[3].people.erase(layer)
+		parts[3].towns.erase("metals")
+		parts[3].towns.erase("metal_items")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-13"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var thirteenth := WorldSaves.load_world("version-13")
+		if thirteenth != null:
+			WorldSimulation.prepare(thirteenth)
+		_check(thirteenth != null and thirteenth.ore == again.ore and thirteenth.towns.metals.count(0.0) == thirteenth.towns.metals.size()
+				and thirteenth.people.kit.count(0) == thirteenth.people.kit.size(),
+				"saves from before metals load, with ore laid from their seed and no bars or kit yet")
+		WorldSaves.delete("version-13")
+		WorldSaves.delete(world.save_id)
+
+
+## Relations and conflict, on a Medium world: feelings go one way, raiders walk to another
+## camp and fight, a feud becomes a war that ends with the beaten band taken in, vassals pay
+## tribute and rise up, friends ally against a shared enemy, neighbours trade, hungry bands
+## split in a quarrel, and wars, vassals, truces and parties on their way survive a save.
+func _check_conflict() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var people := world.people
+	var parties := world.parties
+	var used := PackedInt32Array()
+
+	# A raid: the raiders walk to the nearest camp and fall on it.
+	var a := _live_bands(world)[0]
+	var d := _nearest_band(world, a, used + PackedInt32Array([a]))
+	var raiders := Diplomacy._free_people(world, a, true, 4)
+	parties.launch(world, a, d, Parties.Kind.RAID, raiders, Diplomacy.Goods.FOOD, 0.0, world.day)
+	var described := people.describe(world, raiders[0], world.day).contains("raiding " + towns.town_name[d])
+	_run_while(world, func() -> bool: return parties.is_out(a, Parties.Kind.RAID), 80)
+	_check(described and _told(world, Chronicle.Kind.RAID, d, towns.town_name[a])
+			and relations.value(d, a, Relations.Reason.RAIDED, world.day) < 0.0
+			and relations.value(a, d, Relations.Reason.RAIDED, world.day) == 0.0
+			and relations.affinity(world, d, a, world.day) < relations.affinity(world, a, d, world.day),
+			"raiders walk to another band's camp and fall on it, and the raided hold it against them, not the other way round")
+	used.append_array([a, d])
+
+	# A feud becomes a war, and the beaten band is taken in by the victor.
+	var victor := -1
+	for t in _live_bands(world):
+		if not used.has(t) and (victor < 0 or Diplomacy.strength(world, t) > Diplomacy.strength(world, victor)):
+			victor = t
+	var beaten := _nearest_band(world, victor, used + PackedInt32Array([victor]))
+	relations.adjust(victor, beaten, Relations.Reason.RAIDED, -25.0, -60.0, 0.0, world.day)
+	relations.adjust(victor, beaten, Relations.Reason.KILLED, -20.0, -20.0, 0.0, world.day)
+	relations.adjust(victor, beaten, Relations.Reason.RIVALS, -30.0, -30.0, 0.0, world.day)
+	Diplomacy._declare_war(world, victor, world.day)
+	var declared := relations.at_war(victor, beaten) and _told(world, Chronicle.Kind.WAR, victor, towns.town_name[beaten])
+	var survivors := people.members(beaten)
+	for k in range(5, survivors.size()):
+		people.remove(world, survivors[k], People.Death.KILLED)
+	relations.count_losses(beaten, victor, 3, world.day)
+	var size_before := towns.size[victor]
+	Diplomacy._wars(world, victor, world.day)
+	_check(declared and towns.culture[beaten] < 0 and towns.size[victor] == size_before + 5
+			and not relations.at_war(victor, beaten) and _told(world, Chronicle.Kind.ABSORBED, victor, towns.town_name[beaten]),
+			"a band that hates one that wronged it goes to war, and a beaten band is taken in by the victor")
+	used.append(victor)
+
+	# A vassal pays tribute each season, and rises up once it hates its overlord and is strong enough.
+	var vassal := -1
+	var overlord := -1
+	for t in _live_bands(world):
+		var o := _nearest_band(world, t, used + PackedInt32Array([t]))
+		if not used.has(t) and o >= 0 and Diplomacy.strength(world, t) >= 0.8 * Diplomacy.strength(world, o):
+			vassal = t
+			overlord = o
+			break
+	relations.meet(vassal, overlord, world.day)
+	Diplomacy._become_vassal(world, vassal, overlord, world.day, "A test vassal.")
+	towns.food[vassal] = 100.0 * towns.size[vassal]
+	var unpaid := func() -> bool:
+		return relations.value(vassal, overlord, Relations.Reason.TRIBUTE, world.day) > Diplomacy.TRIBUTE - 1.0
+	_run_while(world, unpaid, 120)
+	var paid := relations.value(vassal, overlord, Relations.Reason.TRIBUTE, world.day) <= Diplomacy.TRIBUTE - 1.0
+	relations.adjust(vassal, overlord, Relations.Reason.RAIDED, -25.0, -60.0, 0.0, world.day)
+	relations.adjust(vassal, overlord, Relations.Reason.KILLED, -20.0, -20.0, 0.0, world.day)
+	Diplomacy._serve_overlord(world, vassal, world.day)
+	_check(paid and towns.overlord[vassal] == -1 and relations.at_war(vassal, overlord)
+			and _told(world, Chronicle.Kind.REBELLION, vassal, towns.town_name[overlord]),
+			"a vassal pays its overlord tribute each season, and rises against it once it hates it and feels strong enough")
+	used.append_array([vassal, overlord])
+
+	# Friends ally against an enemy they share, and the new ally joins the war.
+	var friend_a := -1
+	var friend_b := -1
+	var foe := -1
+	for t in _live_bands(world):
+		if used.has(t):
+			continue
+		if friend_a < 0:
+			friend_a = t
+		elif friend_b < 0:
+			friend_b = t
+		elif foe < 0:
+			foe = t
+	relations.adjust(friend_a, friend_b, Relations.Reason.KIN, Relations.KIN, 0.0, Relations.KIN, world.day)
+	relations.adjust(friend_a, friend_b, Relations.Reason.TRADED, 20.0, 0.0, 20.0, world.day)
+	relations.start_war(friend_a, foe, world.day)
+	relations.adjust(friend_b, foe, Relations.Reason.RAIDED, -25.0, -60.0, 0.0, world.day)
+	relations.adjust(friend_b, foe, Relations.Reason.KILLED, -20.0, -20.0, 0.0, world.day)
+	Diplomacy._alliances(world, friend_a, world.day)
+	_check(relations.are_allies(friend_a, friend_b) and relations.at_war(friend_b, foe)
+			and _told(world, Chronicle.Kind.ALLIANCE, friend_a, towns.town_name[friend_b]),
+			"friends ally against an enemy they share, and the new ally joins the war")
+	used.append_array([friend_a, friend_b, foe])
+
+	# A band with food to spare trades with a friendly neighbour that lacks it.
+	var trader := -1
+	for t in _live_bands(world):
+		if not used.has(t) and (world.month() + t) % 3 == 0 and _nearest_band(world, t, used + PackedInt32Array([t])) >= 0:
+			trader = t
+			break
+	var partner := _nearest_band(world, trader, used + PackedInt32Array([trader]))
+	relations.adjust(trader, partner, Relations.Reason.KIN, Relations.KIN, 0.0, Relations.KIN, world.day)
+	towns.food[trader] = 200.0 * towns.size[trader]
+	towns.food[partner] = 5.0 * towns.size[partner]
+	towns.wood[partner] = 300.0
+	var wood_before := towns.wood[trader]
+	Diplomacy._trade(world, trader, world.day)
+	var sent := parties.is_out(trader, Parties.Kind.TRADE)
+	var went_to := parties.to[parties.from.find(trader)] if sent else -1
+	_run_while(world, func() -> bool: return parties.is_out(trader, Parties.Kind.TRADE), 80)
+	_check(sent and went_to >= 0 and relations.value(trader, went_to, Relations.Reason.TRADED, world.day) > 0.0
+			and relations.value(went_to, trader, Relations.Reason.TRADED, world.day) > 0.0
+			and _told(world, Chronicle.Kind.TRADE, trader, towns.town_name[went_to])
+			and (went_to != partner or towns.wood[trader] > wood_before),
+			"a band with food to spare sends traders to a friendly neighbour, and they bring back what it lacks (%s)" % [
+			"traders %s to band %d, %.0f logs before and %.0f after" % ["went" if sent else "didn't go", went_to,
+			wood_before, towns.wood[trader]]])
+	used.append_array([trader, partner])
+
+	# A hungry band splits in a quarrel, which the two remember.
+	var quarreller := -1
+	for t in _live_bands(world):
+		if not used.has(t):
+			quarreller = t
+			break
+	var seed_value := 7
+	while towns.size[quarreller] < Humans.HUNGRY_SPLIT + 4:
+		people.add(world, quarreller, towns.home[quarreller], world.day - 20 * WorldData.DAYS_PER_YEAR, seed_value % 2 == 0,
+				seed_value)
+		seed_value += 1
+	towns.food[quarreller] = 0.0
+	towns.ration[quarreller] = 0.5
+	towns._split(world, quarreller, world.day)
+	var split_off := -1
+	for t in towns.culture.size():
+		if towns.culture[t] >= 0 and towns.parent[t] == quarreller and towns.founded[t] == world.day:
+			split_off = t
+	_check(split_off >= 0 and relations.value(quarreller, split_off, Relations.Reason.QUARREL, world.day) < 0.0
+			and world.chronicle.texts[world.chronicle.size() - 1].begins_with("Quarrelling over food, "),
+			"a hungry band splits in a quarrel, and the two remember it")
+
+	# Wars, vassals, truces and parties on their way survive a save.
+	Diplomacy._become_vassal(world, split_off, quarreller, world.day, "A test vassal.")
+	relations.start_war(a, d, world.day)
+	relations.end_war(relations.war_between(a, d), world.day, 5 * WorldData.DAYS_PER_YEAR)
+	parties.launch(world, partner, trader, Parties.Kind.TRADE, Diplomacy._free_people(world, partner, false, 2),
+			Diplomacy.Goods.WOOD, 20.0, world.day)
+	world.name = "Conflict"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.towns.overlord == towns.overlord and back.relations.war_a == relations.war_a
+			and back.relations.war_b == relations.war_b and back.relations.war_losses_a == relations.war_losses_a
+			and back.relations.truces == relations.truces and back.relations.mod_reason == relations.mod_reason
+			and back.relations.mod_value == relations.mod_value and back.parties.from == parties.from
+			and back.parties.to == parties.to and back.parties.kind == parties.kind and back.parties.amount == parties.amount
+			and back.parties.members == parties.members and not relations.war_a.is_empty() and parties.count() > 0
+			and towns.overlord.count(-1) < towns.overlord.size() and not relations.truces.is_empty(),
+			"wars, vassals, truces and parties on their way load back exactly")
+	if saved:
+		WorldSaves.delete(world.save_id)
+
+
+## Phase 8: walls and keeps, kingdoms, tribute demanded, and armies that march, fight,
+## besiege and take towns, or come to relieve them.
+func _check_states() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var people := world.people
+	var armies := world.armies
+	var bands := _live_bands(world)
+	var day := world.day
+
+	# A village at war raises a palisade round its camp, along the outer edges of the ring two
+	# steps from its fire.
+	var w := bands[0]
+	towns.settled[w] = 2
+	_add_men(world, w, 40 - towns.size[w], 1)
+	towns.known[w] |= 1 << Knowledge.Tech.PALISADES
+	towns.at_war[w] = 1
+	towns.wood[w] = 1000.0
+	towns.food[w] = 2000.0
+	towns._plan_building(world, w, day)
+	var site := towns.site_town.find(w)
+	var planned := site >= 0 and towns.site_kind[site] == WorldData.Structure.PALISADE
+	if planned:
+		towns.build(world, w, towns.site_tile[site], Humans.BUILD_DAYS[WorldData.Structure.PALISADE], day)
+	var home := towns.home[w]
+	var ring_walls := 0
+	for i in Walls.ring(world, home, Walls.RING):
+		if world.walls[i] & Walls.EDGES:
+			ring_walls += 1
+	var walled_tiles := world.walls.size() - world.walls.count(0)
+	_check(planned and towns.wall_level(w) == Walls.Level.PALISADE and ring_walls >= 6 and walled_tiles == ring_walls
+			and is_equal_approx(Walls.defence(world, w, -1), Walls.DEFENCE[Walls.Level.PALISADE])
+			and _told(world, Chronicle.Kind.BUILT, w, "palisade") and towns.buildings_text(world, w).begins_with("a palisade"),
+			"a village at war raises a palisade round its camp, on the edges of the ring round its fire (%d tiles walled)" % [
+			walled_tiles])
+
+	# Raiders' odds are worse against it; stone walls and a keep are stronger again, though
+	# less so against those who know siege craft.
+	var raider := bands[1]
+	_add_men(world, raider, 8, 100)
+	var odds_walled := Diplomacy.raid_odds(world, raider, w)
+	towns._wall_level[w] = Walls.Level.NONE
+	var odds_open := Diplomacy.raid_odds(world, raider, w)
+	towns._count_buildings(world, w)
+	Walls.raise(world, w, true)
+	var keep := towns._building_spot(world, w, WorldData.Structure.KEEP)
+	world.structure[keep] = WorldData.Structure.KEEP
+	towns._count_buildings(world, w)
+	towns.known[raider] |= 1 << Knowledge.Tech.SIEGECRAFT
+	var strongest := Walls.DEFENCE[Walls.Level.STONE] * Walls.KEEP_DEFENCE
+	_check(odds_walled < odds_open and towns.wall_level(w) == Walls.Level.STONE and towns.has_keep(w)
+			and is_equal_approx(Walls.defence(world, w, -1), strongest)
+			and is_equal_approx(Walls.defence(world, w, raider), 1.0 + (strongest - 1.0) * Walls.SIEGECRAFT_SHARE)
+			and towns.buildings_text(world, w).begins_with("stone walls") and towns.buildings_text(world, w).contains("keep"),
+			"walls worsen raiders' odds (%.2f, against %.2f in the open); stone walls and a keep are stronger, less so against siege craft" % [
+			odds_walled, odds_open])
+
+	# Breached walls count for nothing, until mended at half the work.
+	Walls.breach(world, w, Walls.STORM_BREACH, day)
+	towns._count_buildings(world, w)
+	var breached := towns.wall_level(w) == Walls.Level.NONE
+	towns.stone[w] = 500.0
+	towns.clay[w] = 100.0
+	towns._plan_building(world, w, day)
+	var mending := towns.site_town.find(w)
+	var mends := mending >= 0 and towns.site_kind[mending] == WorldData.Structure.STONE_WALLS and is_equal_approx(
+			towns.site_work[mending], Humans.BUILD_DAYS[WorldData.Structure.STONE_WALLS] * (1.0 - Humans.REPAIR_SHARE))
+	if mends:
+		towns.build(world, w, towns.site_tile[mending], Humans.BUILD_DAYS[WorldData.Structure.STONE_WALLS], day)
+	_check(breached and mends and towns.wall_level(w) == Walls.Level.STONE and not Walls.needs_mending(world, w),
+			"breached walls count for nothing until they're mended, at half the work")
+	# A walled town keeps a watch on its walls.
+	var watch := Vector2i(Towns.Job.NONE, -1)
+	for d in 400:
+		for i in people.members(w):
+			if people.is_man(i, day):
+				var work := towns.find_work(world, w, i, day + d)
+				if work.x == Towns.Job.GUARD:
+					watch = work
+					break
+		if watch.x == Towns.Job.GUARD:
+			break
+	_check(watch.x == Towns.Job.GUARD and Walls.posts(world, w).has(watch.y),
+			"a walled town keeps a watch of its men on its walls")
+
+	# A chief who knows kingship and rules three vassals is crowned: a kingdom. One of its
+	# vassals is a town nearby, split off from it.
+	var capital := bands[2]
+	towns.known[capital] |= 1 << Knowledge.Tech.CHIEFDOMS | 1 << Knowledge.Tech.KINGSHIP
+	Leaders.monthly(world, capital, day)
+	Leaders.monthly(world, capital, day)
+	_add_men(world, capital, 20, 50)
+	var near_vassal := _split_off(world, capital)
+	var vassals := PackedInt32Array([near_vassal, bands[3], bands[4]])
+	for v in vassals:
+		relations.meet(v, capital, day)
+		Diplomacy._become_vassal(world, v, capital, day, "")
+	Leaders.monthly(world, capital, day)  # A new chief, if theirs left with those who split off.
+	Realms.count_vassals(world)
+	Realms.monthly(world, capital, day)
+	var title := Realms.ruler_title(world, capital)
+	_check(near_vassal >= 0 and towns.kingdom_since[capital] == day and title in ["king", "queen"]
+			and _told(world, Chronicle.Kind.KINGDOM, capital, "the Kingdom of " + towns.town_name[capital])
+			and Realms.describe(world, capital).begins_with("Kingdom of " + towns.town_name[capital])
+			and Realms.describe(world, vassals[1]).contains("the Kingdom of " + towns.town_name[capital])
+			and Leaders.describe(world, capital).contains(title)
+			and Realms.strength(world, capital) > Diplomacy.strength(world, capital),
+			"a chief who knows kingship and rules three vassals is crowned %s, and the realm is a kingdom" % title)
+
+	# A strong chief demands tribute of a weak neighbour, which submits or refuses and is
+	# made war on.
+	var chief := bands[5]
+	towns.known[chief] |= 1 << Knowledge.Tech.CHIEFDOMS
+	Leaders.monthly(world, chief, day)
+	Leaders.monthly(world, chief, day)
+	_add_men(world, chief, 10, 200)
+	var weak := _split_off(world, chief)
+	_add_men(world, chief, 30, 250)
+	for i in people.members(weak).slice(6):
+		people.remove(world, i, People.Death.ILLNESS)
+	var answered := false
+	for d in 400:
+		Diplomacy._demand_tribute(world, chief, day + d)
+		answered = towns.overlord[weak] == chief or relations.at_war(chief, weak)
+		if answered:
+			break
+	_check(weak >= 0 and answered and (_told(world, Chronicle.Kind.VASSAL, weak, "demanded tribute of "
+			+ towns.town_name[weak]) or _told(world, Chronicle.Kind.WAR, chief, "refused to pay tribute to "
+			+ towns.town_name[chief])),
+			"a strong chief demands tribute of a weak neighbour, which submits or refuses and is made war on")
+
+	# An army marches on an unwalled enemy town, and fights its people in the field.
+	var realm := bands[6]
+	towns.known[realm] |= 1 << Knowledge.Tech.CHIEFDOMS
+	Leaders.monthly(world, realm, day)
+	Leaders.monthly(world, realm, day)
+	_add_men(world, realm, 10, 300)
+	var target := _split_off(world, realm)
+	_add_men(world, realm, 30, 350)
+	relations.start_war(realm, target, day)
+	var marched := Armies._raise(world, realm, target, Armies.Kind.CONQUEST, -1, day)
+	var soldier: int = armies.members[armies.realm.find(realm)][0] if marched else -1
+	var marching := marched and people.job[soldier] == Towns.Job.WAR \
+			and people.describe(world, soldier, day).contains("marching on " + towns.town_name[target]) \
+			and _told(world, Chronicle.Kind.ARMY, realm, "marched on " + towns.town_name[target])
+	_run_while(world, func() -> bool: return armies.has_army(realm), 150)
+	var taken := towns.culture[target] < 0 or towns.overlord[target] == realm
+	_check(marching and not armies.has_army(realm) and (people.town[soldier] < 0 or people.job[soldier] != Towns.Job.WAR
+			or people.task[soldier] == People.Task.RETURN), "an army's soldiers go home once it's done")
+	_check(marching and not armies.has_army(realm) and ((taken and _told(world, Chronicle.Kind.CONQUEST, target,
+			"took the town")) or (not taken and _told(world, Chronicle.Kind.BATTLE, target, "beat off the army"))),
+			"an army marches on an unwalled enemy town and fights its people in the field (%s)" % [
+			"the town was taken" if taken else "the army was beaten off"])
+
+	# Against a walled town, it lays siege: the town shuts its gates, and starving, surrenders.
+	var besieger := bands[7]
+	towns.known[besieger] |= 1 << Knowledge.Tech.CHIEFDOMS
+	Leaders.monthly(world, besieger, day)
+	Leaders.monthly(world, besieger, day)
+	_add_men(world, besieger, 10, 400)
+	var walled := _split_off(world, besieger)
+	_add_men(world, besieger, 30, 450)
+	_add_men(world, walled, 12, 500)
+	towns.settled[walled] = 2
+	Walls.raise(world, walled, true)
+	towns._count_buildings(world, walled)
+	relations.start_war(besieger, walled, world.day)
+	Armies._raise(world, besieger, walled, Armies.Kind.CONQUEST, -1, world.day)
+	_run_while(world, func() -> bool:
+			var army := armies.realm.find(besieger)
+			return army >= 0 and armies.phase[army] == Armies.Phase.MARCH, 150)
+	var k := armies.realm.find(besieger)
+	var sieged := k >= 0 and armies.phase[k] == Armies.Phase.SIEGE and towns.besieged[walled] == 1 \
+			and _told(world, Chronicle.Kind.SIEGE, walled, "laid siege to " + towns.town_name[walled])
+	var kept_in := true
+	for i in people.members(walled):
+		var work := towns.find_work(world, walled, i, world.day)
+		kept_in = kept_in and work.x in [Towns.Job.NONE, Towns.Job.BUILD, Towns.Job.CRAFT]
+	_check(sieged and kept_in and towns.wall_level(walled) == Walls.Level.STONE
+			and towns.buildings_text(world, walled).begins_with("stone walls")
+			and armies.town_text(world, walled).begins_with("Besieged by the army of " + towns.town_name[besieger]),
+			"an army lays siege to a walled town, whose people keep inside its walls")
+	# Its fighters man the walls, and are drawn up on them.
+	var posts := Walls.posts(world, walled)
+	var guards := PackedInt32Array()
+	for i in people.members(walled):
+		if people.job[i] == Towns.Job.GUARD and posts.has(people.target[i]):
+			guards.append(i)
+	_run_while(world, func() -> bool: return not guards.is_empty() and people.task[guards[0]] != People.Task.WORK, 20)
+	var on_wall := not guards.is_empty() and people.task[guards[0]] == People.Task.WORK \
+			and (PeopleLayer.extra_code(world, guards[0]) >> 14) & 7 == PeopleLayer.wall_edge(world.walls[people.tile[guards[0]]]) + 1
+	_check(sieged and guards.size() >= mini(posts.size(), 4) and on_wall
+			and people.describe(world, guards[0], world.day).contains("manning the walls"),
+			"a besieged town's fighters man its walls, and are drawn up on them (%d guards on %d stretches of wall)" % [
+			guards.size(), posts.size()])
+	k = armies.realm.find(besieger)
+	sieged = sieged and k >= 0
+	if sieged:
+		# The town's stores are gone; and neither side is strong enough to fight it out.
+		towns.food[walled] = 0.0
+		towns.ration[walled] = 0.3
+		_stalemate(world, k, 600)
+		armies._siege(world, k, world.day)
+	_check(sieged and not armies.has_army(besieger) and towns.besieged[walled] == 0
+			and (towns.overlord[walled] == besieger or towns.culture[walled] < 0)
+			and _told(world, Chronicle.Kind.CONQUEST, walled, "starving, surrendered"),
+			"a besieged town that has eaten its stores surrenders to the army, and becomes a vassal")
+
+	# The kingdom sends an army to relieve its vassal's town, under siege by a rebel town
+	# nearby, which fights the besiegers.
+	var rebel := _split_off(world, capital)
+	_add_men(world, rebel, 30, 700)
+	towns.food[rebel] = 100.0 * towns.size[rebel]
+	Walls.raise(world, near_vassal, true)
+	towns._count_buildings(world, near_vassal)
+	towns.food[near_vassal] = 5000.0
+	relations.start_war(rebel, capital, world.day)
+	Armies._raise(world, rebel, near_vassal, Armies.Kind.CONQUEST, -1, world.day)
+	_run_while(world, func() -> bool: return armies.besieging(near_vassal) < 0 and armies.has_army(rebel), 150)
+	var under_siege := armies.besieging(near_vassal) >= 0
+	if under_siege:
+		_stalemate(world, armies.besieging(near_vassal), 800)
+	_add_men(world, capital, 40, 750)
+	towns.food[capital] = 100.0 * towns.size[capital]
+	var sent := under_siege and Armies._raise(world, capital, near_vassal, Armies.Kind.RELIEF, rebel, world.day)
+	_run_while(world, func() -> bool: return armies.has_army(capital), 150)
+	var relief_fought := rebel >= 0 and under_siege and sent and not armies.has_army(capital) \
+			and (_told(world, Chronicle.Kind.BATTLE, near_vassal, "relieved " + towns.town_name[near_vassal])
+			or _told(world, Chronicle.Kind.BATTLE, near_vassal, "come to relieve it"))
+	var news := PackedStringArray()
+	if not relief_fought:
+		for n in range(maxi(world.chronicle.size() - 8, 0), world.chronicle.size()):
+			news.append(world.chronicle.texts[n])
+	_check(relief_fought, "a realm sends an army to relieve a town of its own under siege, which fights the besiegers%s" % [
+			"" if relief_fought else " (rebel %d, under siege %s, sent %s, out %s: %s)" % [rebel, under_siege, sent,
+			armies.has_army(capital), " / ".join(news)]])
+
+	# An army that knows siege craft brings up rams after some days of a siege, which batter
+	# down the walls; and leaves them when it goes.
+	var engineer := bands[9]
+	towns.known[engineer] |= 1 << Knowledge.Tech.SIEGECRAFT
+	_add_men(world, engineer, 10, 1000)
+	var stockade := _split_off(world, engineer)
+	_add_men(world, engineer, 40, 1050)
+	towns.settled[stockade] = 2
+	Walls.raise(world, stockade, false)
+	towns._count_buildings(world, stockade)
+	relations.start_war(engineer, stockade, world.day)
+	var rammers := Diplomacy._free_people(world, engineer, true, 30)
+	armies.launch(world, engineer, stockade, Armies.Kind.CONQUEST, -1, rammers, world.day)
+	var r := armies.count() - 1
+	armies.phase[r] = Armies.Phase.SIEGE
+	armies.siege_since[r] = world.day - Armies.ENGINE_DAYS
+	towns.besieged[stockade] = 1
+	armies._build_engines(world, r, world.day)
+	var rams := armies.engines[r]
+	var rams_up := rams.size() >= 2 and world.structure[rams[0]] == WorldData.Structure.RAM \
+			and PathFinder.distance(world, towns.home[stockade], rams[0]) > Walls.RING \
+			and _told(world, Chronicle.Kind.SIEGE, stockade, "brought up rams")
+	for n in 100:
+		if towns.wall_level(stockade) == Walls.Level.NONE:
+			break
+		armies._batter(world, r, world.day + n * Armies.CHECK_DAYS)
+	var broke := towns.wall_level(stockade) == Walls.Level.NONE \
+			and (_told(world, Chronicle.Kind.SIEGE, stockade, "broke through the walls of " + towns.town_name[stockade])
+			or _told(world, Chronicle.Kind.SIEGE, stockade, "broke down the gate of " + towns.town_name[stockade]))
+	armies.disband(world, r)
+	var left := true
+	for i in rams:
+		left = left and world.structure[i] == WorldData.Structure.NONE
+	_check(rams_up and broke and left and towns.besieged[stockade] == 0,
+			"an army that knows siege craft brings up rams, which batter down the walls, and leaves them when it goes")
+
+	# Dwellings follow the ages: a town working bronze builds timber houses and rebuilds its
+	# huts as them; once it knows masonry, stone houses, and its temple in stone.
+	var builder := bands[10]
+	towns.settled[builder] = 2
+	towns.known[builder] |= 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.COPPER | 1 << Knowledge.Tech.BRONZE
+	for store: String in ["wood", "clay", "stone"]:
+		towns.get(store)[builder] = 2000.0
+	towns.food[builder] = 5000.0
+	towns._ores[builder] = PackedInt32Array()
+	var hut := towns._building_spot(world, builder, WorldData.Structure.HUT)
+	world.structure[hut] = WorldData.Structure.HUT
+	towns._count_buildings(world, builder)
+	towns._plan_building(world, builder, world.day)
+	var house_site := towns.site_town.find(builder)
+	var new_house := house_site >= 0 and towns.site_kind[house_site] == WorldData.Structure.HOUSE
+	while towns.site_town.find(builder) >= 0 or towns._huts[builder] < towns._shelters_needed(builder):
+		var going := towns.site_town.find(builder)
+		if going < 0:
+			towns._plan_building(world, builder, world.day)
+			going = towns.site_town.find(builder)
+			if going < 0:
+				break
+		towns.build(world, builder, towns.site_tile[going], Humans.BUILD_DAYS[towns.site_kind[going]], world.day)
+	towns._plan_building(world, builder, world.day)
+	var rebuild := towns.site_town.find(builder)
+	var rebuilt := rebuild >= 0 and towns.site_tile[rebuild] == hut and towns.site_kind[rebuild] == WorldData.Structure.HOUSE
+	_check(new_house and rebuilt and _told(world, Chronicle.Kind.BUILT, builder, "first house"),
+			"a town that works bronze builds timber houses, and rebuilds its old huts as them")
+	towns.known[builder] |= 1 << Knowledge.Tech.MASONRY
+	towns._stones[builder] = PackedInt32Array([towns.home[builder]])
+	var temple := towns._building_spot(world, builder, WorldData.Structure.TEMPLE)
+	world.structure[temple] = WorldData.Structure.TEMPLE
+	for tries in 20:
+		var going := towns.site_town.find(builder)
+		if going < 0:
+			towns._plan_building(world, builder, world.day)
+			going = towns.site_town.find(builder)
+			if going < 0:
+				break
+		towns.build(world, builder, towns.site_tile[going], Humans.BUILD_DAYS[towns.site_kind[going]], world.day)
+	_check(world.structure[temple] == WorldData.Structure.STONE_TEMPLE and towns.has_temple(builder)
+			and towns._count(world, builder, WorldData.Structure.HUT) == 0 and towns._count(world, builder,
+			WorldData.Structure.HOUSE) == 0 and towns._count(world, builder, WorldData.Structure.STONE_HOUSE) >= 2
+			and towns.buildings_text(world, builder).contains("stone house"),
+			"once it knows masonry, it builds in stone: stone houses, and a stone temple (%s)" % towns.buildings_text(world,
+			builder))
+
+	# Walls, kingdoms and armies in the field load back exactly, and the bookkeeping holds.
+	if armies.count() == 0:
+		var foe := _split_off(world, besieger)
+		relations.start_war(besieger, foe, world.day)
+		Armies._raise(world, besieger, foe, Armies.Kind.CONQUEST, -1, world.day)
+	world.name = "States"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	if back != null:
+		WorldSimulation.prepare(back)
+	_check(back != null and back.walls == world.walls and back.towns.kingdom_since == towns.kingdom_since
+			and back.armies.realm == armies.realm and back.armies.target == armies.target
+			and back.armies.phase == armies.phase and back.armies.members == armies.members
+			and back.towns.besieged == towns.besieged and armies.count() > 0,
+			"walls, kingdoms and armies in the field load back exactly")
+	var problems := WorldChecks.problems(world)
+	var calm := bands[8]
+	towns.besieged[calm] = 1
+	var found := WorldChecks.problems(world)
+	towns.besieged[calm] = 0
+	_check(problems.is_empty() and found.size() == 1 and found[0].contains("under siege"),
+			"the bookkeeping checks hold for walls and armies, and find a town said to be under siege by no army (%s)" % [
+			"; ".join(problems + found)])
+	if saved:
+		WorldSaves.delete(world.save_id)
+
+	# A town that's no more leaves its walls standing, broken down, and its keep a ruin.
+	towns._end(world, w, world.day, false)
+	var ruined := true
+	for i in Walls.ring(world, home, Walls.RING):
+		if world.walls[i] & Walls.EDGES:
+			ruined = ruined and world.walls[i] & Walls.BREACHED != 0
+	_check(ruined and world.structure[keep] == WorldData.Structure.RUIN,
+			"a town that's no more leaves its walls standing, broken down, and its keep a ruin")
+	_check_walks_alike(world, 30, "people of kingdoms at war, armies on the march,")
+
+
+## Phase 8b: roads and their speed, the way along them, streets that reshape a town, towns
+## that grow, gates, planned towns, and roads between towns.
+func _check_roads() -> void:
+	# On open grass: roads are quicker to walk, and the way between two places goes along a
+	# road where that's quicker, even round about.
+	var plot := _plot(WorldData.Vegetation.GRASS, 0.5, Vector2i(40, 30))
+	plot.ensure_neighbour_table()
+	var a := plot.index_of(Vector2i(5, 10))
+	var b := plot.index_of(Vector2i(25, 10))
+	var straight := Roads.route(plot, a, b)
+	var corners := PackedInt32Array([a, plot.index_of(Vector2i(7, 18)), plot.index_of(Vector2i(23, 18)), b])
+	for n in 3:
+		for i in Roads.route(plot, corners[n], corners[n + 1]):
+			plot.roads[i] = Roads.Kind.STONE
+	plot.roads[a] = Roads.Kind.STONE
+	var along := Roads.route(plot, a, b)
+	var on_road := 0
+	for i in along:
+		on_road += 1 if plot.roads[i] & Roads.KIND == Roads.Kind.STONE else 0
+	var plain := plot.index_of(Vector2i(30, 25))
+	plot.roads[plain - 1] = Roads.Kind.DIRT
+	_check(straight[straight.size() - 1] == b and along[along.size() - 1] == b and on_road >= along.size() * 0.9
+			and along.size() > straight.size() and Roads.walk(plot, plain) == Humans.WALK
+			and Roads.walk(plot, plain - 1) == 3 and Roads.walk(plot, a) == 4,
+			"walking a dirt road is half as quick again, a stone road twice as quick, and the way goes along the roads (%d of %d tiles)" % [
+			on_road, along.size()])
+
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var works := world.road_works
+	var bands := _live_bands(world)
+	var day := world.day
+
+	# A village that knows roads lays out three streets from its fire to its edge, and its road
+	# builders lay them a tile at a time, pulling down the huts in their way.
+	var v := bands[0]
+	var home := towns.home[v]
+	towns.settled[v] = 2
+	towns.known[v] |= 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.CHIEFDOMS | 1 << Knowledge.Tech.COPPER \
+			| 1 << Knowledge.Tech.ROADS
+	for i in Towns._tiles_within(world, home, 1):
+		if i != home and Towns._open(world, i):
+			world.structure[i] = WorldData.Structure.HUT
+	towns._count_buildings(world, v)
+	var huts_before := towns._huts[v]
+	Roads._plan_streets(world, v)
+	var planned := works.is_building(v, true)
+	_lay_roads(world, v)
+	var streets := _roads_within(world, home, towns.radius[v], Roads.Kind.DIRT)
+	var huts_on_streets := 0
+	for i in Towns._tiles_within(world, home, towns.radius[v]):
+		if world.roads[i] & Roads.KIND and world.structure[i] in Towns.DWELLINGS:
+			huts_on_streets += 1
+	towns._count_buildings(world, v)
+	_check(planned and streets.size() >= 4 and huts_on_streets == 0 and towns._huts[v] < huts_before
+			and not works.is_building(v, true),
+			"a village that knows roads lays out streets from its fire, pulling down huts in their way (%d tiles of street)" % [
+			streets.size()])
+	_check(towns.find_work(world, v, people.members(v)[0], day).x != Towns.Job.ROAD
+			and towns._building_spot(world, v, WorldData.Structure.HUT) not in streets,
+			"once its streets are laid, nothing is built on them")
+
+	# Past 100 people it grows into a town of three rings: the fields in the new ring are
+	# cleared, and its fields move out.
+	_add_men(world, v, 100 - towns.size[v], 2000)
+	var ring_three := PackedInt32Array()
+	for i in Towns._tiles_within(world, home, 3):
+		if PathFinder.distance(world, home, i) == 3 and world.terrain[i] == WorldData.Terrain.GRASS:
+			world.terrain[i] = WorldData.Terrain.FARMLAND
+			ring_three.append(i)
+	Roads._grow(world, v, day)
+	var cleared := not ring_three.is_empty()
+	for i in ring_three:
+		cleared = cleared and world.terrain[i] != WorldData.Terrain.FARMLAND
+	_check(towns.radius[v] == 3 and cleared and towns.field_near(v) == 4
+			and towns.title(world, v).contains("a town of") and _told(world, Chronicle.Kind.BUILT, v, "grew into a town"),
+			"a village of 100 that knows roads grows into a town, clearing the fields in its new ring")
+	Roads._plan_streets(world, v)
+	_lay_roads(world, v)
+	var out_to := 0
+	for i in _roads_within(world, home, 3, Roads.Kind.DIRT):
+		out_to = maxi(out_to, PathFinder.distance(world, home, i))
+	_check(out_to == 3, "its streets reach out to its new edge")
+
+	# Where a street runs out through its walls stands a gate; a ram breaks it, and the walls
+	# count for nothing until it's mended.
+	Walls.raise(world, v, false)
+	towns._count_buildings(world, v)
+	var gates := PackedInt32Array()
+	for i in Walls.stretches(world, v):
+		if world.roads[i] & Roads.GATE:
+			gates.append(i)
+	var on_streets := not gates.is_empty()
+	for gate in gates:
+		on_streets = on_streets and world.roads[gate] & Roads.KIND != 0
+	var walled := towns.wall_level(v) == Walls.Level.PALISADE and towns._wall_ring[v] == 3
+	Walls.breach_one(world, v, day, 0, gates[0] if not gates.is_empty() else -1)
+	towns._count_buildings(world, v)
+	var broken := towns.wall_level(v) == Walls.Level.NONE and world.roads[gates[0]] & Roads.BROKEN != 0 \
+			if not gates.is_empty() else false
+	Walls.raise(world, v, false)
+	towns._count_buildings(world, v)
+	_check(walled and on_streets and gates.size() >= 2 and broken and towns.wall_level(v) == Walls.Level.PALISADE,
+			"its walls have a gate where each street runs out, and a broken gate lets attackers in until it's mended (%d gates)" % [
+			gates.size()])
+
+	# A town that knows town planning (and masonry) paves its streets and a square round its
+	# fire, puts its temple by the square and its smelter at its edge.
+	towns.known[v] |= 1 << Knowledge.Tech.MASONRY | 1 << Knowledge.Tech.KINGSHIP | 1 << Knowledge.Tech.TOWN_PLANNING
+	Roads._plan_streets(world, v)
+	_lay_roads(world, v)
+	var paved := _roads_within(world, home, 3, Roads.Kind.STONE)
+	var square := 0
+	for i in paved:
+		if PathFinder.distance(world, home, i) == 1:
+			square += 1
+	var temple := towns._building_spot(world, v, WorldData.Structure.TEMPLE)
+	var smelter := towns._building_spot(world, v, WorldData.Structure.SMELTER)
+	_check(paved.size() > streets.size() and square >= 5 and _roads_within(world, home, 3, Roads.Kind.DIRT).is_empty()
+			and temple >= 0 and smelter >= 0 and PathFinder.distance(world, home, temple) < PathFinder.distance(world, home, smelter),
+			"a planned town paves its streets and a square round its fire, its temple by the square and its smelter at its edge (%d paved, temple %d out, smelter %d)" % [
+			paved.size(), PathFinder.distance(world, home, temple) if temple >= 0 else -1,
+			PathFinder.distance(world, home, smelter) if smelter >= 0 else -1])
+
+	# A capital builds a road to its vassal: each builds the half nearer it.
+	var vassal := _split_off(world, v)
+	Diplomacy._become_vassal(world, vassal, v, day, "")
+	works.drop_town(v)
+	Roads._plan_roads(world, v)
+	_check(vassal >= 0 and works.is_building(v, false) and works.is_building(vassal, false),
+			"a capital builds a road to its vassal, each building the half nearer it")
+
+	# A traveller goes along the road, three tiles a turn on dirt.
+	var road := PackedInt32Array()
+	for k in works.count():
+		if works.town[k] == v and works.street[k] == 0:
+			road = works.tiles[k]
+	for i in road:
+		world.roads[i] = (world.roads[i] & ~Roads.KIND) | Roads.Kind.DIRT
+	var walker := people.members(v)[0]
+	people._place(world, walker, road[0])
+	people.follow(walker, road)
+	people._step_to(world, walker, road[road.size() - 1], Roads.walk(world, road[0]), day)
+	_check(road.size() > 4 and people.tile[walker] == road[3],
+			"a traveller goes along the road, three tiles a turn on dirt")
+
+	# Roads, towns' rings and roads being built load back exactly.
+	world.name = "Roads"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.roads == world.roads and back.towns.radius == towns.radius
+			and back.road_works.town == works.town and back.road_works.tiles == works.tiles
+			and back.road_works.next == works.next and works.count() > 0,
+			"roads, towns' rings and roads being built load back exactly")
+	_check(WorldChecks.problems(world).is_empty(), "the bookkeeping holds with roads and grown towns (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+	if saved:
+		WorldSaves.delete(world.save_id)
+	_check_walks_alike(world, 30, "people about towns with streets and roads, and travellers,")
+
+
+## The native core (Native), where it's built, does what the GDScript does: the same rolls,
+## the same paths.
+func _check_native() -> void:
+	var core := Native.core()
+	if core == null:
+		print("  (the native core isn't built here, or is turned off: the GDScript does all the work)")
+		return
+	var world := WorldGenerator.generate(_settings(1234))
+	var rolls_alike := true
+	for n in 2000:
+		var person := (n * 7919) % 30011
+		var day := n * 37
+		var what := n % 7
+		for seed_value: int in [world.world_seed, -1, 9_000_000_000_000_000_000, -(n * 1_000_003)]:
+			world.world_seed = seed_value
+			rolls_alike = rolls_alike and core.call(&"roll", person, day, what, seed_value) == Towns._roll(world, person, day, what)
+	_check(rolls_alike, "the native core rolls as Towns._roll does, from %s" % core.call(&"version"))
+	var paths_alike := 0
+	var tiles := world.terrain.size()
+	# A block of huts across open ground, to be gone round, or into.
+	var block := PackedInt32Array()
+	var middle := world.towns.home[_live_bands(world)[0]]
+	for i in Towns._tiles_within(world, middle, 6):
+		if PathFinder.distance(world, middle, i) >= 3 and world.structure[i] == WorldData.Structure.NONE \
+				and (i * 7) % 3 != 0:
+			world.structure[i] = WorldData.Structure.HUT
+			block.append(i)
+	for n in 400:
+		var from := (n * 104729) % tiles
+		var to := (from + (n * 7907) % 600 - 300 + tiles) % tiles
+		if n >= 300:
+			from = middle
+			to = block[(n * 13) % block.size()] if n % 2 == 0 else (middle + (n * 7907) % 40 * world.size.x + n % 20) % tiles
+		var access := Humans.BOAT_ACCESS if n % 3 == 0 else Humans.ACCESS
+		var budget := People.PARTY_PATH_BUDGET if n % 2 == 0 else People.PATH_BUDGET
+		var by_script := PathFinder.find(world, world.neighbour_table, from, to, access, budget)
+		var by_core: PackedInt32Array = core.call(&"find_path", world.terrain, world.structure, world.neighbour_table,
+				world.size.x, from, to, access, budget)
+		paths_alike += 1 if by_script == by_core else 0
+	for i in block:
+		world.structure[i] = WorldData.Structure.NONE
+	_check(paths_alike == 400, "the native core finds the same paths as PathFinder.find, going round buildings (%d of 400 alike)" % paths_alike)
+
+	# Where a town sends someone for food, from a few places looked at: on many days, for
+	# every town, many people, with a canoe or without, against better places found already.
+	var towns := world.towns
+	WorldSimulation.advance_days(world, 40)
+	var looks := 0
+	var found := 0
+	var looks_alike := 0
+	for d in 10:
+		for t in towns.culture.size():
+			if towns.culture[t] < 0:
+				continue
+			for n in 20:
+				var person := n * 37 + t * 5
+				var best_score: float = [1.0, 3.0, 10.0, 0.0][n % 4]
+				towns._core = null
+				var by_script := towns._look_for_food(world, t, person, world.day, best_score, n % 2 == 0)
+				towns._core = core
+				var by_core: Vector2i = towns._look_for_food(world, t, person, world.day, best_score, n % 2 == 0)
+				looks += 1
+				found += 1 if by_script.x >= 0 else 0
+				looks_alike += 1 if by_script == by_core else 0
+		WorldSimulation.advance_day(world)
+	_check(looks > 0 and found > 0 and looks_alike == looks,
+			"the native core looks for food for those asking for work as the GDScript does (%d of %d alike, %d finding some)" % [
+			looks_alike, looks, found])
+
+
+## Checks the native core (where it's built) walks people just as the GDScript does (see
+## People._walk_all), for `days` days: each day it takes the first pass both ways, from the
+## same start, then the day itself.
+func _check_walks_alike(world: WorldData, days: int, who: String) -> void:
+	var people := world.people
+	var core: Object = people._core
+	if core == null:
+		if Native.available():
+			_check(false, "the people of a world walk by the native core, where it's built")
+		return
+	var different := PackedStringArray()
+	var walked := 0
+	for d in days:
+		var day := world.day
+		var first := day % Humans.TURN_DAYS
+		var turns := maxi(ceili(float(people.town.size() - first) / Humans.TURN_DAYS), 0)
+		var start := _walk_state(people)
+		people._core = null
+		var by_script := people._walk_all(world, day, first, 0, turns)
+		var after_script := _walk_state(people)
+		_set_walk_state(people, start)
+		people._core = core
+		var by_core := people._walk_all(world, day, first, 0, turns)
+		var after_core := _walk_state(people)
+		_set_walk_state(people, start)
+		walked += turns - by_script.size()
+		if by_script != by_core:
+			different.append("day %d: who decides" % day)
+		for key: String in after_script:
+			if not _alike(after_script[key], after_core[key]):
+				different.append("day %d: %s" % [day, key])
+		WorldSimulation.advance_day(world)
+	_check(different.is_empty() and walked > 0, "the native core walks %s just as the GDScript does (%d turns in %d days%s)" % [
+			who, walked, days, "" if different.is_empty() else ": " + ", ".join(different.slice(0, 4))])
+
+
+const _WALK_ARRAYS: Array[String] = ["task", "target", "tile", "last_tile", "step_day", "pose", "facing_left", "busy",
+		"_tile_first", "_tile_next", "changed"]
+
+
+func _walk_state(people: People) -> Dictionary:
+	var state := {}
+	for key in _WALK_ARRAYS:
+		state[key] = people.get(key).duplicate()
+	state["_paths"] = people._paths.duplicate(true)
+	state["_routes"] = people._routes.duplicate(true)
+	return state
+
+
+func _set_walk_state(people: People, state: Dictionary) -> void:
+	for key in _WALK_ARRAYS:
+		people.set(key, state[key].duplicate())
+	people._paths = state["_paths"].duplicate(true)
+	people._routes = state["_routes"].duplicate(true)
+
+
+## Whether two values are alike, dictionaries by their keys and values whatever their order.
+func _alike(a: Variant, b: Variant) -> bool:
+	if a is Dictionary and b is Dictionary:
+		if a.size() != b.size():
+			return false
+		for key: Variant in a:
+			if not b.has(key) or a[key] != b[key]:
+				return false
+		return true
+	return a == b
+
+
+## Phase 8c: work, leisure and unrest, on a Small world. Grown-ups who find no work while
+## their town's stores aren't full are out of work; with full stores they're at leisure.
+## Want of work stirs unrest, which an inn's cheer (and a festival's, and ale's) eases, and
+## which wears down legitimacy; a restless town loses its out-of-work to a town with work,
+## and one past the edge riots, and may overthrow its leader. A village that knows inns
+## builds one by a street, takes people on to work it, and lodges travellers there; and it
+## all loads back.
+func _check_leisure() -> void:
+	_check(Knowledge.NEEDS[Knowledge.Tech.BREWING] == (1 << Knowledge.Tech.FIELDS | 1 << Knowledge.Tech.POTTERY)
+			and Knowledge.NEEDS[Knowledge.Tech.INNS] == (1 << Knowledge.Tech.BREWING | 1 << Knowledge.Tech.ROADS
+			| 1 << Knowledge.Tech.KINGSHIP), "brewing ale comes with plots and pottery, and inns with brewing, roads and kings")
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var v := _live_bands(world)[0]
+	var home := towns.home[v]
+	# A village of 80, with 15 days of food each: not hungry, but its stores far from full,
+	# and too little to build with. The land round it is stripped bare.
+	towns.settled[v] = 2
+	towns.known[v] |= 1 << Knowledge.Tech.HUTS
+	_add_men(world, v, 80 - towns.size[v], 3000)
+	towns.food[v] = 15.0 * towns.size[v]
+	towns.wood[v] = 1000.0
+	_strip(world, v)
+	var grown := PackedInt32Array()
+	for i in people.members(v):
+		if not people.is_child(i, day):
+			grown.append(i)
+	var idle := 0
+	for i in grown:
+		idle += 1 if towns.find_work(world, v, i, day).x == Towns.Job.NONE else 0
+	var asked := towns.asks[v]
+	Unrest.monthly(world, v, day)
+	_check(asked == grown.size() and idle > grown.size() / 2 and towns.out_of_work[v] > 0.5 and towns.unrest[v] > 15.0
+			and towns.asks[v] == 0,
+			"with the land bare and its stores not full, a town's grown-ups find no work, and grow restless (%d of %d out of work, unrest %d%%)" % [
+			idle, grown.size(), roundi(towns.unrest[v])])
+	towns.food[v] = Humans.FULL_STORES * towns.size[v] + 100.0
+	for i in grown:
+		towns.find_work(world, v, i, day)
+	Unrest.monthly(world, v, day)
+	_check(towns.out_of_work[v] == 0.0, "with its stores full, those with nothing to do are at their leisure, not out of work")
+
+	# An inn by its street (and ale, and lately a festival) cheers a town, so the same want of
+	# work stirs less unrest; it takes people on each day, brewing their ale from the stores.
+	towns.food[v] = 15.0 * towns.size[v]
+	towns.known[v] |= 1 << Knowledge.Tech.FIELDS | 1 << Knowledge.Tech.POTTERY | 1 << Knowledge.Tech.BREWING \
+			| 1 << Knowledge.Tech.ROADS | 1 << Knowledge.Tech.INNS
+	var street := home
+	for k in towns.radius[v] + 1:
+		world.roads[street] = Roads.Kind.DIRT
+		street = world.neighbour_table[street * 6]
+	var spot := towns._building_spot(world, v, WorldData.Structure.INN)
+	var by_street := false
+	for next in Towns._around(world, spot):
+		by_street = by_street or world.roads[next] & Roads.KIND != 0
+	var k := towns.site_tile.size()
+	towns.site_tile.append(spot)
+	towns.site_town.append(v)
+	towns.site_kind.append(WorldData.Structure.INN)
+	towns.site_work.append(0.0)
+	towns._finish_building(world, k, day)
+	_check(towns.inns_wanted(v) == 1 and by_street and world.structure[spot] == WorldData.Structure.INN
+			and towns.inn_count(v) == 1 and towns.lodging(v, false) == spot and towns.lodging(v, true) == home
+			and _told(world, Chronicle.Kind.BUILT, v, "first inn"),
+			"a village of 60 or more that knows inns wants one, and builds it by a street")
+	var food_before := towns.food[v]
+	var at_inn := 0
+	for i in grown:
+		at_inn += 1 if towns.find_work(world, v, i, day + 1) == Vector2i(Towns.Job.INN, spot) else 0
+	_check(at_inn == ceili(towns.size[v] / Humans.INN_STAFF) and is_equal_approx(food_before - towns.food[v], at_inn * Humans.INN_ALE),
+			"the inn takes on one of its people to work there for every %d a day, brewing their ale from the stores (%d)" % [
+			roundi(Humans.INN_STAFF), at_inn])
+	var outcomes := []
+	for open: bool in [false, true]:
+		towns.unrest[v] = 40.0
+		towns.asks[v] = 100
+		towns.idle_asks[v] = 50
+		towns.inn_shifts[v] = 30 if open else 0
+		Unrest.monthly(world, v, day)
+		outcomes.append(Vector2(towns.cheer[v], towns.unrest[v]))
+	towns.feasted[v] = day
+	var feasting := Unrest.cheer_of(world, v, day)
+	_check(outcomes[1].x >= outcomes[0].x + 30.0 and outcomes[1].y < outcomes[0].y and outcomes[0].x > Unrest.FIRESIDE_CHEER
+			and feasting >= outcomes[0].x + Unrest.FESTIVAL_CHEER,
+			"an open inn cheers a town, as do ale and a festival, so the same want of work stirs less unrest (cheer %d against %d, unrest %d%% against %d%%)" % [
+			roundi(outcomes[1].x), roundi(outcomes[0].x), roundi(outcomes[1].y), roundi(outcomes[0].y)])
+
+	# Unrest wears down legitimacy.
+	Leaders.monthly(world, v, day)
+	towns.unrest[v] = 0.0
+	towns.legitimacy[v] = 60.0
+	Leaders._drift(world, v, day)
+	var calm := towns.legitimacy[v]
+	towns.unrest[v] = 100.0
+	towns.legitimacy[v] = 60.0
+	Leaders._drift(world, v, day)
+	_check(towns.legitimacy[v] < calm - 5.0, "unrest wears down legitimacy (%d against %d)" % [roundi(towns.legitimacy[v]),
+			roundi(calm)])
+
+	# A restless town's out-of-work leave for the nearest town of their people with work,
+	# and travellers there lodge at its inn.
+	var o := _nearest_band(world, v, PackedInt32Array([v]))
+	towns.culture[o] = towns.culture[v]
+	towns.settled[o] = 1
+	towns.out_of_work[o] = 0.0
+	towns.unrest[o] = 0.0
+	towns.unrest[v] = 70.0
+	towns.asks[v] = 100
+	towns.idle_asks[v] = 60
+	var sizes := Vector2i(towns.size[v], towns.size[o])
+	Unrest.monthly(world, v, day)
+	var moving := 0
+	for i in people.members(o):
+		moving += 1 if people.task[i] == People.Task.MOVE and people.target[i] == towns.home[o] else 0
+	_check(towns.size[v] < sizes.x and towns.size[o] - sizes.y == moving and moving > 0
+			and _told(world, Chronicle.Kind.UNREST, v, "For want of work"),
+			"a restless town's out-of-work leave for the nearest town of their people with work (%d left, %d away)" % [
+			moving, PathFinder.distance(world, home, towns.home[o])])
+	var trader := people.members(o)[0]
+	world.parties.launch(world, o, v, Parties.Kind.TRADE, PackedInt32Array([trader]), Diplomacy.Goods.FOOD, 1.0, day)
+	_check(people.target[trader] == spot, "traders from another town lodge at its inn")
+
+	# Past the edge, riots: the stores looted, a hut burned, some killed, and a leader whose
+	# rule is weak overthrown; another takes over.
+	for i in Towns._tiles_within(world, home, 1):
+		if i != home and Towns._open(world, i) and world.structure[i] == WorldData.Structure.NONE:
+			world.structure[i] = WorldData.Structure.HUT
+	towns._count_buildings(world, v)
+	var leader := towns.leader[v]
+	var before := Vector2(towns.food[v], towns.size[v])
+	towns.legitimacy[v] = 20.0
+	towns.unrest[v] = 90.0
+	Unrest._riot(world, v, day)
+	Leaders.monthly(world, v, day)
+	_check(towns.food[v] < before.x and towns.size[v] < before.y and towns.unrest[v] <= 60.0 and towns.leader[v] >= 0
+			and towns.leader[v] != leader and people.town[leader] == v and _told(world, Chronicle.Kind.RIOT, v, "was burned")
+			and _told(world, Chronicle.Kind.RIOT, v, "was overthrown"),
+			"a town past the edge riots: its stores looted, a hut burned, some killed, and its leader overthrown for another")
+	var riots := 0
+	for month in 24:
+		towns.unrest[v] = 95.0
+		towns.asks[v] = 100
+		towns.idle_asks[v] = 70
+		var told := world.chronicle.size()
+		Unrest.monthly(world, v, day + 30 * (month + 1))
+		for entry in range(told, world.chronicle.size()):
+			riots += 1 if world.chronicle.kinds[entry] == Chronicle.Kind.RIOT else 0
+	_check(riots > 0 and riots < 20, "and riots come of themselves, now and then, while it stays so restless (%d in 24 months)" % riots)
+
+	# It all loads back, and the bookkeeping holds.
+	world.name = "Leisure"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.towns.unrest == towns.unrest and back.towns.cheer == towns.cheer
+			and back.towns.out_of_work == towns.out_of_work and back.towns.feasted == towns.feasted
+			and back.towns.asks == towns.asks and back.towns.inn_shifts == towns.inn_shifts
+			and back.structure[spot] == WorldData.Structure.INN, "unrest, cheer, work and inns load back exactly")
+	_check(WorldChecks.problems(world).is_empty(), "the bookkeeping holds with work, leisure and unrest (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+	if saved:
+		WorldSaves.delete(world.save_id)
+
+
+## Phase 8d: forestry and the living land. Soil under woods grows richer over the years,
+## and under meadows less so; fields resting beside woods recover sooner; meadows bloom
+## more beside woods and flowers; the wildlife the land supports grows with its woods; and a
+## village that knows forestry plants woods beyond its fields where it has too few.
+func _check_forestry() -> void:
+	_check(Knowledge.NEEDS[Knowledge.Tech.FORESTRY] == (1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.FIELDS
+			| 1 << Knowledge.Tech.IRON), "forestry comes with axes, plots and iron")
+
+	# Twenty years on worn soil (0.3, where it was 0.5): the left half woods, the right half
+	# meadow.
+	var plot := _plot(WorldData.Vegetation.GRASS, 0.5, Vector2i(24, 8))
+	plot.fertility.fill(0.3)
+	for y in 8:
+		for x in 12:
+			var i := plot.index_of(Vector2i(x, y))
+			plot.vegetation[i] = WorldData.Vegetation.TREES
+			plot.plant_age[i] = 30
+	WorldSimulation.prepare(plot)
+	WorldSimulation.advance_days(plot, 20 * WorldData.DAYS_PER_YEAR)
+	var soil := Vector2()
+	for y in 8:
+		for x in 4:
+			soil += Vector2(plot.fertility[plot.index_of(Vector2i(x, y))], plot.fertility[plot.index_of(Vector2i(23 - x, y))]) / 32.0
+	_check(soil.x > 0.42 and soil.x <= 0.7 and soil.y > 0.33 and soil.y < soil.x,
+			"worn soil grows richer under woods over twenty years, and under meadows less so (%.2f and %.2f, from 0.30)" % [
+			soil.x, soil.y])
+
+	# A field resting beside woods recovers sooner than one among fields.
+	var fields := _plot(WorldData.Vegetation.NONE, 0.5, Vector2i(12, 6))
+	fields.terrain.fill(WorldData.Terrain.FARMLAND)
+	fields.ensure_neighbour_table()
+	var wooded := fields.index_of(Vector2i(3, 3))
+	var open := fields.index_of(Vector2i(9, 3))
+	for next in fields.neighbours(wooded):
+		fields.terrain[next] = WorldData.Terrain.GRASS
+		fields.vegetation[next] = WorldData.Vegetation.TREES
+		fields.plant_age[next] = 30
+	for i: int in [wooded, open]:
+		fields.fertility[i] = 0.2
+	for month in 12:
+		for i: int in [wooded, open]:
+			WorldSimulation._visit_seasonal_tile(fields, i, month)
+	_check(fields.fertility[wooded] > fields.fertility[open] + 0.02 and fields.fertility[open] > 0.2,
+			"a field resting beside woods recovers sooner than one among fields (%.2f against %.2f in a year, from 0.20)" % [
+			fields.fertility[wooded], fields.fertility[open]])
+
+	# Tall grass blooms more readily beside woods, and beside flowers.
+	var meadow := _plot(WorldData.Vegetation.TALL_GRASS, 0.8, Vector2i(12, 6))
+	var edge := meadow.index_of(Vector2i(3, 3))
+	var blooming := meadow.index_of(Vector2i(8, 3))
+	for next in meadow.neighbours(edge):
+		meadow.vegetation[next] = WorldData.Vegetation.TREES
+	for next in meadow.neighbours(blooming):
+		meadow.vegetation[next] = WorldData.Vegetation.FLOWERS
+	var factors := Vector3(WorldSimulation._bloom_factor(meadow, edge), WorldSimulation._bloom_factor(meadow, blooming),
+			WorldSimulation._bloom_factor(meadow, meadow.index_of(Vector2i(10, 0))))
+	_check(factors.x == 1.0 + WorldSimulation.FOREST_BLOOM and factors.y == 1.0 + WorldSimulation.MEADOW_BLOOM
+			and factors.z == 1.0, "tall grass blooms %dx as often beside woods, %dx beside flowers" % [
+			roundi(factors.x), roundi(factors.y)])
+
+	# The wildlife the land supports grows with its woods, less with meadows, and falls as
+	# they're cleared for fields.
+	var world := WorldGenerator.generate(_settings(1234))
+	var wildlife := world.wildlife
+	var deer := [wildlife.supported[Species.Kind.DEER]]
+	var changed := 0
+	for i in world.terrain.size():
+		if changed < 5000 and world.vegetation[i] == WorldData.Vegetation.GRASS:
+			world.vegetation[i] = WorldData.Vegetation.TREES
+			changed += 1
+	wildlife.count_support(world)
+	deer.append(wildlife.supported[Species.Kind.DEER])
+	changed = 0
+	for i in world.terrain.size():
+		if changed < 10000 and world.vegetation[i] == WorldData.Vegetation.TREES:
+			world.vegetation[i] = WorldData.Vegetation.NONE
+			changed += 1
+	wildlife.count_support(world)
+	deer.append(wildlife.supported[Species.Kind.DEER])
+	_check(deer[1] > deer[0] and deer[2] < deer[0], "the deer the land supports grow with its woods, and fall as they're cleared (%d, %d, %d)" % deer)
+
+	# A village that knows forestry, with no woods within reach, plants them in winter beyond
+	# where its fields will ever reach; the saplings take; and the panel says so.
+	world = WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	WorldSimulation.advance_days(world, Humans.PLANTING_MONTHS[0] * WorldData.DAYS_PER_MONTH)
+	var towns := world.towns
+	var people := world.people
+	var v := _live_bands(world)[0]
+	towns.settled[v] = 2
+	towns.known[v] |= 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.FIELDS \
+			| 1 << Knowledge.Tech.ROADS | 1 << Knowledge.Tech.FORESTRY
+	for i in Towns._tiles_within(world, towns.home[v], Humans.WOOD_RANGE):
+		if Plants.IS_TREE[world.vegetation[i]] == 1:
+			world.vegetation[i] = WorldData.Vegetation.GRASS
+			world.wood[i] = 0.0
+	towns._find_places(world, v)
+	var spots_ok := not towns._plant_spots[v].is_empty()
+	for spot in towns._plant_spots[v]:
+		spots_ok = spots_ok and PathFinder.distance(world, towns.home[v], spot) > Towns.FIELD_LINE \
+				and WorldSimulation.can_plant(world, spot)
+		for o in _live_bands(world):
+			spots_ok = spots_ok and (o == v or PathFinder.distance(world, towns.home[o], spot) > Towns.FIELD_LINE)
+	var text := towns.woods_text(v)
+	var planted := 0
+	var started := world.day
+	for d in 40:
+		WorldSimulation.advance_days(world, 1)
+		world.changed_tiles.clear()
+	for i in Towns._tiles_within(world, towns.home[v], Humans.WOOD_RANGE):
+		if Plants.IS_TREE[world.vegetation[i]] == 1 and world.plant_age[i] < 2:
+			planted += 1
+	_check(towns.woods_wanted(v) == ceili(towns.size[v] * Humans.WOODS_PER_PERSON) and spots_ok and planted > 0
+			and text.contains("planting more"),
+			"a village that knows forestry and has too few woods plants them in winter, beyond any town's fields (%d tiles in %d days; %s)" % [
+			planted, world.day - started, text])
+	var sapling := towns._plant_spots[v][towns._plant_spots[v].size() - 1]
+	var took := WorldSimulation.plant_trees(world, sapling) and Plants.IS_TREE[world.vegetation[sapling]] == 1 \
+			and world.plant_age[sapling] == 0 and not WorldSimulation.can_plant(world, sapling)
+	_check(took, "saplings take where they're planted, and grow into woods as wild ones do")
+
+
+## Phase 8e: the eras. A town moves from the Ancient era to the Classical and the Medieval as
+## it learns each one's hallmarks, a share of the way with each, turning from one to the next
+## between them; the world's era is its people's on the whole; the chronicle tells of the
+## first town into an era, and of most of the world's people living in it; and wars of
+## ambition are their rulers' to make, by temperament, from the first chiefs.
+func _check_eras() -> void:
+	var classical := 0
+	for tech: int in Eras.HALLMARKS[Eras.Era.CLASSICAL]:
+		classical |= 1 << tech
+	var medieval := 0
+	for tech: int in Eras.HALLMARKS[Eras.Era.MEDIEVAL]:
+		medieval |= 1 << tech
+	var one := 1 << Eras.HALLMARKS[Eras.Era.CLASSICAL][0]
+	var two := one | 1 << Eras.HALLMARKS[Eras.Era.CLASSICAL][1]
+	var names := PackedStringArray([Eras.describe(Eras.score(0)), Eras.describe(Eras.score(one)),
+			Eras.describe(Eras.score(two)), Eras.describe(Eras.score(classical)),
+			Eras.describe(Eras.score(classical | 1 << Eras.HALLMARKS[Eras.Era.MEDIEVAL][0])),
+			Eras.describe(Eras.score(classical | medieval))])
+	_check(Eras.score(0) == 0.0 and Eras.score(classical) == 1.0 and Eras.score(classical | medieval) == 2.0
+			and names[0] == "Ancient era" and names[1] == "Ancient era, turning Classical"
+			and names[2] == "Ancient era, turning Classical" and names[3] == "Classical era"
+			and names[4] == "Classical era, turning Medieval" and names[5] == "Medieval era",
+			"a town moves through the eras as it learns their hallmarks, turning from one to the next (%s)" % [
+			" → ".join(names)])
+
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var bands := _live_bands(world)
+	var first := bands[0]
+	towns.known[first] |= classical
+	Eras.monthly(world, world.day)
+	var told_first := _told(world, Chronicle.Kind.ERA, first, "came into the Classical era, the first")
+	var most := 0
+	var people := 0
+	for t in bands:
+		people += towns.size[t]
+	for t in bands:
+		if most * 2 <= people:
+			towns.known[t] |= classical
+			most += towns.size[t]
+	Eras.monthly(world, world.day)
+	var told_most := false
+	for k in world.chronicle.size():
+		told_most = told_most or (world.chronicle.kinds[k] == Chronicle.Kind.ERA
+				and world.chronicle.texts[k].contains("most of the world's people"))
+	var era_now := Eras.describe(Eras.world_score(world))
+	WorldSimulation.prepare(world)
+	var told := world.chronicle.size()
+	Eras.monthly(world, world.day)
+	_check(told_first and told_most and era_now.contains("Classical") and world.chronicle.size() == told,
+			"the chronicle tells of the first town into the Classical era, and of most people living in it, once (the world: %s)" % [
+			era_now])
+
+	# War is the ruler's to make: a bold chief turns on a weaker neighbour, kin or not, for its
+	# land; a cautious chief in the same place doesn't, and nor does a council.
+	var outcomes := {}
+	for ruler: String in ["bold", "cautious", "council"]:
+		world = WorldGenerator.generate(_settings(1234))
+		WorldSimulation.prepare(world)
+		towns = world.towns
+		var a := _live_bands(world)[0]
+		var b := _nearest_band(world, a, PackedInt32Array([a]))
+		towns.known[a] |= 1 << Knowledge.Tech.COUNCILS | (0 if ruler == "council" else 1 << Knowledge.Tech.CHIEFDOMS)
+		_add_men(world, a, 30, 4000)
+		world.relations.meet(a, b, world.day)
+		var temper := Leaders.Temper.CAUTIOUS if ruler == "cautious" else Leaders.Temper.BOLD
+		for i in world.people.members(a):
+			if not world.people.is_child(i, world.day) and Leaders.temper(world, i) == temper:
+				Leaders._set_leader(world, a, i, world.day)
+				break
+		var warred := -1
+		for d in 3000:
+			Diplomacy._border_war(world, a, world.day + d)
+			if world.relations.at_war(a, b):
+				warred = d
+				break
+		outcomes[ruler] = [warred, _told(world, Chronicle.Kind.WAR, a, "the bold chief of %s, went to war" % towns.town_name[a])
+				and _told(world, Chronicle.Kind.WAR, a, "for the land between them"),
+				roundi(world.relations.affinity(world, a, b, world.day)), towns.culture[a] == towns.culture[b]]
+	_check(outcomes.bold[0] >= 0 and outcomes.bold[1] and outcomes.cautious[0] < 0 and outcomes.council[0] < 0,
+			"a bold chief goes to war with a weaker neighbour for its land (kin: %s, affinity %d, after %d days), and the chronicle names them; a cautious chief doesn't, nor a council" % [
+			outcomes.bold[3], outcomes.bold[2], outcomes.bold[0]])
+
+
+## Phase 8f: arms of quality. Each town's skill at making each kind of arms sets the quality
+## of what it makes; practice (making them, and going out with them) raises it, and neglect
+## lets it fade; a town at war makes them faster and cruder; quality makes weapons strike
+## harder and more often critically (past armour), and shields and armour guard better; a
+## town with fine bows sends archers; masters are told of; splits take their skills; and it
+## all loads back.
+func _check_arms() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var bands := _live_bands(world)
+	var hunters := bands[0]
+	var smiths := bands[1]
+	var kinds := Items.Kind.size()
+	for t in bands:
+		towns.known[t] |= 1 << Knowledge.Tech.SPEARS | 1 << Knowledge.Tech.BOWS
+	# Skill sets quality: masters make masterwork, the unpractised crude ones.
+	var at_bow := Arms.index_of(Items.Kind.BOW)
+	towns.arms_skill[hunters * Arms.KINDS.size() + at_bow] = 0.95
+	towns.arms_skill[smiths * Arms.KINDS.size() + at_bow] = 0.25
+	for t: int in [hunters, smiths]:
+		towns.items[t * kinds + Items.Kind.BOW] = 0
+		for n in 4:
+			towns.craft_kind[t] = Items.Kind.BOW
+			towns.craft_metal[t] = 0
+			towns.craft_work[t] = 0.0
+			towns.craft(world, t, Items.DAYS[Items.Kind.BOW], day + n)
+	var fine := Arms.quality(towns, hunters, Items.Kind.BOW)
+	var crude := Arms.quality(towns, smiths, Items.Kind.BOW)
+	_check(Arms.grade(fine) == "masterwork" and Arms.grade(crude) == "crude"
+			and towns.tools_text(hunters).contains("bows (masterwork)"),
+			"skill sets the quality of what a town makes (bows of %.2f from masters, %.2f from the unpractised; %s)" % [
+			fine, crude, towns.tools_text(hunters)])
+
+	# Practice raises skill (a hunt with a bow, a sword made), and neglect lets it fade.
+	var start := Arms.skill(towns, smiths, Items.Kind.BOW)
+	var hunter := -1
+	for i in people.members(smiths):
+		if hunter < 0 and people.is_man(i, day):
+			hunter = i
+	towns.items[smiths * kinds + Items.Kind.BOW] = 4
+	people.tool[hunter] = towns.lend_tool(smiths, Items.Kind.BOW)
+	people.job[hunter] = Towns.Job.HUNT
+	people.task[hunter] = People.Task.RETURN
+	people._place(world, hunter, towns.home[smiths])
+	people._return(world, hunter, smiths, day)
+	var after_hunt := Arms.skill(towns, smiths, Items.Kind.BOW)
+	for n in 60:
+		Arms.practise(world, smiths, Items.Kind.BOW, Arms.USE, day)
+	var practised := Arms.skill(towns, smiths, Items.Kind.BOW)
+	for month in 120:
+		Arms.monthly(world, smiths)
+	var neglected := Arms.skill(towns, smiths, Items.Kind.BOW)
+	_check(after_hunt > start and practised > start + 0.1 and neglected < practised and neglected >= Arms.FLOOR,
+			"practice raises a town's skill (a hunt with a bow: %.3f to %.3f; sixty: %.2f), and ten years' neglect lets it fade (%.2f)" % [
+			start, after_hunt, practised, neglected])
+
+	# A town at war makes its arms faster, and cruder.
+	var at_spear := Arms.index_of(Items.Kind.SPEAR)
+	var times := []
+	var made := []
+	for war: int in [0, 1]:
+		towns.at_war[smiths] = war
+		towns.arms_skill[smiths * Arms.KINDS.size() + at_spear] = 0.6
+		towns.items[smiths * kinds + Items.Kind.SPEAR] = 20
+		towns.arms_quality[smiths * Arms.KINDS.size() + at_spear] = 0.6
+		towns.craft_kind[smiths] = Items.Kind.SPEAR
+		towns.craft_metal[smiths] = 0
+		towns.craft_work[smiths] = 0.0
+		var days := 0.0
+		while towns.craft_kind[smiths] == Items.Kind.SPEAR and days < 10.0:
+			towns.craft(world, smiths, 0.1, day)
+			days += 0.1
+		times.append(days)
+		made.append(Arms.quality(towns, smiths, Items.Kind.SPEAR))
+	towns.at_war[smiths] = 0
+	_check(times[1] < times[0] * 0.7 and made[1] < made[0],
+			"a town at war makes its arms in a hurry: a spear in %.1f days, not %.1f, and cruder" % [times[1], times[0]])
+
+	# Quality in a fight: fine swords strike harder and more often critically, and well-made
+	# armour guards better; a town whose bows are finer than its spears sends archers.
+	var at_sword := Arms.index_of(Items.Kind.SWORD)
+	var at_armour := Arms.index_of(Items.Kind.ARMOUR)
+	towns.arms_quality[hunters * Arms.KINDS.size() + at_sword] = 0.95
+	towns.arms_quality[smiths * Arms.KINDS.size() + at_sword] = 0.1
+	var strikes := Vector2(Arms.weapon_damage(towns, hunters, Items.Kind.SWORD, true),
+			Arms.weapon_damage(towns, smiths, Items.Kind.SWORD, true))
+	var crits := Vector2(Arms.crit_rate(towns, hunters, Items.Kind.SWORD), Arms.crit_rate(towns, smiths, Items.Kind.SWORD))
+	towns.arms_quality[hunters * Arms.KINDS.size() + at_armour] = 0.95
+	towns.arms_quality[smiths * Arms.KINDS.size() + at_armour] = 0.1
+	var guards := Vector2(Arms.protection(Diplomacy.METAL_ARMOUR_GUARD, 0.95),
+			Arms.protection(Diplomacy.METAL_ARMOUR_GUARD, 0.1))
+	var past_armour := Vector2(Diplomacy._struck(guards.x, crits.x), Diplomacy._struck(guards.x, crits.y))
+	towns.arms_quality[hunters * Arms.KINDS.size() + at_spear] = 0.1
+	towns.items[hunters * kinds + Items.Kind.SPEAR] = 4
+	towns.items[hunters * kinds + Items.Kind.SWORD] = 0
+	towns.metal_items[hunters * kinds + Items.Kind.SWORD] = 0
+	towns.in_use[hunters * kinds + Items.Kind.BOW] = 0
+	var archer := -1
+	for i in people.members(hunters):
+		if archer < 0 and people.is_man(i, day) and people.tool[i] == 0:
+			archer = i
+	people.arm(world, archer, hunters)
+	_check(strikes.x > strikes.y * 1.3 and crits.x > crits.y and guards.x < guards.y and past_armour.x > past_armour.y
+			and Items.kind_of(people.tool[archer]) == Items.Kind.BOW,
+			"fine swords strike harder (%.2f against %.2f) and more often critically (%.0f%% against %.0f%%, past armour), well-made armour guards better, and fine bows make archers" % [
+			strikes.x, strikes.y, crits.x * 100.0, crits.y * 100.0])
+
+	# Masters are told of; a split takes its town's skills; and it all loads back.
+	for n in 200:
+		Arms.practise(world, smiths, Items.Kind.SWORD, Arms.MAKE, day)
+	var renowned := _told(world, Chronicle.Kind.MADE, smiths, "swordsmiths of %s" % towns.town_name[smiths])
+	_add_men(world, smiths, 30, 5000)
+	var split := _split_off(world, smiths)
+	var inherited := split >= 0 and Arms.skill(towns, split, Items.Kind.SWORD) == Arms.skill(towns, smiths, Items.Kind.SWORD)
+	world.name = "Arms"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(renowned and inherited and back != null and back.towns.arms_skill == towns.arms_skill
+			and back.towns.arms_quality == towns.arms_quality and back.towns.arms_renown == towns.arms_renown
+			and WorldChecks.problems(world).is_empty(),
+			"masters are told of far and wide, a town that splits off takes its skills, and it all loads back")
+	if saved:
+		WorldSaves.delete(world.save_id)
+
+
+func _check_fuel() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var t := _live_bands(world)[0]
+
+	# A hearth for every household; dwellings keep the warmth in, tents none of it.
+	var needed := towns._shelters_needed(t)
+	var spots := PackedInt32Array()
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if i != towns.home[t]:
+			world.structure[i] = WorldData.Structure.NONE
+			spots.append(i)
+	var warmth := []
+	for kinds: Array in [[], [WorldData.Structure.HUT], [WorldData.Structure.STONE_HOUSE],
+			[WorldData.Structure.HUT, WorldData.Structure.HOUSE]]:
+		for k in spots.size():
+			world.structure[spots[k]] = WorldData.Structure.NONE if kinds.is_empty() or k >= needed \
+					else kinds[k % kinds.size()]
+		towns._count_buildings(world, t)
+		warmth.append(towns.warmth(t))
+	var mixed := (ceili(needed / 2.0) * Humans.HUT_FUEL + floori(needed / 2.0) * Humans.HOUSE_FUEL) / needed
+	_check(towns.hearths(t) == ceili(towns.size[t] / float(Humans.HOUSEHOLD)) and spots.size() >= needed
+			and warmth[0] == 1.0 and is_equal_approx(warmth[1], Humans.HUT_FUEL)
+			and is_equal_approx(warmth[2], Humans.STONE_HOUSE_FUEL) and is_equal_approx(warmth[3], mixed),
+			"a town keeps a hearth for every %d people, and huts, houses and stone houses keep the warmth in (%s)" % [
+			Humans.HOUSEHOLD, ", ".join(warmth.map(func(w: float) -> String: return "%.2f" % w))])
+
+	# Brushwood and dung: more of a band's fuel where trees are scarce, and a village's straw
+	# on top; only cooking fires out of winter; out of firewood, the cold bites as wood was
+	# of the fuel.
+	towns._find_places(world, t)
+	var wooded := Vector2(towns._wood_share[t], towns.cold_illness(t))
+	var reach := Towns._tiles_within(world, towns.home[t], Humans.WOOD_RANGE)
+	var kept_trees := {}
+	for i in reach:
+		if Plants.IS_TREE[world.vegetation[i]] == 1:
+			kept_trees[i] = Vector2(world.vegetation[i], world.wood[i])
+			world.vegetation[i] = WorldData.Vegetation.GRASS
+	towns._find_places(world, t)
+	var bare := Vector2(towns._wood_share[t], towns.cold_illness(t))
+	for i: int in kept_trees:
+		world.vegetation[i] = int(kept_trees[i].x)
+	towns.settled[t] = 2
+	towns._find_places(world, t)
+	var village := towns._wood_share[t]
+	towns.settled[t] = 0
+	towns._find_places(world, t)
+	_check(wooded.x <= 1.0 - Humans.BRUSH and bare.x < wooded.x and village < wooded.x and bare.y < wooded.y
+			and wooded.y <= Humans.COLD_ILLNESS
+			and is_equal_approx(towns.fuel_today(world, t, false), towns.winter_fuel(t) * Humans.COOKING)
+			and is_equal_approx(Diplomacy._need(world, t, Diplomacy.Goods.WOOD), towns.winter_wood(t)),
+			"brushwood and dung are %d%% of a band's fuel among woods, %d%% where trees are scarce, %d%% among woods with a village's straw; out of firewood the cold bites less where wood was less of it" % [
+			roundi(100.0 * (1.0 - wooded.x)), roundi(100.0 * (1.0 - bare.x)), roundi(100.0 * (1.0 - village))])
+
+	# A band in rich woods lays in wood to sell; one with little deadwood left fells, if it
+	# knows axes; coppiced stumps grow back faster than a thinned stand.
+	var rich := towns._deadwood[t] >= Humans.RICH_WOODS * towns.winter_wood(t)
+	towns.wood[t] = towns.wood_wanted(t)
+	var for_sale := Diplomacy.spare(world, t, Diplomacy.Goods.WOOD)
+	for i in towns._trees[t]:
+		world.wood[i] = minf(world.wood[i], Humans.STANDING_WOOD * WorldSimulation.wood_capacity(world, i, world.plant_age[i]))
+	towns.known[t] &= ~(1 << Knowledge.Tech.AXES)
+	towns._find_places(world, t)
+	var without_axes := towns.is_felling(t)
+	towns.known[t] |= 1 << Knowledge.Tech.AXES
+	towns._find_places(world, t)
+	var grown := Vector2()
+	for i in towns._trees[t]:
+		if world.vegetation[i] != WorldData.Vegetation.TREES or world.plant_age[i] < 30 or world.plant_age[i] > 70:
+			continue
+		var year := world.year()
+		world.wood[i] = 0.0
+		WorldSimulation._grow_tree(world, i, year)
+		if world.plant_age[i] == 0:
+			continue  # It died.
+		grown.x = world.wood[i] / WorldSimulation.wood_capacity(world, i, world.plant_age[i])  # Its soil, as it grew.
+		var thinned := 0.5 * WorldSimulation.wood_capacity(world, i, world.plant_age[i])
+		world.wood[i] = thinned
+		world.plant_age[i] -= 1
+		WorldSimulation._grow_tree(world, i, year)
+		grown.y = (world.wood[i] - thinned) / (WorldSimulation.wood_capacity(world, i, world.plant_age[i]) - thinned)
+		break
+	_check(rich and for_sale > 0.0 and not without_axes and towns.is_felling(t)
+			and absf(grown.x - WorldSimulation.WOOD_GROWTH * WorldSimulation.COPPICE_GROWTH) < 0.001
+			and absf(grown.y - WorldSimulation.WOOD_GROWTH) < 0.001,
+			"a band in rich woods lays in %d logs, %d to sell; with the deadwood gone it fells (with axes); coppice grows back %d%% a year, a thinned stand %d%%" % [
+			roundi(towns.wood_wanted(t)), roundi(for_sale), roundi(100.0 * grown.x), roundi(100.0 * grown.y)])
+
+	# Carts: a town with roads and oxen brings home three times the wood a trip; and the
+	# panel tells of its fuel.
+	var cutter := people.members(t)[0]
+	people.job[cutter] = Towns.Job.WOOD
+	var on_foot := people._load(world, cutter)
+	towns.known[t] |= 1 << Knowledge.Tech.ROADS
+	towns._oxen[t] = 1
+	var carted := people._load(world, cutter)
+	var text := towns.fuel_text(t)
+	_check(is_equal_approx(carted, on_foot * Humans.CART) and text.contains("hearths") and text.contains("felling"),
+			"a town with roads and oxen carts %d logs home a trip, not %d; the panel: %s" % [roundi(carted), roundi(on_foot), text])
+	people.job[cutter] = Towns.Job.NONE
+
+	# Charcoal: learned by those who cut wood, mine and smith, once they work copper. Ore
+	# smelted over it gives a bar a load; over a wood fire, for want of it, less, for more wood.
+	_check(Knowledge.NEEDS[Knowledge.Tech.CHARCOAL] == (1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.COPPER)
+			and Knowledge.TAUGHT_BY[Knowledge.Tech.CHARCOAL] & (1 << Towns.Job.MINE) != 0,
+			"charcoal burning comes with copper working, learned cutting wood, mining and smithing")
+	towns.wood[t] = 50.0
+	towns.charcoal[t] = 0.0
+	var bars := towns.metals[t * 3]
+	towns.smelt(t, WorldData.Ore.COPPER, 2.0)
+	var over_wood := Vector2(towns.metals[t * 3] - bars, 50.0 - towns.wood[t])
+	towns.charcoal[t] = 2.0
+	bars = towns.metals[t * 3]
+	towns.smelt(t, WorldData.Ore.COPPER, 2.0)
+	_check(is_equal_approx(over_wood.x, 2.0 * Humans.WOOD_SMELT) and is_equal_approx(over_wood.y, 2.0 * Humans.SMELT_WOOD)
+			and is_equal_approx(towns.metals[t * 3] - bars, 2.0) and towns.charcoal[t] == 0.0,
+			"ore smelted over charcoal gives a bar a load; over a wood fire %.1f bars for %d logs" % [over_wood.x, roundi(over_wood.y)])
+
+	# Forging: over charcoal, or over a wood fire, for more wood, and the cruder.
+	var smith := Arms.index_of(Items.Kind.SWORD) + t * Arms.KINDS.size()
+	var before := Vector2(towns.arms_skill[smith], towns.arms_quality[smith])
+	var well := Arms.made(world, t, Items.Kind.SWORD, true, false, 0, false, world.day)
+	towns.arms_skill[smith] = before.x
+	towns.arms_quality[smith] = before.y
+	var crude := Arms.made(world, t, Items.Kind.SWORD, true, false, 0, false, world.day, Humans.FORGE_CRUDER)
+	var forging := []
+	for fire in 2:
+		towns.charcoal[t] = Humans.FORGE_CHARCOAL if fire == 0 else 0.0
+		towns.wood[t] = 50.0
+		var cruder := towns._forge(t)
+		forging.append([cruder, 50.0 - towns.wood[t], towns.charcoal[t]])
+	_check(is_equal_approx(well - crude, Humans.FORGE_CRUDER) and forging[0] == [0.0, 0.0, 0.0]
+			and forging[1] == [Humans.FORGE_CRUDER, Humans.FORGE_WOOD, 0.0],
+			"metal forged over charcoal burns no wood; over a wood fire %d logs, and comes out cruder (a sword %.2f against %.2f)" % [
+			roundi(forging[1][1]), crude, well])
+
+	# A town that knows it and works metal sends burners to the woods beyond its fields; a
+	# burner builds a clamp, tends it, and brings home the charcoal; the woods are coppiced.
+	towns.known[t] |= 1 << Knowledge.Tech.CHARCOAL | 1 << Knowledge.Tech.COPPER | 1 << Knowledge.Tech.FIELDS \
+			| 1 << Knowledge.Tech.HUTS
+	towns.settled[t] = 2
+	towns.charcoal[t] = 0.0
+	towns.food[t] = 10.0 * towns.size[t]
+	towns._find_places(world, t)
+	var site := -1
+	var burner := -1
+	for i in people.members(t):
+		if site >= 0 or not people.is_man(i, world.day):
+			continue
+		for d in 60:
+			var work := towns.find_work(world, t, i, world.day + d)
+			if work.x == Towns.Job.CHARCOAL:
+				site = work.y
+				burner = i
+				break
+	var beyond := site >= 0 and PathFinder.distance(world, towns.home[t], site) > towns.field_far(t)
+	var trip := []
+	if site >= 0:
+		var stood := world.wood[site]
+		people.job[burner] = Towns.Job.CHARCOAL
+		people._place(world, burner, site)
+		people.task[burner] = People.Task.WORK
+		people.busy[burner] = 0
+		people._work(world, burner, t, world.day)
+		trip.append(world.structure[site] == WorldData.Structure.CLAMP and stood - world.wood[site] >= Humans.CLAMP_WOOD - 0.01)
+		for turn in Humans.CLAMP_TURNS:
+			people._work(world, burner, t, world.day)
+		trip.append(world.structure[site] == WorldData.Structure.NONE and people.task[burner] == People.Task.RETURN
+				and is_equal_approx(people.carried[burner], Humans.CLAMP_WOOD / Humans.CHARCOAL_WOOD))
+		people._place(world, burner, towns.home[t])
+		people._return(world, burner, t, world.day)
+		trip.append(is_equal_approx(towns.charcoal[t], Humans.CLAMP_WOOD / Humans.CHARCOAL_WOOD))
+	_check(beyond and trip == [true, true, true] and towns.charcoal_needed(t) == Humans.CHARCOAL_STORE,
+			"a village that works metal sends a charcoal burner beyond its fields, who builds a clamp, tends it and brings home %s loads (%s)" % [
+			str(towns.charcoal[t]), str(trip)])
+
+	# A clamp left untended goes out; a town out of firewood burns its charcoal; and a town
+	# in rich woods burns charcoal to sell.
+	towns.light_clamp(world, site)
+	towns._clamps[site] = world.day - Humans.CLAMP_DAYS - 1
+	var month_day := (world.day / WorldData.DAYS_PER_MONTH + 1) * WorldData.DAYS_PER_MONTH
+	world.day = month_day
+	towns.start_day(world, month_day)
+	var gone := world.structure[site] == WorldData.Structure.NONE and not towns._clamps.has(site)
+	towns.wood[t] = 0.0
+	towns.charcoal[t] = 10.0
+	var winter_day := (month_day / WorldData.DAYS_PER_YEAR + 1) * WorldData.DAYS_PER_YEAR + 10 * WorldData.DAYS_PER_MONTH \
+			+ (t + 1) % WorldData.DAYS_PER_MONTH
+	world.day = winter_day
+	var burnt := towns.fuel_today(world, t, true)
+	towns.start_day(world, winter_day)
+	var warm := is_equal_approx(10.0 - towns.charcoal[t], burnt / Humans.CHARCOAL_HEAT) and not towns.out_of_fuel(t)
+	towns._deadwood[t] = Humans.RICH_WOODS * towns.winter_wood(t)
+	towns.charcoal[t] = towns.charcoal_wanted(t)
+	_check(gone and warm and towns.charcoal_wanted(t) == 2.0 * Humans.CHARCOAL_STORE
+			and Diplomacy.spare(world, t, Diplomacy.Goods.CHARCOAL) > 0.0,
+			"a clamp left untended goes out; out of firewood, a town burns charcoal (%.2f loads a winter day); with woods to spare it burns %d to sell" % [
+			burnt / Humans.CHARCOAL_HEAT, roundi(towns.charcoal_wanted(t))])
+
+	# It all loads back, and a clamp smouldering in a save goes out in time.
+	towns.light_clamp(world, site)
+	world.name = "Fuel"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	if back != null:
+		WorldSimulation.prepare(back)
+	_check(back != null and back.towns.charcoal == towns.charcoal and back.structure[site] == WorldData.Structure.CLAMP
+			and back.towns._clamps.has(site) and WorldChecks.problems(world).is_empty(),
+			"charcoal and clamps load back")
+	if saved:
+		WorldSaves.delete(world.save_id)
+
+
+func _check_light() -> void:
+	_check(Knowledge.NEEDS[Knowledge.Tech.CANDLES] == 1 << Knowledge.Tech.WEAVING
+			and Knowledge.NEEDS[Knowledge.Tech.LAMPS] == (1 << Knowledge.Tech.POTTERY | 1 << Knowledge.Tech.NETS),
+			"candles come with weaving (for their wicks), lamps with pottery and nets")
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	var start := world.day
+
+	# Oil from the fish and tallow from the game, once a town knows how to make lamps and
+	# candles.
+	towns.render(t, Towns.Job.FISH, 40.0)
+	towns.render(t, Towns.Job.HUNT, 40.0)
+	var before := Vector2(towns.oil[t], towns.tallow[t])
+	towns.known[t] |= 1 << Knowledge.Tech.LAMPS | 1 << Knowledge.Tech.CANDLES
+	towns.render(t, Towns.Job.FISH, 40.0)
+	towns.render(t, Towns.Job.HUNT, 40.0)
+	_check(before == Vector2.ZERO and is_equal_approx(towns.oil[t], 40.0 * Humans.FISH_OIL)
+			and is_equal_approx(towns.tallow[t], 40.0 * Humans.GAME_TALLOW),
+			"fishers bring home oil and hunters tallow, once their town makes lamps and candles")
+
+	# Through the winter evenings, lamps first, then candles: lit, a town works, learns and
+	# cheers the more; in summer it needs no light.
+	var night := towns.hearths(t) * Humans.LIGHT
+	towns.oil[t] = night * 0.5
+	towns.tallow[t] = night
+	var winter_day := (world.day / WorldData.DAYS_PER_YEAR + 1) * WorldData.DAYS_PER_YEAR + 10 * WorldData.DAYS_PER_MONTH \
+			+ (t + 1) % WorldData.DAYS_PER_MONTH
+	world.day = winter_day
+	var dark_cheer := Unrest.cheer_of(world, t, winter_day)
+	towns.start_day(world, winter_day)
+	var lit := is_equal_approx(towns.lit_share(t), 1.0) and towns.oil[t] == 0.0 and is_equal_approx(towns.tallow[t], night * 0.5)
+	var lit_cheer := Unrest.cheer_of(world, t, winter_day)
+	towns.craft_kind[t] = Items.Kind.POT
+	towns.craft_work[t] = 0.0
+	towns.craft(world, t, 1.0, winter_day)
+	var crafted := towns.craft_work[t]
+	towns.tallow[t] = 0.0
+	world.day = winter_day + 1
+	towns.start_day(world, winter_day + 1)
+	var dark := towns.lit_share(t) == 0.0
+	towns.tallow[t] = night
+	world.day = winter_day + 120
+	towns.start_day(world, winter_day + 120)
+	var summer := towns.lit_share(t) == 0.0 and towns.tallow[t] == night
+	_check(lit and dark and summer and is_equal_approx(crafted, Humans.LIT_CRAFT)
+			and is_equal_approx(lit_cheer - dark_cheer, Unrest.LIGHT_CHEER) and towns.light_text(t).begins_with("Lamps and candles"),
+			"on winter evenings a town burns its lamps, then its candles: lit, its craftsmen get %.1f days' work done in a day, and it's the cheerier (%d against %d); out of light, or in summer, it's dark; the panel: %s" % [
+			crafted, roundi(lit_cheer), roundi(dark_cheer), towns.light_text(t)])
+
+	# Fire: a winter month's hearths may set a dwelling alight, the likelier with lamps lit; it
+	# spreads through the thatch; some die in it, and the chronicle tells of it.
+	var chances := Vector2(towns.fire_chance(t), 0.0)
+	towns._light[t] = 1.0
+	chances.y = towns.fire_chance(t)
+	towns._light[t] = 0.0
+	world.day = start  # (Back to when its people's ages were last counted.)
+	towns.settled[t] = 2
+	var spots := 0
+	var first := -1
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if i != towns.home[t]:
+			world.structure[i] = WorldData.Structure.HUT
+			spots += 1
+			first = i
+	towns._count_buildings(world, t)
+	var people_before := towns.size[t]
+	towns._burn(world, t, first, world.day)
+	var burnt := 0
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		burnt += 1 if world.structure[i] == WorldData.Structure.DAMAGED_HUT else 0
+	var told := _told(world, Chronicle.Kind.FIRE, t, "Fire broke out in %s" % towns.town_name[t])
+	_check(chances.x > 0.0 and is_equal_approx(chances.y, chances.x * Humans.LIGHT_FIRES) and burnt >= 1 and told
+			and towns._huts[t] == spots - burnt and people_before - towns.size[t] <= burnt
+			and world.people.deaths[People.Death.FIRE] == people_before - towns.size[t],
+			"fire breaks out in a village of huts (a %.1f%% chance a winter month, %.1f%% with lamps lit) and spreads through the thatch: %d of %d burnt, %d died" % [
+			chances.x * 100.0, chances.y * 100.0, burnt, spots, people_before - towns.size[t]])
+
+	# It all loads back.
+	world.name = "Light"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	var problems := WorldChecks.problems(world)
+	_check(back != null and back.towns.tallow == towns.tallow and back.towns.oil == towns.oil and problems.is_empty(),
+			"tallow and oil load back%s" % ("" if problems.is_empty() else " (" + "; ".join(problems) + ")"))
+	if saved:
+		WorldSaves.delete(world.save_id)
+
+
+func _check_seas() -> void:
+	# Each landscape with seas, on a small map (continents on a medium one): about its share
+	# of sea; the land's hills their share of it, not of the map; one great land on a coast,
+	# two or three continents, and islands; the peoples spread over the continents; and the
+	# same world again from the same seed.
+	var found := PackedStringArray()
+	var ok := true
+	for landscape: int in [WorldSettings.Landscape.COAST, WorldSettings.Landscape.CONTINENTS,
+			WorldSettings.Landscape.ISLANDS]:
+		var settings := _settings(1234)
+		settings.landscape = landscape
+		if landscape == WorldSettings.Landscape.CONTINENTS:
+			settings.size = WorldSettings.Size.MEDIUM  # Room for three peoples, to spread.
+		var world := WorldGenerator.generate(settings)
+		var tiles := float(world.terrain.size())
+		var water := (world.terrain.count(WorldData.Terrain.DEEP_WATER) + world.terrain.count(WorldData.Terrain.SHALLOW_WATER)) / tiles
+		var land := tiles * (1.0 - water)
+		var hills := world.terrain.count(WorldData.Terrain.HILLS) / land
+		var sizes := _region_sizes(world)
+		var total := 0
+		for region_size in sizes:
+			total += region_size
+		var great := 0
+		for region_size in sizes:
+			great += 1 if region_size >= Humans.GREAT_LAND * total else 0
+		var regions := world.ensure_regions()
+		var settled := {}
+		for t in _live_bands(world):
+			settled[regions[world.towns.home[t]]] = true
+		var shares: Array = WorldGenerator.SEA_SHARES[landscape]
+		var again := WorldGenerator.generate(settings)
+		var right_sea: bool = water >= shares[0] - 0.05 and water <= shares[1] + 0.1
+		var right_lands: bool = great == 1 if landscape == WorldSettings.Landscape.COAST else (
+				great >= 2 and great <= 3 if landscape == WorldSettings.Landscape.CONTINENTS else great >= 3)
+		var spread := landscape != WorldSettings.Landscape.CONTINENTS or settled.size() >= 2
+		ok = ok and right_sea and right_lands and spread and hills > 0.1 and hills < 0.2 \
+				and again.terrain == world.terrain and not _live_bands(world).is_empty()
+		found.append("%s: %d%% water, %d great lands, peoples on %d, hills %d%% of the land" % [
+				WorldSettings.Landscape.keys()[landscape].to_lower(), roundi(water * 100.0), great, settled.size(),
+				roundi(hills * 100.0)])
+	_check(ok and WorldSettings.new().landscape == WorldSettings.Landscape.GRASSLAND,
+			"landscapes with seas: " + "; ".join(found))
+
+
+func _check_farm_buildings() -> void:
+	_check(Knowledge.NEEDS[Knowledge.Tech.BARNS] == (1 << Knowledge.Tech.PLOUGH | 1 << Knowledge.Tech.AXES)
+			and Knowledge.NEEDS[Knowledge.Tech.WATERMILLS] == (1 << Knowledge.Tech.GRINDING | 1 << Knowledge.Tech.IRON)
+			and Knowledge.NEEDS[Knowledge.Tech.WINDMILLS] == (1 << Knowledge.Tech.WATERMILLS | 1 << Knowledge.Tech.MASONRY),
+			"barns come after the plough, watermills after grinding stones and iron, windmills after them and masonry")
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	towns.settled[t] = 2
+	var at := towns.home[t]
+	var sown := 0
+	for i in Towns._tiles_within(world, at, towns.field_far(t)):
+		var steps := PathFinder.distance(world, at, i)
+		if sown < Humans.MILL_FIELDS and steps >= towns.field_near(t) and Towns.sowable(world, i):
+			world.terrain[i] = WorldData.Terrain.FARMLAND
+			sown += 1
+	towns._find_places(world, t)
+	var before := Vector2i(towns.barns_wanted(t), towns.mills_wanted(t))
+	towns.known[t] = 1 << Knowledge.Tech.BARNS | 1 << Knowledge.Tech.WATERMILLS
+	var wanted := Vector2i(towns.barns_wanted(t), towns.mills_wanted(t))
+
+	# A town that wants a barn sets about building one (with nothing else it knows to build
+	# first).
+	towns.wood[t] = 500.0
+	towns.stone[t] = 500.0
+	towns.food[t] = 100.0 * towns.size[t]
+	towns._plan_building(world, t, world.day)
+	var planned := false
+	for k in towns.site_tile.size():
+		planned = planned or (towns.site_town[k] == t and towns.site_kind[k] == WorldData.Structure.BARN)
+	for k in range(towns.site_tile.size() - 1, -1, -1):
+		if towns.site_town[k] == t:
+			towns._remove_site(k)
+
+	# A barn keeps its food dry, and its herds in milk and eggs.
+	var spoiling := towns.spoiling(t)
+	var barn := towns._free_in_rings(world, t, 2, towns.radius[t])
+	world.structure[barn] = WorldData.Structure.BARN
+	towns._count_buildings(world, t)
+	var barn_ok := towns._barns[t] == 1 and towns.spoiling(t) < spoiling \
+			and is_equal_approx(towns.barn_produce(t), 1.0 + (Humans.BARN_PRODUCE - 1.0) / towns.barns_wanted(t))
+	var fields := towns._fields[t].size()
+	_check(before == Vector2i.ZERO and fields == Humans.MILL_FIELDS
+			and wanted == Vector2i(ceili(fields / float(Humans.BARN_FIELDS_EACH)), 1) and planned and barn_ok
+			and towns.buildings_text(world, t).contains("barn"),
+			"a village that knows barns sets about building one; its food spoils less (%.4f a day against %.4f), and its herds give %d%% more" % [
+			towns.spoiling(t), spoiling, roundi(100.0 * (towns.barn_produce(t) - 1.0))])
+
+	# Mills: a watermill by running water among the fields, else (knowing windmills) a
+	# windmill on open ground; grain ground at the mill gives more than at grinding stones.
+	var stream := -1
+	var mill_site := -1
+	for i in Towns._tiles_within(world, at, towns.field_far(t)):
+		if stream >= 0:
+			break
+		if PathFinder.distance(world, at, i) <= towns.radius[t] + 1 or not Towns._open(world, i) \
+				or world.structure[i] != WorldData.Structure.NONE:
+			continue
+		for next in world.neighbours(i):
+			var dry := true  # (Away from other water, so it runs as a stream.)
+			for beside in world.neighbours(next):
+				dry = dry and world.terrain[beside] != WorldData.Terrain.SHALLOW_WATER \
+						and world.terrain[beside] != WorldData.Terrain.DEEP_WATER
+			if dry and world.terrain[next] != WorldData.Terrain.FARMLAND and world.structure[next] == WorldData.Structure.NONE:
+				mill_site = i
+				stream = next
+				break
+	world.terrain[stream] = WorldData.Terrain.SHALLOW_WATER  # A little stream: one tile of water.
+	var by_water := towns._mill_spot(world, t, WorldData.Structure.WATERMILL)
+	var beside := false
+	for next in world.neighbours(by_water) if by_water >= 0 else PackedInt32Array():
+		beside = beside or Towns._is_stream(world, next)
+	towns.known[t] |= 1 << Knowledge.Tech.WINDMILLS
+	var windy := towns._mill_spot(world, t, WorldData.Structure.WINDMILL)
+	towns.items[t * Items.Kind.size() + Items.Kind.QUERN] = 0
+	var by_hand := towns.grinding(t)
+	world.structure[by_water] = WorldData.Structure.WATERMILL
+	towns._count_buildings(world, t)
+	var milled := towns.grinding(t)
+	_check(by_water >= 0 and beside and windy >= 0 and PathFinder.distance(world, at, windy) > towns.radius[t]
+			and by_hand == 1.0 and towns._mills[t] == 1
+			and is_equal_approx(milled, Humans.MILL_FOOD)
+			and towns.buildings_text(world, t).contains("watermill"),
+			"a village with %d fields wants a mill: a watermill by running water among them, or a windmill on open ground; milled, their grain gives %.2f times the food (%.2f by hand without grinding stones)" % [
+			Humans.MILL_FIELDS, milled, by_hand])
+
+
+func _check_solid_buildings() -> void:
+	# A row of houses across a plot, with a gap: the way across goes through the gap, never
+	# through a house; a way to a house ends in it; the step nearer goes round one too, as
+	# animals do (but into their pen).
+	var plot := _plot(WorldData.Vegetation.GRASS, 0.5, Vector2i(16, 16))
+	plot.ensure_neighbour_table()
+	var row := PackedInt32Array()
+	for x in 16:
+		if x != 12:
+			var i := plot.index_of(Vector2i(x, 8))
+			plot.structure[i] = WorldData.Structure.HOUSE
+			row.append(i)
+	var from := plot.index_of(Vector2i(4, 2))
+	var to := plot.index_of(Vector2i(4, 14))
+	var across := PathFinder.find(plot, plot.neighbour_table, from, to, Humans.ACCESS, 2000)
+	var through := false
+	for i in across:
+		through = through or WorldData.SOLID[plot.structure[i]] == 1
+	var house := plot.index_of(Vector2i(4, 8))
+	var into := PathFinder.find(plot, plot.neighbour_table, from, house, Humans.ACCESS, 2000)
+	var below := plot.index_of(Vector2i(4, 7))
+	var step := People._closer(plot, below, to)
+	var into_step := People._closer(plot, below, house)
+	plot.wildlife.prepare(plot)
+	var beast := plot.wildlife._step_towards(plot, Species.Kind.COW, below, to)
+	var home_step := plot.wildlife._step_towards(plot, Species.Kind.COW, below, house)
+	var steps_round := (step < 0 or WorldData.SOLID[plot.structure[step]] == 0) \
+			and (beast < 0 or WorldData.SOLID[plot.structure[beast]] == 0)
+	_check(not across.is_empty() and across[-1] == to and not through and into[-1] == house and steps_round
+			and into_step == house and home_step == house,
+			"people and animals go round a row of houses, through the gap (%d steps, not %d), and into one only when it's where they're going" % [
+			across.size(), PathFinder.distance(plot, from, to)])
+
+	# A village keeps a lane through its camp clear of solid buildings as it fills up with
+	# dwellings, so its fire can always be reached; a hut built on a lane before is pulled
+	# down; and the panel's buildings still add up.
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	towns.settled[t] = 2
+	towns.known[t] |= 1 << Knowledge.Tech.HUTS
+	var lanes := towns.lanes_of(world, t)
+	var built := 0
+	for n in 30:
+		var spot := towns._building_spot(world, t, WorldData.Structure.HUT)
+		if spot < 0:
+			break
+		world.structure[spot] = WorldData.Structure.HUT
+		built += 1
+	var lanes_clear := lanes.size() == 2 * towns.radius[t]
+	for i in lanes:
+		lanes_clear = lanes_clear and WorldData.SOLID[world.structure[i]] == 0
+	var outside := -1
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t] + 3):
+		if PathFinder.distance(world, towns.home[t], i) == towns.radius[t] + 3 and Humans.can_walk(world.terrain[i]) \
+				and world.terrain[i] != WorldData.Terrain.SHALLOW_WATER:
+			outside = i
+			break
+	var way_in := PathFinder.find(world, world.neighbour_table, outside, towns.home[t], Humans.ACCESS, 2000)
+	world.structure[lanes[0]] = WorldData.Structure.HUT  # As an old town might have.
+	towns._clear_lanes(world, t)
+	_check(built >= 8 and lanes_clear and not way_in.is_empty() and way_in[-1] == towns.home[t]
+			and world.structure[lanes[0]] == WorldData.Structure.NONE and towns._huts[t] == built,
+			"a village keeps a lane through its camp clear as it builds %d huts, so its fire can be reached; a hut on the lane is pulled down" % built)
+
+
+## Ships (Phase 8h): a village that knows plank boats builds a dock by open water, then a
+## ship at a slipway beside it; its people crew it, and it sails out to fish and brings the
+## catch home; ships and their crews load back from a save.
+@warning_ignore("integer_division")
+func _check_ships() -> void:
+	_check(Knowledge.NEEDS[Knowledge.Tech.PLANK_BOATS] == (1 << Knowledge.Tech.CANOES | 1 << Knowledge.Tech.BRONZE)
+			and Knowledge.NEEDS[Knowledge.Tech.SAILS] == (1 << Knowledge.Tech.PLANK_BOATS | 1 << Knowledge.Tech.WEAVING)
+			and Knowledge.TAUGHT_BY[Knowledge.Tech.SAILS] & (1 << Towns.Job.SAIL)
+			and WorldData.SOLID[WorldData.Structure.DOCK] == 0 and WorldData.SOLID[WorldData.Structure.SHIP] == 0
+			and Humans.BUILD_WOOD.size() == WorldData.Structure.size() and Humans.BUILD_DAYS.size() == WorldData.Structure.size(),
+			"plank boats come after canoes and bronze, sail after them and weaving, which sailing teaches")
+	# A bay: grassland to the west, the sea to the east (a shore of shallows, then deep water),
+	# a pond inland, and a village by the shore.
+	var bay := WorldData.new(Vector2i(48, 32), 17)
+	bay.terrain.fill(WorldData.Terrain.GRASS)
+	bay.vegetation.fill(WorldData.Vegetation.GRASS)
+	bay.fertility.fill(0.6)
+	bay.natural_fertility.fill(0.6)
+	bay.forage.fill(1.0)  # The sea full of fish.
+	for y in 32:
+		for x in range(24, 48):
+			bay.terrain[bay.index_of(Vector2i(x, y))] = WorldData.Terrain.SHALLOW_WATER if x == 24 \
+					else WorldData.Terrain.DEEP_WATER
+		for x: int in [3, 4]:
+			bay.vegetation[bay.index_of(Vector2i(x, y))] = WorldData.Vegetation.TREES
+	var pond := bay.index_of(Vector2i(12, 8))
+	bay.terrain[pond] = WorldData.Terrain.SHALLOW_WATER
+	bay.ensure_neighbour_table()
+	bay.wildlife.prepare(bay)
+	bay.ensure_regions()
+	bay.people.prepare(bay)
+	var waters := bay.ensure_waters()
+	var sea := bay.index_of(Vector2i(30, 10))
+	_check(waters[sea] >= 0 and bay.water_sizes[waters[sea]] == 24 * 32 and waters[pond] >= 0
+			and bay.water_sizes[waters[pond]] == 1 and waters[bay.index_of(Vector2i(10, 10))] == -1,
+			"the water is in stretches: the sea is one of %d tiles, and the pond one of 1" % (24 * 32))
+	var towns := bay.towns
+	var folk := bay.people
+	var home := bay.index_of(Vector2i(20, 16))
+	var t := towns._new_town(bay, bay.cultures.add(13), home, 0, -1, 3)
+	for n in 40:
+		folk.add(bay, t, home, -25 * WorldData.DAYS_PER_YEAR, n % 2 == 0, n)
+	towns.settled[t] = 2
+	towns.wood[t] = 500.0
+	towns.food[t] = 50.0 * towns.size[t]
+	towns._find_places(bay, t)
+	var landlubbers := towns.docks_wanted(t)
+	towns.known[t] = 1 << Knowledge.Tech.PLANK_BOATS | 1 << Knowledge.Tech.WEAVING
+	towns._find_places(bay, t)
+	var harbours_ok := not towns._harbours[t].is_empty()
+	for i: int in towns._harbours[t]:
+		harbours_ok = harbours_ok and towns._open_water_beside(bay, i) >= 0
+	var day := bay.day
+	towns._plan_building(bay, t, day)
+	var dock_site := towns.site_tile[0] if not towns.site_tile.is_empty() else -1
+	var planned_dock := dock_site >= 0 and towns.site_kind[0] == WorldData.Structure.DOCK \
+			and bay.structure[dock_site] == WorldData.Structure.SITE
+	if dock_site >= 0:
+		towns.build(bay, t, dock_site, Humans.BUILD_DAYS[WorldData.Structure.DOCK], day)
+	var dock := towns.dock_of(t)
+	_check(not landlubbers and harbours_ok and planned_dock and dock == dock_site
+			and bay.structure[dock] == WorldData.Structure.DOCK and not towns.docks_wanted(t)
+			and towns.buildings_text(bay, t).contains("dock")
+			and bay.chronicle.texts[-1].contains("built their first dock"),
+			"a village that knows plank boats builds a dock on its shore, by the open sea")
+
+	# A ship goes up on the stocks at a slipway beside the dock, and is launched to moor there.
+	towns._plan_building(bay, t, day)
+	var slipway := towns.site_tile[0] if not towns.site_tile.is_empty() else -1
+	var on_stocks := slipway >= 0 and towns.site_kind[0] == WorldData.Structure.SHIP \
+			and bay.structure[slipway] == WorldData.Structure.SHIP and PathFinder.distance(bay, dock, slipway) <= 2
+	if slipway >= 0:
+		towns.build(bay, t, slipway, Humans.BUILD_DAYS[WorldData.Structure.SHIP], day)
+	var ships := bay.ships
+	var berth := ships.berth[0] if ships.count() > 0 else -1
+	_check(on_stocks and ships.count() == 1 and ships.kind[0] == Ships.Kind.PLANK_BOAT and ships.town[0] == t
+			and ships.dock[0] == dock and PathFinder.distance(bay, dock, berth) == 1 and waters[berth] == waters[sea]
+			and bay.structure[slipway] == WorldData.Structure.NONE and ships.text(t) == "a plank boat"
+			and bay.chronicle.texts[-1].contains("launched their first plank boat"),
+			"a ship goes up on the stocks beside the dock, and is launched to moor at it: %s" % ships.text(t))
+
+	# Its hands: some of those asking for work are sent to the dock, and go aboard.
+	var hands := PackedInt32Array()
+	var sent := 0
+	for i in folk.members(t):
+		var work := towns.find_work(bay, t, i, day)
+		if work.x == Towns.Job.SAIL and work.y == dock:
+			sent += 1
+	for i in folk.members(t):
+		if hands.size() == Ships.CREW[Ships.Kind.PLANK_BOAT]:
+			break
+		folk._place(bay, i, dock)
+		folk.job[i] = Towns.Job.SAIL
+		folk.task[i] = People.Task.WORK
+		folk.target[i] = dock
+		folk._work(bay, i, t, day)
+		hands.append(i)
+	var aboard := true
+	for i in hands:
+		aboard = aboard and folk.task[i] == People.Task.ABOARD and folk.tile[i] == berth \
+				and folk.describe(bay, i, day).contains("aboard a plank boat")
+	_check(sent > 0 and aboard and ships.crew[0] == hands and ships.wants_hands(t) == -1,
+			"%d of %d asking for work are sent to crew the ship, and its hands go aboard at the dock" % [
+			sent, towns.size[t]])
+
+	# A voyage: out over the water, away from the dock, fishing at the end of its way, and home
+	# with the catch, which its hands carry ashore and home.
+	var food := towns.food[t]
+	ships.advance(bay, day)
+	var way := ships.route[0]
+	var way_ok := ships.task[0] == Ships.Task.OUT and way.size() >= 2 and way[0] == berth
+	for k in way.size():
+		way_ok = way_ok and waters[way[k]] == waters[sea] \
+				and (k == 0 or PathFinder.distance(bay, dock, way[k]) >= PathFinder.distance(bay, dock, way[k - 1]))
+	var furthest := 0
+	var fished := false
+	var caught := 0.0
+	var mid_voyage: WorldData = null
+	for d in range(day + 1, day + 60):
+		bay.day = d
+		ships.advance(bay, d)
+		furthest = maxi(furthest, PathFinder.distance(bay, dock, ships.tile[0]))
+		fished = fished or ships.task[0] == Ships.Task.FISHING
+		caught = maxf(caught, ships.catch[0])
+		var still_aboard := true
+		for i in hands:
+			still_aboard = still_aboard and folk.tile[i] == ships.tile[0]
+		way_ok = way_ok and (ships.task[0] == Ships.Task.MOORED or still_aboard)
+		if ships.task[0] == Ships.Task.MOORED:
+			break
+	var ashore := 0.0
+	var walking := true
+	for i in hands:
+		ashore += folk.carried[i]
+		walking = walking and folk.task[i] == People.Task.RETURN and folk.job[i] == Towns.Job.SAIL \
+				and folk.tile[i] == dock and folk.describe(bay, hands[0], bay.day).contains("bringing home the catch")
+	var lessons := towns.lessons[t * Knowledge.Tech.size() + Knowledge.Tech.SAILS]
+	folk._place(bay, hands[0], home)
+	folk._return(bay, hands[0], t, bay.day)
+	_check(way_ok and furthest >= Ships.RANGE[Ships.Kind.PLANK_BOAT] / 2 and fished and caught > 0.0
+			and ships.task[0] == Ships.Task.MOORED and ships.tile[0] == berth and ships.crew[0].is_empty()
+			and is_equal_approx(ashore, caught) and walking
+			and is_equal_approx(towns.food[t], food + ashore / hands.size())
+			and towns.lessons[t * Knowledge.Tech.size() + Knowledge.Tech.SAILS] > lessons,
+			"a ship sails out %d tiles over the water, fishes, and comes home with %d days of food, which its hands carry home (and sailing teaches sail)" % [
+			furthest, roundi(caught)])
+
+	# Out again, and saved at sea: the ship, its way and its crew load back exactly; a save
+	# from before ships loads with none.
+	folk._place(bay, hands[0], dock)
+	folk.job[hands[0]] = Towns.Job.SAIL
+	folk.task[hands[0]] = People.Task.WORK
+	folk._work(bay, hands[0], t, bay.day)
+	for i in hands.slice(1):
+		folk._place(bay, i, dock)
+		folk.job[i] = Towns.Job.SAIL
+		folk.task[i] = People.Task.WORK
+		folk._work(bay, i, t, bay.day)
+	ships.advance(bay, bay.day)
+	bay.day += 1
+	ships.advance(bay, bay.day)
+	bay.name = "Ships"
+	var saved := WorldSaves.save(bay) == OK
+	var back := WorldSaves.load_world(bay.save_id) if saved else null
+	var same := back != null and back.ships.town == ships.town and back.ships.tile == ships.tile \
+			and back.ships.task == ships.task and back.ships.route == ships.route and back.ships.crew == ships.crew \
+			and back.ships.leg == ships.leg and back.ships.launched == ships.launched and back.people.task == folk.task \
+			and ships.task[0] == Ships.Task.OUT and back.structure[dock] == WorldData.Structure.DOCK
+	var older_ok := false
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(bay.save_id), FileAccess.READ,
+				FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 19
+		parts[3].erase("ships")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-19"), FileAccess.WRITE,
+				FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var nineteenth := WorldSaves.load_world("version-19")
+		older_ok = nineteenth != null and nineteenth.ships.count() == 0
+		WorldSaves.delete("version-19")
+		WorldSaves.delete(bay.save_id)
+	_check(saved and same and older_ok and WorldChecks.problems(bay).is_empty(),
+			"a ship at sea, its way and its crew load back exactly; a save from before ships loads with none")
+
+	# No hands in winter, and a ship in from sea when winter comes; a town that's no more puts
+	# its crews ashore; a ship is broken up when it's old.
+	bay.day = 9 * WorldData.DAYS_PER_MONTH
+	ships.advance(bay, bay.day)
+	var wintered := ships.task[0] == Ships.Task.HOME and ships.wants_hands(t) == -1
+	for d in 30:
+		bay.day += 1
+		ships.advance(bay, bay.day)
+	wintered = wintered and ships.task[0] == Ships.Task.MOORED and ships.crew[0].is_empty()
+	var hand := hands[1]
+	folk._place(bay, hand, dock)
+	ships.crew[0] = PackedInt32Array([hand])
+	folk.go_aboard(bay, hand, berth, bay.day)
+	ships.drop_town(bay, t)
+	var dropped := ships.count() == 0 and folk.task[hand] == People.Task.RETURN and folk.tile[hand] == dock
+	bay.day = WorldData.DAYS_PER_YEAR
+	towns._launch(bay, t, slipway, bay.day - Ships.LIFE_YEARS * WorldData.DAYS_PER_YEAR)
+	ships.advance(bay, bay.day)
+	_check(wintered and dropped and ships.count() == 0,
+			"no ship takes on hands in winter, and one at sea comes home; a town gone puts its crews ashore; old ships are broken up")
+
+
+func _check_building_styles() -> void:
+	# Each people builds in a style of its own, by its seed, the same in a save loaded back;
+	# all the styles turn up among many peoples.
+	var cultures := Cultures.new()
+	var seen := {}
+	for p in 40:
+		cultures.add(hash(["styles", p]))
+		seen[cultures.style(p)] = true
+	var again := Cultures.new()
+	again.add(cultures.seeds[7])
+	_check(seen.size() == Cultures.STYLES and again.style(0) == cultures.style(7),
+			"each people builds in a style of its own (all %d among 40 peoples)" % Cultures.STYLES)
+
+	# A town's region is by the land round its camp: desert among sand, alpine among
+	# mountains, grassland elsewhere; and the map draws each of its buildings for its region,
+	# in its people's style.
+	var plot := _plot(WorldData.Vegetation.GRASS, 0.5, Vector2i(20, 20))
+	plot.ensure_neighbour_table()
+	var middle := plot.index_of(Vector2i(10, 10))
+	var regions := [BuildingStyles.region_at(plot, middle)]
+	plot.terrain.fill(WorldData.Terrain.SAND)
+	regions.append(BuildingStyles.region_at(plot, middle))
+	plot.terrain.fill(WorldData.Terrain.MOUNTAIN)
+	regions.append(BuildingStyles.region_at(plot, middle))
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var right := true
+	var tents := 0
+	var looks := TerrainLayer.build_styles(world).get_data()
+	for t in _live_bands(world):
+		var look := BuildingStyles.region_at(world, towns.home[t]) * Cultures.STYLES + world.cultures.style(towns.culture[t])
+		for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+			if world.structure[i] == WorldData.Structure.TENT and towns.builder_of(world, i) == t:
+				tents += 1
+				right = right and looks[i] == look
+	_check(regions == [BuildingStyles.Region.GRASSLAND, BuildingStyles.Region.DESERT, BuildingStyles.Region.ALPINE]
+			and tents > 0 and right and BuildingStyles.describe(BuildingStyles.Region.ALPINE * Cultures.STYLES + 1)
+			== "turf and tar, alpine",
+			"a town builds for its region (grassland, desert among sand, alpine among mountains) in its people's style: its %d tents drawn so" % tents)
+
+	# The building sheets: one for each region, labelled by it, a row for each styled building
+	# and two columns for each people's style.
+	var sheets_ok := true
+	for region in BuildingStyles.Region.size():
+		var sheet := Image.load_from_file(ProjectSettings.globalize_path(BuildingStyles.SHEETS[region]))
+		sheets_ok = sheets_ok and sheet != null and BuildingStyles.SHEETS[region].ends_with(
+				BuildingStyles.REGION_NAMES[region] + ".png") and sheet.get_width() == 16 * Cultures.STYLES * BuildingStyles.VARIANTS \
+				and sheet.get_height() == 24 * BuildingStyles.KINDS.size()
+	_check(sheets_ok and BuildingStyles.KIND_LABELS.size() == BuildingStyles.KINDS.size(),
+			"each region's buildings are drawn on a sheet of its own (art/buildings/<region>.png), a row for each kind and two columns for each people's style")
+
+
+## Strips the land round a town bare: no wild food, forage or fish for a while.
+func _strip(world: WorldData, t: int) -> void:
+	var grown := Wildlife.growing_days(world.day)
+	for i in Towns._tiles_within(world, world.towns.home[t], Humans.FORAGE_RANGE + 3):
+		world.forage[i] = 0.0
+		world.forage_grown[i] = grown
+		world.food[i] = 0.0
+
+
+## Lays all of town `t`'s road works, as its road builders would, a day's work at a time.
+func _lay_roads(world: WorldData, t: int) -> void:
+	var at := world.road_works.next_tile(world, t)
+	for n in 2000:
+		if at < 0:
+			return
+		at = world.road_works.work_on(world, t, at, 1.0)
+
+
+## The tiles within `reach` of tile `home` with a road of `kind`.
+func _roads_within(world: WorldData, home: int, reach: int, kind: int) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	for i in Towns._tiles_within(world, home, reach):
+		if world.roads[i] & Roads.KIND == kind:
+			found.append(i)
+	return found
+
+
+## Adds or takes away people of the town army `k` is besieging until neither side is strong
+## enough to fight it out: the army can't storm the walls, and the town can't sally out.
+func _stalemate(world: WorldData, k: int, seed_value: int) -> void:
+	var armies := world.armies
+	var town := armies.target[k]
+	for tries in 60:
+		var attack := Armies._army_strength(world, armies.members[k], armies.realm[k])
+		var defence := Armies._town_strength(world, town) * Diplomacy.AT_HOME
+		if Armies._odds(defence, attack) >= Armies.SALLY_ODDS - 0.1:
+			world.people.remove(world, world.people.members(town)[0], People.Death.ILLNESS)
+		elif Armies._odds(attack, defence * Walls.defence(world, town, armies.realm[k])) >= Armies.STORM_ODDS - 0.1:
+			_add_men(world, town, 1, seed_value + tries)
+		else:
+			return
+
+
+## Adds `n` grown men to town `t`, at its camp.
+func _add_men(world: WorldData, t: int, n: int, seed_value: int) -> void:
+	for k in n:
+		world.people.add(world, t, world.towns.home[t], world.day - 25 * WorldData.DAYS_PER_YEAR, true, seed_value + k)
+
+
+## A new town split off from town `t` (with a share of its people), nearby; -1 if it
+## couldn't.
+func _split_off(world: WorldData, t: int) -> int:
+	var before := world.towns.culture.size()
+	var free := world.towns.culture.find(-1)
+	world.towns._split(world, t, world.day)
+	for o in world.towns.culture.size():
+		if world.towns.culture[o] >= 0 and world.towns.parent[o] == t and world.towns.founded[o] == world.day \
+				and (o >= before or o == free):
+			return o
+	return -1
+
+
+## The towns still standing.
+func _live_bands(world: WorldData) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	for t in world.towns.culture.size():
+		if world.towns.culture[t] >= 0:
+			found.append(t)
+	return found
+
+
+## The band nearest town `t`'s camp, leaving out `except`, or -1.
+func _nearest_band(world: WorldData, t: int, except: PackedInt32Array) -> int:
+	var best := -1
+	var best_distance := 1 << 30
+	for o in _live_bands(world):
+		var distance := PathFinder.distance(world, world.towns.home[t], world.towns.home[o])
+		if not except.has(o) and distance < best_distance:
+			best_distance = distance
+			best = o
+	return best
+
+
+## Runs the world a day at a time while `going` says so, for at most `days` days.
+func _run_while(world: WorldData, going: Callable, days: int) -> void:
+	for day in days:
+		if not going.call():
+			return
+		WorldSimulation.advance_days(world, 1)
+		world.changed_tiles.clear()
+		world.wildlife.changed.clear()
+		world.people.changed.clear()
+
+
+## Whether the chronicle has an entry of `kind` about town `t` that mentions `text`.
+func _told(world: WorldData, kind: Chronicle.Kind, t: int, text: String) -> bool:
+	for k in world.chronicle.size():
+		if world.chronicle.kinds[k] == kind and world.chronicle.towns[k] == t and world.chronicle.texts[k].contains(text):
+			return true
+	return false
+
+
+## The hexagonal grid: neighbours go both ways and are one step apart, distances count
+## steps, and every point of the map belongs to the tile drawn there.
+func _check_hex_grid() -> void:
+	var grid := WorldData.new(Vector2i(9, 7))
+	var symmetric := true
+	var one_step := true
+	var fewest := 6
+	for i in grid.terrain.size():
+		var around := grid.neighbours(i)
+		fewest = mini(fewest, around.size())
+		for next in around:
+			symmetric = symmetric and i in grid.neighbours(next)
+			one_step = one_step and HexGrid.distance(grid.cell_of(i), grid.cell_of(next)) == 1
+	_check(symmetric and one_step and grid.neighbours(grid.index_of(Vector2i(4, 3))).size() == 6 and fewest == 2,
+			"each tile has six neighbours (fewer at the map's edges), one step away and neighbours back")
+	_check(HexGrid.distance(Vector2i(0, 0), Vector2i(3, 0)) == 3 and HexGrid.distance(Vector2i(0, 0), Vector2i(1, 2)) == 2
+			and HexGrid.distance(Vector2i(2, 5), Vector2i(2, 1)) == 4 and HexGrid.distance(Vector2i(5, 3), Vector2i(0, 4)) == 6,
+			"distances count the steps between tiles")
+	var picks_right := true
+	for cell: Vector2i in [Vector2i(0, 0), Vector2i(3, 1), Vector2i(4, 4), Vector2i(8, 6)]:
+		var middle := HexGrid.center(cell)
+		picks_right = picks_right and HexGrid.cell_at(middle) == cell \
+				and HexGrid.cell_at(middle + Vector2(7.5, 0.0)) == cell \
+				and HexGrid.cell_at(middle + Vector2(8.5, 0.0)) == HexGrid.neighbour(cell, HexGrid.Direction.EAST) \
+				and HexGrid.cell_at(middle + Vector2(0.0, 7.5)) == cell \
+				and HexGrid.cell_at(middle + Vector2(4.5, -6.5)) == HexGrid.neighbour(cell, HexGrid.Direction.NORTH_EAST) \
+				and HexGrid.cell_at(middle + Vector2(-4.5, 6.5)) == HexGrid.neighbour(cell, HexGrid.Direction.SOUTH_WEST)
+	_check(picks_right and HexGrid.map_size(Vector2i(128, 128)) == Vector2(2056, 1540),
+			"pointing at the map picks the hexagon drawn there, right up to its edges")
+
+
+func _check_settings_round_trip() -> void:
+	var original_vsync := Settings.vsync
+	var original_volume := Settings.master_volume
+	Settings.vsync = not original_vsync
+	Settings.master_volume = 0.25
+	Settings.save_file()
+	Settings.vsync = original_vsync
+	Settings.master_volume = original_volume
+	Settings.load_file()
+	var restored := Settings.vsync != original_vsync and is_equal_approx(Settings.master_volume, 0.25)
+	_check(restored, "settings survive a save and reload")
+	Settings.vsync = original_vsync
+	Settings.master_volume = original_volume
+
+
+func _check_saves() -> void:
+	var world := WorldGenerator.generate(_settings(99))
+	world.name = "Round Trip"
+	# Let the world live a little, and change it the way people will.
+	WorldSimulation.advance_days(world, 200)
+	var field := world.cell_of(world.vegetation.find(WorldData.Vegetation.GRASS))
+	var woods := world.cell_of(world.vegetation.find(WorldData.Vegetation.PINES))
+	WorldSimulation.sow_crop(world, field, WorldData.Vegetation.BEANS)
+	WorldSimulation.take_wood(world, woods, 3.0)
+	# And a homestead that knows a few things, with a hut going up.
+	var builders := world.towns.culture.find(0)
+	world.towns.known[builders] = 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.DRYING
+	world.towns.lessons[builders * Knowledge.Tech.size() + Knowledge.Tech.STORAGE] = 12.0
+	world.towns.settled[builders] = 1
+	world.towns.wood[builders] = 100.0
+	world.towns.stone[builders] = 7.0
+	world.towns.clay[builders] = 20.0
+	world.towns._plan_building(world, builders, world.day)
+	_check(WorldSaves.save(world) == OK and not world.save_id.is_empty(), "a world can be saved")
+	var loaded := WorldSaves.load_world(world.save_id)
+	_check(loaded != null and loaded.name == world.name and loaded.size == world.size
+			and loaded.world_seed == world.world_seed and loaded.terrain == world.terrain
+			and loaded.elevation == world.elevation and loaded.fertility == world.fertility
+			and loaded.vegetation == world.vegetation and loaded.day == world.day
+			and loaded.natural_fertility == world.natural_fertility and loaded.plant_age == world.plant_age
+			and loaded.wood == world.wood and loaded.food == world.food and loaded.last_crop == world.last_crop,
+			"a saved world loads back exactly, down to the date, the trees and the crops")
+	var wild := world.wildlife
+	var back := loaded.wildlife if loaded != null else Wildlife.new()
+	_check(back.species == wild.species and back.tile == wild.tile and back.born == wild.born
+			and back.energy == wild.energy and back.herd == wild.herd and back.herd_leader == wild.herd_leader
+			and back.herd_home == wild.herd_home and loaded.forage == world.forage
+			and loaded.forage_grown == world.forage_grown and not wild.species.is_empty(),
+			"the animals and their grazing load back exactly")
+	var folk := world.people
+	var folk_back := loaded.people if loaded != null else People.new()
+	_check(folk_back.names == folk.names and folk_back.tile == folk.tile and folk_back.town == folk.town
+			and folk_back.task == folk.task and loaded.towns.town_name == world.towns.town_name
+			and loaded.towns.food == world.towns.food and loaded.cultures.seeds == world.cultures.seeds
+			and loaded.relations.known == world.relations.known and loaded.chronicle.texts == world.chronicle.texts
+			and loaded.structure == world.structure and folk.count > 0,
+			"the people, their bands, peoples, friendships and history load back exactly")
+	var towns_back := loaded.towns if loaded != null else Towns.new()
+	_check(towns_back.known == world.towns.known and towns_back.lessons == world.towns.lessons
+			and towns_back.settled == world.towns.settled and towns_back.stone == world.towns.stone
+			and towns_back.clay == world.towns.clay and towns_back.site_tile == world.towns.site_tile
+			and towns_back.site_town == world.towns.site_town and towns_back.site_kind == world.towns.site_kind
+			and towns_back.site_work == world.towns.site_work and not world.towns.site_tile.is_empty(),
+			"what the bands know and are learning, their homesteads and buildings going up load back exactly")
+	# A version 7 save, from before knowledge and building: its bands know nothing new yet.
+	var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ,
+			FileAccess.COMPRESSION_ZSTD)
+	var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+	reader.close()
+	parts[0].version = 7
+	for layer: String in WorldSaves.TOWN_LAYERS_8.keys() + ["lessons"]:
+		parts[3].towns.erase(layer)
+	parts[3].erase("sites")
+	var writer := FileAccess.open_compressed(WorldSaves._path("version-7"), FileAccess.WRITE,
+			FileAccess.COMPRESSION_ZSTD)
+	for part: Variant in parts:
+		writer.store_var(part)
+	writer.close()
+	var seventh := WorldSaves.load_world("version-7")
+	if seventh != null:
+		WorldSimulation.prepare(seventh)
+	_check(seventh != null and seventh.towns.town_name == world.towns.town_name
+			and seventh.towns.known.size() == seventh.towns.culture.size() and seventh.towns.known.count(0) == seventh.towns.known.size()
+			and seventh.towns.lessons.size() == seventh.towns.culture.size() * Knowledge.Tech.size()
+			and seventh.towns.site_tile.is_empty(),
+			"saves from before knowledge and building still load, their bands knowing nothing new yet")
+	WorldSaves.delete("version-7")
+	_check(WorldSaves.list()[0].get("day") == 200, "the save list knows each world's date")
+	var first_id := world.save_id
+	WorldSaves.save(world)
+	_check(world.save_id == first_id and WorldSaves.list().size() == 1, "saving again replaces that world's save")
+	_check(WorldSaves.load_world("missing") == null, "a missing save loads as nothing")
+
+	# A version 1 save, from before vegetation, had a yes/no trees layer instead.
+	var trees := PackedByteArray()
+	trees.resize(world.terrain.size())
+	trees[0] = 1
+	var file := FileAccess.open_compressed(WorldSaves.directory.path_join("version-1.save"), FileAccess.WRITE,
+			FileAccess.COMPRESSION_ZSTD)
+	file.store_var({"version": 1, "name": "Old World", "saved_at": 0, "size": world.size, "seed": world.world_seed})
+	file.store_var({"terrain": world.terrain, "elevation": world.elevation, "fertility": world.fertility, "trees": trees})
+	file.close()
+	var old := WorldSaves.load_world("version-1")
+	_check(old != null and old.vegetation[0] == WorldData.Vegetation.TREES
+			and old.vegetation.count(WorldData.Vegetation.TREES) == 1
+			and old.vegetation.count(WorldData.Vegetation.GRASS) > 0, "saves from before vegetation still load")
+	# A version 2 save had vegetation, but no date, tree ages, lumber or food.
+	file = FileAccess.open_compressed(WorldSaves.directory.path_join("version-2.save"), FileAccess.WRITE,
+			FileAccess.COMPRESSION_ZSTD)
+	file.store_var({"version": 2, "name": "Older World", "saved_at": 0, "size": world.size, "seed": world.world_seed})
+	file.store_var({"terrain": world.terrain, "elevation": world.elevation, "fertility": world.fertility,
+			"vegetation": world.vegetation})
+	file.close()
+	var older := WorldSaves.load_world("version-2")
+	_check(old != null and old.day == 0 and old.plant_age[0] > 0 and old.natural_fertility == old.fertility
+			and older != null and older.vegetation == world.vegetation and older.day == 0
+			and older.wood[world.index_of(woods)] > 0.0, "saves from before the living land start it afresh")
+
+	WorldSaves.delete(world.save_id)
+	WorldSaves.delete("version-1")
+	WorldSaves.delete("version-2")
+	_check(WorldSaves.list().is_empty(), "deleting a save removes it")
+
+
+func _check_world_generation() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	var tiles := world.size.x * world.size.y
+	_check(world.size == WorldSettings.MAP_SIZES[WorldSettings.Size.SMALL] and world.terrain.size() == tiles
+			and world.elevation.size() == tiles and world.fertility.size() == tiles
+			and world.vegetation.size() == tiles, "world data covers every tile")
+
+	var normal := WorldSettings.Amount.NORMAL
+	_check_share(world.terrain.count(WorldData.Terrain.HILLS), tiles, WorldGenerator.HILLS_SHARES[normal], "hills")
+	_check_share(world.terrain.count(WorldData.Terrain.MOUNTAIN), tiles,
+			WorldGenerator.MOUNTAIN_SHARES[normal], "mountains")
+	_check_share(world.terrain.count(WorldData.Terrain.IMPASSABLE_MOUNTAIN), tiles,
+			WorldGenerator.IMPASSABLE_SHARES[normal], "impassable mountains")
+	var forest_range: Array = WorldGenerator.FOREST_SHARES[normal]
+	# Lone trees and ties in the woodland noise add a little on top of the forests.
+	_check_share(_tree_count(world), tiles, [forest_range[0], forest_range[1] + 0.03], "trees")
+	var shallow := world.terrain.count(WorldData.Terrain.SHALLOW_WATER)
+	var deep := world.terrain.count(WorldData.Terrain.DEEP_WATER)
+	var lake_range: Array = WorldGenerator.WATER_SHARES[normal]
+	# Rivers and ponds come on top of the lakes and seas.
+	_check_share(shallow + deep, tiles, [lake_range[0], lake_range[1] + 0.04], "water")
+	_check(shallow > 0 and deep > 0, "there is both shallow and deep water")
+	_check(_river_tiles(world) > 20, "rivers run across the land")
+
+	var bare_ground := [WorldData.Terrain.IMPASSABLE_MOUNTAIN, WorldData.Terrain.SHALLOW_WATER,
+			WorldData.Terrain.DEEP_WATER, WorldData.Terrain.SAND, WorldData.Terrain.DIRT, WorldData.Terrain.GRAVEL]
+	var shores := [WorldData.Terrain.SAND, WorldData.Terrain.DIRT, WorldData.Terrain.GRAVEL]
+	var plants_on_bare_ground := 0
+	var shores_away_from_water := 0
+	var walkable_matches_terrain := true
+	for i in tiles:
+		var ground := world.terrain[i]
+		var cell := world.cell_of(i)
+		if ground in bare_ground and world.vegetation[i] != WorldData.Vegetation.NONE:
+			plants_on_bare_ground += 1
+		if ground in shores and not _water_within(world, cell, 2):
+			shores_away_from_water += 1
+		var blocked := ground == WorldData.Terrain.IMPASSABLE_MOUNTAIN or ground == WorldData.Terrain.DEEP_WATER
+		if world.is_walkable(cell) == blocked:
+			walkable_matches_terrain = false
+	_check(plants_on_bare_ground == 0, "nothing grows in water, on sand, dirt or gravel, or on impassable mountains")
+	_check(walkable_matches_terrain, "only impassable mountains and deep water can't be walked")
+	var costs := WorldData.WALK_COSTS
+	_check(costs[WorldData.Terrain.SHALLOW_WATER] > costs[WorldData.Terrain.GRASS]
+			and costs[WorldData.Terrain.DEEP_WATER] == INF, "shallow water slows walkers and deep water stops them")
+
+	var sand := world.terrain.count(WorldData.Terrain.SAND)
+	var dirt := world.terrain.count(WorldData.Terrain.DIRT)
+	var gravel := world.terrain.count(WorldData.Terrain.GRAVEL)
+	_check(sand > 0 and dirt > 0 and gravel > 0 and shores_away_from_water == 0,
+			"sand, dirt and gravel line the water and are found nowhere else (%d, %d, %d tiles)" % [sand, dirt, gravel])
+	var vegetation := world.vegetation
+	_check(vegetation.count(WorldData.Vegetation.GRASS) > tiles / 3.0 and vegetation.count(WorldData.Vegetation.TALL_GRASS) > 0
+			and vegetation.count(WorldData.Vegetation.FLOWERS) > 0, "grassland has short grass, tall grass and flowers")
+	var leafy := _average_elevation(world, WorldData.Vegetation.TREES)
+	var pines := _average_elevation(world, WorldData.Vegetation.PINES)
+	_check(vegetation.count(WorldData.Vegetation.PINES) > 0 and pines > leafy,
+			"pines grow on higher ground than leafy trees (%.2f vs %.2f)" % [pines, leafy])
+
+	var fertility := Array(world.fertility)
+	var lowest: float = fertility.min()
+	var highest: float = fertility.max()
+	_check(lowest >= 0.0 and highest <= 1.0 and highest - lowest > 0.2,
+			"fertility varies within 0..1 (got %.2f..%.2f)" % [lowest, highest])
+	var by_water := _average_grass_fertility(world, true)
+	var inland := _average_grass_fertility(world, false)
+	_check(by_water > inland, "grass beside water is more fertile (%.2f vs %.2f)" % [by_water, inland])
+
+	var tree_sizes := [0, 0, 0, 0]
+	var lumber_matches_age := true
+	for i in tiles:
+		if Plants.is_tree(world.vegetation[i]):
+			tree_sizes[WorldSimulation.tree_size(world.plant_age[i])] += 1
+			lumber_matches_age = lumber_matches_age \
+					and (world.wood[i] > 0.0) == (world.plant_age[i] >= WorldSimulation.SAPLING_YEARS)
+	_check(not tree_sizes.has(0) and lumber_matches_age,
+			"forests start with seedlings, young, mature and old trees, with lumber to match %s" % [tree_sizes])
+	var food_kinds := 0
+	var food_off_grassland := 0
+	for plants in Plants.FOOD:
+		food_kinds += 1 if vegetation.count(plants) > 0 else 0
+	for i in tiles:
+		if Plants.is_food_plant(vegetation[i]) and world.terrain[i] != WorldData.Terrain.GRASS:
+			food_off_grassland += 1
+	_check(food_kinds == Plants.FOOD.size() and food_off_grassland == 0,
+			"wild wheat, beans, vegetables and berry bushes grow on the grassland")
+	_check(world.day == 0 and world.food.count(0.0) == tiles and world.natural_fertility == world.fertility,
+			"a new world starts on the first day of spring, with nothing ripe yet and the soil at rest")
+
+	var connected := true
+	var mostly_connected := true
+	for seed_value in [1234, 1, 2, 3]:
+		var mountainous := _settings(seed_value)
+		mountainous.mountains = WorldSettings.Amount.MANY
+		mountainous.water = WorldSettings.Amount.NONE
+		connected = connected and _count_regions(WorldGenerator.generate(mountainous)) == 1
+		mountainous.water = WorldSettings.Amount.MANY
+		mostly_connected = mostly_connected and _largest_region_share(WorldGenerator.generate(mountainous)) > 0.98
+	_check(connected, "with no water, mountain passes join all the land into one area")
+	_check(mostly_connected, "with lots of water, fords keep nearly all land reachable on foot")
+
+	var bare_settings := _settings(1234)
+	bare_settings.mountains = WorldSettings.Amount.NONE
+	bare_settings.hills = WorldSettings.Amount.NONE
+	bare_settings.forests = WorldSettings.Amount.NONE
+	bare_settings.water = WorldSettings.Amount.NONE
+	var bare := WorldGenerator.generate(bare_settings)
+	_check(bare.terrain.count(WorldData.Terrain.GRASS) == tiles and _tree_count(bare) == 0,
+			"with no mountains, hills, forests or water the world is open grass")
+	var forested_settings := _settings(1234)
+	forested_settings.forests = WorldSettings.Amount.MANY
+	var forested := WorldGenerator.generate(forested_settings)
+	_check(forested.terrain == world.terrain and _tree_count(forested) > _tree_count(world),
+			"more forests add trees without changing the land")
+
+	var again := WorldGenerator.generate(_settings(1234))
+	_check(again.elevation == world.elevation and again.terrain == world.terrain
+			and again.vegetation == world.vegetation and again.fertility == world.fertility
+			and again.plant_age == world.plant_age and again.wood == world.wood,
+			"the same settings give the same world")
+	_check(WorldGenerator.generate(_settings(4321)).terrain != world.terrain, "another seed gives another world")
+	_check(WorldSettings.seed_from_text(" 42 ") == 42
+			and WorldSettings.seed_from_text("river valley") == WorldSettings.seed_from_text("river valley")
+			and WorldSettings.seed_from_text("river valley") != WorldSettings.seed_from_text("river valleys"),
+			"seeds can be numbers or any text")
+
+
+## The wild animals: where they start, what they do to the land, and how their numbers
+## hold up over the years.
+func _check_wildlife() -> void:
+	var year := WorldData.DAYS_PER_YEAR
+	var meadows := [WorldData.Vegetation.GRASS, WorldData.Vegetation.TALL_GRASS, WorldData.Vegetation.FLOWERS]
+
+	# A real world over three years.
+	var small := _settings(99)
+	small.size = WorldSettings.Size.SMALL
+	var world := WorldGenerator.generate(small)
+	var wildlife := world.wildlife
+	var start := wildlife.counts.duplicate()
+	_check(not start.has(0), "a new world has deer, rabbits, chickens, cattle, horses and wolves (%s)" % [start])
+	var pack_sizes := []
+	var with_pairs := true
+	for group in wildlife.herd_species.size():
+		if wildlife.herd_species[group] != Species.Kind.WOLF:
+			continue
+		pack_sizes.append(wildlife.herd_size[group])
+		var grown := [0, 0]  # Females, males.
+		for i in wildlife.slot_count():
+			if wildlife.species[i] == Species.Kind.WOLF and wildlife.herd[i] == group and not wildlife.is_young(i, world.day):
+				grown[wildlife.male[i]] += 1
+		with_pairs = with_pairs and grown[0] > 0 and grown[1] > 0
+	_check(not pack_sizes.is_empty() and pack_sizes.min() >= 5 and pack_sizes.max() <= 9 and with_pairs,
+			"wolf packs start with five to nine wolves, a grown male and female among them (%s)" % [pack_sizes])
+	WorldSimulation.advance_days(world, 3 * year)
+	wildlife.changed.clear()
+	var on_their_ground := true
+	var with_their_herd := true
+	for i in wildlife.slot_count():
+		var kind := wildlife.species[i]
+		if kind == Species.NONE:
+			continue
+		on_their_ground = on_their_ground and Species.can_enter(kind, world.terrain[wildlife.tile[i]])
+		if not Species.ANCHORED[kind]:
+			var group := wildlife.herd[i]
+			var reach := Species.RANGE[kind] + floori(wildlife.herd_size[group] / 5.0) + 3
+			with_their_herd = with_their_herd and HexGrid.distance(world.cell_of(wildlife.tile[i]),
+					world.cell_of(wildlife.tile[wildlife.herd_leader[group]])) <= reach
+	var kinds_left := 0
+	var within_means := true
+	for kind: int in Species.Kind.values():
+		kinds_left += 1 if wildlife.counts[kind] > 0 else 0
+		within_means = within_means and wildlife.counts[kind] <= wildlife.supported[kind] * 1.25
+	_check(on_their_ground, "animals keep to ground their kind can walk on")
+	_check(with_their_herd, "herds and bands keep together with their leaders")
+	_check(kinds_left >= 4 and within_means,
+			"after three years the animals live on, as many as the land supports (%s of %s)" % [wildlife.counts, wildlife.supported])
+	var again := WorldGenerator.generate(small)
+	WorldSimulation.advance_days(again, 3 * year)
+	_check(again.wildlife.species == wildlife.species and again.wildlife.tile == wildlife.tile
+			and again.wildlife.energy == wildlife.energy, "the animals of a world always live the same lives")
+	# The game spreads each day's work over the frames it takes; that mustn't change what
+	# happens.
+	WorldSimulation.advance_days(world, 40)
+	var end_day := again.day + 40
+	while again.day < end_day - 1:
+		WorldSimulation.advance(again, 0.37)
+	WorldSimulation.advance_day(again)
+	_check(again.day == world.day and again.vegetation == world.vegetation and again.wildlife.tile == world.wildlife.tile
+			and again.wildlife.energy == world.wildlife.energy and again.wildlife.species == world.wildlife.species
+			and again.people.tile == world.people.tile and again.towns.food == world.towns.food,
+			"a day's work spread over several frames gives the same world as whole days")
+
+	# Wolves hold on over the years rather than dying out (seed 1234 has had the most
+	# trouble keeping them).
+	var wolf_land := WorldGenerator.generate(_settings(1234))
+	var fewest_wolves := wolf_land.wildlife.counts[Species.Kind.WOLF]
+	for y in 10:
+		WorldSimulation.advance_days(wolf_land, year)
+		wolf_land.wildlife.changed.clear()
+		wolf_land.changed_tiles.clear()
+		fewest_wolves = mini(fewest_wolves, wolf_land.wildlife.counts[Species.Kind.WOLF])
+	_check(fewest_wolves > 0, "wolves live on for ten years on a small map (%d at the fewest, at year ends)" % fewest_wolves)
+
+	# Cattle graze tall grass down to short grass, and stay well fed doing it.
+	var pasture := _plot(WorldData.Vegetation.TALL_GRASS, 0.8, Vector2i(10, 10))
+	pasture.wildlife.add_group(pasture, Species.Kind.COW, 55, 8)
+	WorldSimulation.advance_days(pasture, 45)
+	var fed := 0.0
+	for i in pasture.wildlife.slot_count():
+		fed += pasture.wildlife.energy[i] / pasture.wildlife.slot_count()
+	_check(_smallest(pasture.forage) < 0.5 and pasture.vegetation.count(WorldData.Vegetation.GRASS) > 0 and fed > 0.5,
+			"grazing cattle eat tall grass down to short grass, and stay well fed (%.2f)" % fed)
+
+	# Deer raid ripe crops, and browse seedlings.
+	var farm := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(6, 6))
+	for i in farm.terrain.size():
+		WorldSimulation.sow_crop(farm, farm.cell_of(i), WorldData.Vegetation.WHEAT)
+	_advance_to(farm, 6 * WorldData.DAYS_PER_MONTH)
+	var harvest := _total(farm.food)
+	farm.wildlife.add_group(farm, Species.Kind.DEER, 14, 6)
+	_advance_to(farm, 6 * WorldData.DAYS_PER_MONTH + 15)
+	_check(_total(farm.food) < harvest - 1.0, "deer raid ripe crops (%.0f grain left of %.0f)" % [_total(farm.food), harvest])
+	var thicket := _plot(WorldData.Vegetation.TREES, 0.8)
+	thicket.wildlife.add_group(thicket, Species.Kind.DEER, 27, 8)
+	WorldSimulation.advance_days(thicket, year)
+	var browsed := 0
+	for plants in thicket.vegetation:
+		browsed += 1 if plants in meadows else 0
+	_check(browsed > 5, "browsing deer kill seedlings, holding back young woods (%d of 64 tiles cleared)" % browsed)
+
+	# Rabbits breed in spring and summer.
+	var warren := _plot(WorldData.Vegetation.TALL_GRASS, 0.8, Vector2i(12, 12))
+	_advance_to(warren, WorldData.DAYS_PER_MONTH)
+	warren.wildlife.add_group(warren, Species.Kind.RABBIT, 78, 6)
+	warren.wildlife.supported[Species.Kind.RABBIT] = 100  # Room for many more than such a small plot holds.
+	_advance_to(warren, 6 * WorldData.DAYS_PER_MONTH)
+	var kits := 0
+	for i in warren.wildlife.slot_count():
+		if warren.wildlife.species[i] == Species.Kind.RABBIT and warren.wildlife.is_young(i, warren.day):
+			kits += 1
+	_check(kits > 0, "rabbits breed in spring and summer (%d young)" % kits)
+
+	# Old animals die of old age.
+	var meadow := _plot(WorldData.Vegetation.GRASS, 0.8)
+	meadow.wildlife.add_group(meadow, Species.Kind.HORSE, 27, 6)
+	for i in meadow.wildlife.slot_count():
+		meadow.wildlife.born[i] = -40 * year
+	WorldSimulation.advance_days(meadow, year)
+	var old_age := meadow.wildlife.deaths[Species.Kind.HORSE * Wildlife.Death.size() + Wildlife.Death.OLD_AGE]
+	_check(meadow.wildlife.counts[Species.Kind.HORSE] == 0 and old_age == 6, "old animals die of old age")
+
+	# Wolves: a hungry pack hunts deer down and is fed by the kill.
+	var range_land := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(30, 20))
+	range_land.wildlife.add_group(range_land, Species.Kind.WOLF, range_land.index_of(Vector2i(5, 10)), 5)
+	range_land.wildlife.add_group(range_land, Species.Kind.DEER, range_land.index_of(Vector2i(15, 10)), 8)
+	var pack := range_land.wildlife.herd[0]
+	for i in range_land.wildlife.slot_count():
+		if range_land.wildlife.species[i] == Species.Kind.WOLF:
+			range_land.wildlife.energy[i] = 0.4
+	WorldSimulation.advance_days(range_land, 60)
+	var kills := range_land.wildlife.deaths[Species.Kind.DEER * Wildlife.Death.size() + Wildlife.Death.KILLED]
+	var pack_fed := 0.0
+	for i in range_land.wildlife.slot_count():
+		if range_land.wildlife.species[i] == Species.Kind.WOLF:
+			pack_fed = maxf(pack_fed, range_land.wildlife.energy[i])
+	_check(kills > 0 and pack_fed > 0.5 and range_land.wildlife.herd_size[pack] > 0,
+			"a hungry wolf pack hunts deer down and the kill feeds it (%d killed)" % kills)
+
+	# Deer run from wolves close by.
+	var glade := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(20, 12))
+	glade.wildlife.add_group(glade, Species.Kind.DEER, glade.index_of(Vector2i(10, 6)), 1)
+	glade.wildlife.add_group(glade, Species.Kind.WOLF, glade.index_of(Vector2i(8, 6)), 1)
+	for i in glade.wildlife.slot_count():
+		glade.wildlife.energy[i] = 1.0  # A wolf that isn't hunting still frightens them.
+	var deer := glade.wildlife.species.find(Species.Kind.DEER)
+	var wolf := glade.wildlife.species.find(Species.Kind.WOLF)
+	var apart := HexGrid.distance(glade.cell_of(glade.wildlife.tile[deer]), glade.cell_of(glade.wildlife.tile[wolf]))
+	WorldSimulation.advance_days(glade, Wildlife.TURN_DAYS)
+	var later := HexGrid.distance(glade.cell_of(glade.wildlife.tile[deer]), glade.cell_of(glade.wildlife.tile[wolf]))
+	_check(later > apart, "deer run from wolves close by (%d tiles apart, then %d)" % [apart, later])
+
+	# Wolves without prey starve.
+	var empty := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(12, 12))
+	empty.wildlife.add_group(empty, Species.Kind.WOLF, 78, 4)
+	WorldSimulation.advance_days(empty, year)
+	_check(empty.wildlife.counts[Species.Kind.WOLF] == 0
+			and empty.wildlife.deaths[Species.Kind.WOLF * Wildlife.Death.size() + Wildlife.Death.STARVED] > 0,
+			"wolves with nothing to hunt starve")
+
+	# Only one she-wolf in a pack has pups, once a year in spring.
+	var den_land := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(12, 12))
+	_advance_to(den_land, WorldData.DAYS_PER_MONTH - 1)
+	den_land.wildlife.add_group(den_land, Species.Kind.WOLF, 78, 2)
+	den_land.wildlife.supported[Species.Kind.WOLF] = 100
+	for i in den_land.wildlife.slot_count():
+		den_land.wildlife.male[i] = 0
+		den_land.wildlife.born[i] = den_land.day - 3 * year
+		den_land.wildlife.energy[i] = 1.0
+	_advance_to(den_land, 3 * WorldData.DAYS_PER_MONTH + 1)
+	var pups := 0
+	var mothers := {}  # Pack: how many she-wolves in it had pups. A big pack may have split.
+	for i in den_land.wildlife.slot_count():
+		if den_land.wildlife.species[i] != Species.Kind.WOLF:
+			continue
+		if den_land.wildlife.is_young(i, den_land.day):
+			pups += 1
+		if den_land.wildlife.litters[i] > 0:
+			mothers[den_land.wildlife.herd[i]] = mothers.get(den_land.wildlife.herd[i], 0) + 1
+	_check(pups >= Species.LITTER_MIN[Species.Kind.WOLF] and not mothers.is_empty() and mothers.values().max() == 1,
+			"only one she-wolf in a pack has pups in spring (%d pups, mothers by pack %s)" % [pups, mothers.values()])
+
+	# A world that had no wolves can have some added, as when loading a save from before them.
+	var wolfless := WorldGenerator.generate(small)
+	for i in wolfless.wildlife.slot_count():
+		if wolfless.wildlife.species[i] == Species.Kind.WOLF:
+			wolfless.wildlife.species[i] = Species.NONE
+	wolfless.wildlife.populate_kind(wolfless, Species.Kind.WOLF)
+	_check(wolfless.wildlife.counts[Species.Kind.WOLF] > 0, "wolves can be added to a world that has none")
+
+	# A thirsty herd heads for water.
+	var shore := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(24, 6))
+	for y in shore.size.y:
+		shore.terrain[shore.index_of(Vector2i(0, y))] = WorldData.Terrain.SHALLOW_WATER
+	shore.wildlife.add_group(shore, Species.Kind.COW, shore.index_of(Vector2i(20, 3)), 5)
+	var herd := shore.wildlife.herd[0]
+	for i in shore.wildlife.slot_count():
+		shore.wildlife.thirst[i] = 60
+	WorldSimulation.advance_days(shore, 60)
+	var leader := shore.wildlife.herd_leader[herd]
+	_check(shore.wildlife.water_distance[shore.wildlife.tile[leader]] <= 3, "a thirsty herd's leader takes it to water")
+
+
+## The living land, tried on small made-up plots where every number is known.
+func _check_simulation() -> void:
+	var year := WorldData.DAYS_PER_YEAR
+	var month := WorldData.DAYS_PER_MONTH
+	var trees := WorldData.Vegetation.TREES
+	var wheat := WorldData.Vegetation.WHEAT
+	var meadows := [WorldData.Vegetation.GRASS, WorldData.Vegetation.TALL_GRASS, WorldData.Vegetation.FLOWERS]
+
+	# Trees: lumber grows with age, old trees die, and seedlings fill the gaps.
+	var forest := _plot(trees, 0.8)
+	var young := WorldSimulation.wood_capacity(forest, 0, 10)
+	var grown := WorldSimulation.wood_capacity(forest, 0, 60)
+	_check(WorldSimulation.wood_capacity(forest, 0, WorldSimulation.SAPLING_YEARS - 1) == 0.0 and young > 0.0
+			and grown > young * 2.0 and grown < Plants.TREES[trees].max_wood,
+			"saplings have no lumber, and trees hold more as they grow (%.1f logs at 10 years, %.1f at 60)" % [young, grown])
+	forest.plant_age.fill(WorldSimulation.SAPLING_YEARS)
+	WorldSimulation.advance_days(forest, 10 * year)
+	var aged := forest.plant_age.count(WorldSimulation.SAPLING_YEARS + 10)
+	_check(aged > forest.plant_age.size() * 0.9 and _average(forest.wood) > 5.0,
+			"trees age a year at a time and put on wood (%.1f logs after ten years)" % _average(forest.wood))
+
+	var old := _plot(trees, 0.6, Vector2i(12, 12))
+	old.plant_age.fill(150)
+	old.wood.fill(20.0)
+	WorldSimulation.advance_days(old, 5 * year)
+	var saplings := 0
+	var opened := 0
+	for i in old.vegetation.size():
+		if old.vegetation[i] == trees and old.plant_age[i] < WorldSimulation.SAPLING_YEARS:
+			saplings += 1
+		elif old.vegetation[i] in meadows:
+			opened += 1
+	_check(saplings + opened == old.vegetation.size() and saplings > 0 and opened > 0,
+			"old trees die, and young trees (%d) or meadows (%d) take their place" % [saplings, opened])
+
+	var gappy := _plot(trees, 0.9, Vector2i(12, 12))
+	gappy.plant_age.fill(30)
+	for i in gappy.vegetation.size():
+		var cell := gappy.cell_of(i)
+		if (cell.x + cell.y) % 2 == 1:
+			gappy.vegetation[i] = WorldData.Vegetation.GRASS
+	var trees_before := _tree_count(gappy)
+	WorldSimulation.advance_days(gappy, 10 * year)
+	_check(_tree_count(gappy) > trees_before + 5,
+			"seedlings fill the gaps between trees (%d to %d tiles of trees)" % [trees_before, _tree_count(gappy)])
+
+	# Lumber.
+	var woodlot := _plot(trees, 0.8, Vector2i(2, 1))
+	woodlot.plant_age.fill(40)
+	woodlot.wood.fill(30.0)
+	woodlot.plant_age[1] = 2
+	woodlot.wood[1] = 0.0
+	var cut := WorldSimulation.take_wood(woodlot, Vector2i(0, 0), 10.0)
+	var thinned := woodlot.vegetation[0] == trees and woodlot.wood[0] == 20.0
+	var felled := WorldSimulation.take_wood(woodlot, Vector2i(0, 0), 100.0)
+	_check(cut == 10.0 and thinned and felled == 20.0 and woodlot.vegetation[0] in meadows and woodlot.wood[0] == 0.0
+			and WorldSimulation.take_wood(woodlot, Vector2i(1, 0), 10.0) == 0.0,
+			"cutting lumber leaves fewer logs, cutting the last fells the trees, and saplings have none to give")
+	var coppice := _plot(trees, 0.8, Vector2i(1, 1))
+	coppice.plant_age.fill(40)
+	coppice.wood.fill(30.0)
+	var coppiced := WorldSimulation.take_wood(coppice, Vector2i(0, 0), 100.0, true)
+	var stools := coppice.vegetation[0] == trees and coppice.plant_age[0] == 40 and coppice.wood[0] == 0.0
+	WorldSimulation.advance_days(coppice, year)
+	_check(coppiced == 30.0 and stools and coppice.wood[0] >= 3.0,
+			"coppiced woods sprout again from their stumps, and grow back wood within a year (%.1f logs)" % coppice.wood[0])
+
+	# Wild food ripens in its season, can be gathered, and is gone once the season is over.
+	var ripe: Array = Plants.FOOD[wheat].ripe
+	var wild := _plot(wheat, 0.8, Vector2i(4, 4))
+	_advance_to(wild, ripe[0] * month)
+	var before_season := _total(wild.food)
+	_advance_to(wild, (ripe[0] + 1) * month)
+	var in_season := _smallest(wild.food)
+	var picked := WorldSimulation.take_food(wild, Vector2i(1, 1), 1.0)
+	var rest := WorldSimulation.take_food(wild, Vector2i(1, 1), 100.0)
+	_check(picked == 1.0 and is_equal_approx(rest, in_season - 1.0) and wild.food[wild.index_of(Vector2i(1, 1))] == 0.0,
+			"gathering takes food from a plant until there is none left")
+	# As if the world were saved and loaded again part-way through the month.
+	_advance_to(wild, (ripe[0] + 1) * month + 5)
+	wild.seasonal_mask = PackedByteArray()
+	_advance_to(wild, (ripe[0] + 2) * month + 20)
+	_check(wild.food[wild.index_of(Vector2i(1, 1))] == 0.0 and _smallest(wild.food) == 0.0
+			and wild.food.count(0.0) == 1, "gathered plants stay bare until next year, even after loading a save")
+	_advance_to(wild, (ripe[1] + 2) * month)
+	var after_season := _total(wild.food)
+	_advance_to(wild, year + (ripe[0] + 1) * month)
+	_check(before_season == 0.0 and in_season > 1.0 and after_season == 0.0 and _smallest(wild.food) > 1.0,
+			"wild wheat ripens in late summer, is gone after autumn, and ripens again the next year")
+
+	# Crops yield far more than wild plants, and every harvest wears the soil, three times
+	# as fast without crop rotation. Beans put some back.
+	var fields := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(3, 1))
+	fields.last_crop[0] = wheat
+	fields.last_crop[1] = WorldData.Vegetation.BEANS
+	var sown := WorldSimulation.sow_crop(fields, Vector2i(0, 0), wheat) \
+			and WorldSimulation.sow_crop(fields, Vector2i(1, 0), wheat) \
+			and WorldSimulation.sow_crop(fields, Vector2i(2, 0), WorldData.Vegetation.BEANS)
+	_check(sown and fields.terrain.count(WorldData.Terrain.FARMLAND) == 3, "crops can be sown on grassland, which becomes farmland")
+	_check(not WorldSimulation.sow_crop(_plot(trees, 0.8, Vector2i(1, 1)), Vector2i.ZERO, wheat)
+			and not WorldSimulation.sow_crop(fields, Vector2i.ZERO, WorldData.Vegetation.BERRIES),
+			"crops can't be sown among trees, and berry bushes can't be sown at all")
+	_advance_to(fields, (ripe[0] + 1) * month)
+	var wheat_after_wheat := WorldSimulation.harvest_crop(fields, Vector2i(0, 0))
+	var wheat_after_beans := WorldSimulation.harvest_crop(fields, Vector2i(1, 0))
+	var beans := WorldSimulation.harvest_crop(fields, Vector2i(2, 0))
+	_check(wheat_after_wheat > in_season * 2.0 and is_equal_approx(wheat_after_wheat, wheat_after_beans) and beans > 0.0,
+			"a crop yields far more than the same plant growing wild (%.1f grain vs %.1f)" % [wheat_after_beans, in_season])
+	var monoculture_loss := 0.8 - fields.fertility[0]
+	var rotated_loss := 0.8 - fields.fertility[1]
+	_check(rotated_loss > 0.0 and is_equal_approx(monoculture_loss, rotated_loss * WorldSimulation.NO_ROTATION_PENALTY)
+			and fields.fertility[2] > 0.8,
+			"harvests wear the soil down (%.2f), three times as fast without rotation (%.2f), and beans restore it"
+			% [rotated_loss, monoculture_loss])
+	_check(fields.vegetation.count(WorldData.Vegetation.NONE) == 3 and fields.last_crop[0] == wheat
+			and WorldSimulation.harvest_crop(fields, Vector2i(0, 0)) == 0.0,
+			"a harvest clears the field and is remembered for crop rotation")
+
+	var late := _plot(WorldData.Vegetation.GRASS, 0.8, Vector2i(2, 1))
+	WorldSimulation.sow_crop(late, Vector2i(0, 0), wheat)
+	_advance_to(late, (ripe[1] + 1) * month)
+	WorldSimulation.sow_crop(late, Vector2i(1, 0), wheat)
+	_advance_to(late, (ripe[1] + 2) * month)
+	var spoiled := late.vegetation[0] == WorldData.Vegetation.NONE and late.terrain[0] == WorldData.Terrain.FARMLAND
+	var waiting := late.vegetation[1] == wheat and late.food[1] == 0.0
+	_advance_to(late, year + (ripe[0] + 1) * month)
+	_check(spoiled and waiting and late.food[1] > 0.0,
+			"a crop nobody harvests spoils, and one sown after its season ripens the next year")
+
+	# Worn-out soil rests while nothing grows on it, but not under a crop.
+	var worn := _plot(WorldData.Vegetation.NONE, 0.3, Vector2i(2, 1))
+	worn.terrain.fill(WorldData.Terrain.FARMLAND)
+	worn.natural_fertility.fill(0.8)
+	WorldSimulation.sow_crop(worn, Vector2i(1, 0), wheat)
+	_advance_to(worn, (ripe[0] - 1) * month)
+	var under_crop := worn.fertility[1]
+	_advance_to(worn, 5 * year)
+	_check(is_equal_approx(under_crop, 0.3) and worn.fertility[0] > 0.6 and worn.fertility[0] <= 0.8,
+			"soil left fallow recovers (30%% to %d%% in five years), but not under a crop" % roundi(worn.fertility[0] * 100.0))
+
+	# A real world, twice: it always unfolds the same way.
+	var small := _settings(77)
+	small.size = WorldSettings.Size.SMALL
+	var first := WorldGenerator.generate(small)
+	var second := WorldGenerator.generate(small)
+	var started := Time.get_ticks_usec()
+	WorldSimulation.advance_days(first, 2 * year)
+	var day_ms := (Time.get_ticks_usec() - started) / 1000.0 / (2 * year)
+	WorldSimulation.advance_days(second, 2 * year)
+	_check(first.vegetation == second.vegetation and first.plant_age == second.plant_age and first.wood == second.wood
+			and first.food == second.food and first.fertility == second.fertility,
+			"the same world always unfolds the same way (a day takes %.2f ms on a small map)" % day_ms)
+
+
+## Whether the chronicle has an entry of `kind` about town `t`.
+func _chronicled(world: WorldData, kind: Chronicle.Kind, t: int) -> bool:
+	for k in world.chronicle.size():
+		if world.chronicle.kinds[k] == kind and world.chronicle.towns[k] == t:
+			return true
+	return false
+
+
+func _check_share(count: int, tiles: int, share_range: Array, label: String) -> void:
+	var share := count / float(tiles)
+	var low: float = share_range[0]
+	var high: float = share_range[1]
+	# Half a percent of slack for passes cut through ridges and ties at the boundaries.
+	_check(share >= low - 0.005 and share <= high + 0.005,
+			"%s cover %.1f%% (expected %.1f–%.1f%%)" % [label, share * 100.0, low * 100.0, high * 100.0])
+
+
+## A small plot of grassland, all growing `plants`, with soil at the given fertility (which
+## is also its natural fertility). Trees on it are seedlings with no lumber yet.
+func _plot(plants: int, fertility: float, plot_size := Vector2i(8, 8)) -> WorldData:
+	var plot := WorldData.new(plot_size, 99)
+	plot.terrain.fill(WorldData.Terrain.GRASS)
+	plot.elevation.fill(0.3)
+	plot.vegetation.fill(plants)
+	plot.fertility.fill(fertility)
+	plot.natural_fertility.fill(fertility)
+	return plot
+
+
+func _advance_to(world: WorldData, day: int) -> void:
+	WorldSimulation.advance_days(world, day - world.day)
+
+
+func _total(values: PackedFloat32Array) -> float:
+	var total := 0.0
+	for value in values:
+		total += value
+	return total
+
+
+func _average(values: PackedFloat32Array) -> float:
+	return _total(values) / maxi(values.size(), 1)
+
+
+func _smallest(values: PackedFloat32Array) -> float:
+	return Array(values).min()
+
+
+func _tree_count(world: WorldData) -> int:
+	return world.vegetation.count(WorldData.Vegetation.TREES) + world.vegetation.count(WorldData.Vegetation.PINES)
+
+
+func _average_elevation(world: WorldData, plants: WorldData.Vegetation) -> float:
+	var total := 0.0
+	var count := 0
+	for i in world.vegetation.size():
+		if world.vegetation[i] == plants:
+			total += world.elevation[i]
+			count += 1
+	return total / maxi(count, 1)
+
+
+## Whether there is water within `distance` steps of `cell`.
+func _water_within(world: WorldData, cell: Vector2i, distance: int) -> bool:
+	for dy in range(-distance, distance + 1):
+		for dx in range(-distance - 1, distance + 2):
+			var near := cell + Vector2i(dx, dy)
+			if world.has_cell(near) and HexGrid.distance(cell, near) <= distance and world.is_water(near):
+				return true
+	return false
+
+
+## Small worlds keep the test quick.
+func _settings(seed_value: int) -> WorldSettings:
+	var settings := WorldSettings.new()
+	settings.world_seed = seed_value
+	settings.size = WorldSettings.Size.SMALL
+	return settings
+
+
+func _count_regions(world: WorldData) -> int:
+	return _region_sizes(world).size()
+
+
+## Share of walkable tiles in the largest area you can walk around in.
+func _largest_region_share(world: WorldData) -> float:
+	var sizes := _region_sizes(world)
+	var total := 0
+	for region_size in sizes:
+		total += region_size
+	return sizes.max() / float(total)
+
+
+## Sizes of the separate walkable areas, moving from tile to neighbouring tile.
+func _region_sizes(world: WorldData) -> Array[int]:
+	var seen := PackedByteArray()
+	seen.resize(world.terrain.size())
+	var sizes: Array[int] = []
+	for start in world.terrain.size():
+		if seen[start] or not world.is_walkable(world.cell_of(start)):
+			continue
+		var region_size := 0
+		seen[start] = 1
+		var stack := PackedInt32Array([start])
+		while not stack.is_empty():
+			var i := stack[-1]
+			stack.resize(stack.size() - 1)
+			region_size += 1
+			for next in world.neighbours(i):
+				if not seen[next] and world.is_walkable(world.cell_of(next)):
+					seen[next] = 1
+					stack.append(next)
+		sizes.append(region_size)
+	return sizes
+
+
+## Stretches of river: water tiles with land on two opposite sides and water on at least
+## two others.
+func _river_tiles(world: WorldData) -> int:
+	var count := 0
+	for i in world.terrain.size():
+		var cell := world.cell_of(i)
+		if not world.is_water(cell) or cell.x == 0 or cell.y == 0 \
+				or cell.x == world.size.x - 1 or cell.y == world.size.y - 1:
+			continue
+		var water: Array[bool] = []
+		for direction in HexGrid.Direction.size():
+			water.append(world.is_water(HexGrid.neighbour(cell, direction)))
+		for axis in 3:
+			if not water[axis] and not water[axis + 3] and water.count(true) >= 2:
+				count += 1
+				break
+	return count
+
+
+## Average fertility of grass tiles next to water (`by_water`) or not next to it.
+func _average_grass_fertility(world: WorldData, by_water: bool) -> float:
+	var total := 0.0
+	var count := 0
+	for i in world.terrain.size():
+		if world.terrain[i] != WorldData.Terrain.GRASS:
+			continue
+		var beside_water := false
+		for next in world.neighbours(i):
+			if world.is_water(world.cell_of(next)):
+				beside_water = true
+		if beside_water == by_water:
+			total += world.fertility[i]
+			count += 1
+	return total / maxi(count, 1)
+
+
+## Waits until the scene at `path` is current (and is not `previous`), or gives up.
+## Waits for the scene at `path` to replace `previous`, and for a world scene to finish
+## making or loading its world.
+func _wait_for_scene(path: String, previous: Node = null) -> Node:
+	for i in 120:
+		await get_tree().process_frame
+		var scene := get_tree().current_scene
+		if scene != null and scene != previous and scene.scene_file_path == path:
+			if scene is World and not scene.is_loaded():
+				await scene.loaded
+			return scene
+	return null
+
+
+func _press(action: StringName) -> void:
+	for pressed in [true, false]:
+		var event := InputEventAction.new()
+		event.action = action
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+
+
+func _remove_test_files() -> void:
+	if FileAccess.file_exists(TEST_SETTINGS):
+		DirAccess.remove_absolute(TEST_SETTINGS)
+	for summary in WorldSaves.list():
+		WorldSaves.delete(summary.id)
+	if DirAccess.dir_exists_absolute(TEST_SAVES):
+		DirAccess.remove_absolute(TEST_SAVES)
+
+
+func _check(ok: bool, description: String) -> bool:
+	print("  %s  %s" % ["ok  " if ok else "FAIL", description])
+	if not ok:
+		_failures.append(description)
+	return ok
+
+
+func _finish(error := "") -> void:
+	if _finished:
+		return
+	_finished = true
+	get_tree().paused = false
+	_remove_test_files()
+	if error:
+		_failures.append(error)
+	if _failures.is_empty():
+		print("Smoke test passed.")
+		get_tree().quit(0)
+	else:
+		printerr("Smoke test failed: %s" % ", ".join(_failures))
+		get_tree().quit(1)

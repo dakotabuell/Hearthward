@@ -1,0 +1,18 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Exported builds
+/build/
+
+# The native core's build folders (native/build.sh); its libraries go to bin/. CI builds the
+# Linux and Windows ones; only the macOS ones, built on a Mac, are committed.
+/native/build/
+/bin/*.so
+/bin/*.dll
+
+# Pinned Godot editor and export templates (tools/install-godot.sh)
+/.godot-editor/
+
+# macOS
+.DS_Store

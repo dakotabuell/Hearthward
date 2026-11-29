@@ -1,0 +1,340 @@
+class_name Knowledge
+extends RefCounted
+## What people can come to know: the tech tree. Each town knows a set of techs (see Towns),
+## and learns more by doing: every trip its people make moves on the techs that trip's
+## work teaches, and a tech is learned once its LESSONS are done. Towns also learn from
+## the towns they know, fastest from their own people (see Towns). Each tech brings a small
+## change: a tool to make (see Items), food that keeps, a new building, a new way to farm.
+## See docs/humans-plan.md for the tree to come.
+##
+## Every table below has one entry per Tech, in order. Saves store what towns know as bits
+## of Tech: only ever add new ones at the end.
+
+enum Tech {
+	SPEARS, NETS, BASKETS, AXES, DRYING, BOWS, GRINDING, STORAGE, HUTS,
+	GARDENS, DIGGING_STICKS, FIELDS, HOES, SICKLES, POTTERY, IRRIGATION, WELLS,
+	FISH_TRAPS, FISHING_RODS, CANOES,
+	HENS, CATTLE, HORSES, PLOUGH,
+	RAFTS,
+	SPIRITS, SHAMANS, SACRED_PLACES, FESTIVALS, SHRINES, PRIESTS, COUNCILS, CHIEFDOMS,
+	HERBS, SANITATION,
+	COPPER, BRONZE, IRON, SHIELDS, ARMOUR, SWORDS, WEAVING, DYEING,
+	PALISADES, SIEGECRAFT, MASONRY, KINGSHIP, SIEGE_ENGINES,
+	ROADS, TOWN_PLANNING,
+	BREWING, INNS,
+	FORESTRY,
+	CHARCOAL, CANDLES, LAMPS,
+	BARNS, WATERMILLS, WINDMILLS,
+	PLANK_BOATS, SAILS,
+}
+enum Category { TOOLS, FOOD, BUILDING, FARMING, BELIEF, SOCIETY, HEALING, METALS, WAR, CLOTH }
+
+const NAMES: Array[String] = [
+	"fire-hardened spears", "fishing nets", "baskets", "polished stone axes",
+	"drying and smoking food", "bows and arrows", "grinding stones", "storage pits", "huts",
+	"gardens", "digging sticks", "plots", "hoes", "sickles", "pottery", "irrigation", "wells",
+	"fish traps", "fishing rods", "dugout canoes",
+	"keeping hens", "herding cattle", "taming horses", "the plough",
+	"rafts",
+	"spirits and totems", "shamans", "sacred places", "seasonal festivals", "shrines", "priests and temples",
+	"councils of elders", "chiefs",
+	"herbal remedies", "clean camps",
+	"copper working", "bronze casting", "iron working", "shields", "armour", "swords", "weaving", "dyeing",
+	"palisades", "siege craft", "masonry", "kingship", "siege engines",
+	"roads", "town planning",
+	"brewing ale", "inns",
+	"forestry",
+	"charcoal burning", "tallow candles", "oil lamps",
+	"barns", "watermills", "windmills",
+	"plank boats", "sailing ships",
+]
+## How the chronicle puts learning it: "Ostra of the Kavari learned to ...". Techs that are
+## tools (Items) aren't told when they're learned but when the first is made.
+const LEARNED: Array[String] = [
+	"harden their spears in the fire", "make fishing nets", "weave baskets",
+	"polish stone axes", "dry and smoke food to keep it", "make bows and arrows", "grind grain between stones",
+	"store food in pits", "build huts",
+	"sow the seed of wild plants in gardens", "make digging sticks", "lay out plots and rotate their crops",
+	"make stone hoes", "make flint sickles", "make pots of fired clay", "dig ditches to water their fields",
+	"dig wells",
+	"weave fish traps", "fish with hooks and lines", "hollow out canoes from tree trunks",
+	"keep hens", "herd cattle", "tame horses", "plough with oxen",
+	"lash logs into rafts",
+	"honour the spirits of the land and its creatures", "follow shamans in their rites",
+	"hold some places sacred", "keep the seasons with festivals", "build shrines", "raise temples, kept by priests",
+	"take counsel together as a council of elders", "follow chiefs",
+	"heal the sick with herbs", "keep their camps and water clean",
+	"smelt copper and work it", "cast bronze from copper and tin", "smelt iron and forge it",
+	"make shields of wicker and hide", "make armour", "forge swords",
+	"spin and weave wool and linen", "dye their cloth",
+	"ring their villages with palisades", "build ladders and rams to storm walls",
+	"build walls and keeps of dressed stone", "crown kings", "build catapults to batter down walls",
+	"lay out streets and build roads", "plan their towns",
+	"brew ale from their grain", "keep inns",
+	"plant and tend woods",
+	"burn charcoal in clamps of turf", "make candles of tallow", "burn fish oil in lamps of clay",
+	"build barns for their harvests and their herds", "grind their grain at watermills",
+	"grind their grain at windmills",
+	"build boats of planks and fish from them on open water", "rig their ships with sails",
+]
+const CATEGORIES: Array[Category] = [
+	Category.TOOLS, Category.FOOD, Category.TOOLS, Category.TOOLS, Category.FOOD, Category.TOOLS, Category.FOOD,
+	Category.BUILDING, Category.BUILDING,
+	Category.FARMING, Category.TOOLS, Category.FARMING, Category.TOOLS, Category.TOOLS, Category.TOOLS,
+	Category.FARMING, Category.BUILDING,
+	Category.TOOLS, Category.TOOLS, Category.TOOLS,
+	Category.FARMING, Category.FARMING, Category.FARMING, Category.TOOLS,
+	Category.TOOLS,
+	Category.BELIEF, Category.BELIEF, Category.BELIEF, Category.BELIEF, Category.BELIEF, Category.BELIEF,
+	Category.SOCIETY, Category.SOCIETY,
+	Category.HEALING, Category.HEALING,
+	Category.METALS, Category.METALS, Category.METALS, Category.WAR, Category.WAR, Category.WAR,
+	Category.CLOTH, Category.CLOTH,
+	Category.WAR, Category.WAR, Category.BUILDING, Category.SOCIETY, Category.WAR,
+	Category.BUILDING, Category.BUILDING,
+	Category.FOOD, Category.SOCIETY,
+	Category.FARMING,
+	Category.METALS, Category.TOOLS, Category.TOOLS,
+	Category.FARMING, Category.FARMING, Category.FARMING,
+	Category.TOOLS, Category.TOOLS,
+]
+## The techs each needs first, as bits of Tech.
+## The tree is a graph: a tech can't be learned (or picked up from neighbours) before these.
+## The lessons set the pace; this sets the order:
+## - fishing and boats: spears, then fishing rods, then nets; fish traps once a band has
+##   spears and baskets; rafts once it has axes and baskets, then (with nets) canoes;
+## - farming: baskets, gardens, digging sticks, then (with huts) plots, hoes (with axes)
+##   and sickles (with grinding stones), then irrigation and wells (with hoes); pottery
+##   once a band stores food and gardens.
+const NEEDS: Array[int] = [
+	0,
+	1 << Tech.FISHING_RODS,
+	0, 0, 0,
+	1 << Tech.SPEARS,
+	1 << Tech.BASKETS,
+	1 << Tech.DRYING,
+	1 << Tech.AXES,
+	1 << Tech.BASKETS,
+	1 << Tech.GARDENS,
+	1 << Tech.DIGGING_STICKS | 1 << Tech.HUTS,
+	1 << Tech.FIELDS | 1 << Tech.AXES,
+	1 << Tech.FIELDS | 1 << Tech.GRINDING,
+	1 << Tech.STORAGE | 1 << Tech.GARDENS,
+	1 << Tech.FIELDS | 1 << Tech.HOES,
+	1 << Tech.FIELDS | 1 << Tech.HOES,
+	1 << Tech.SPEARS | 1 << Tech.BASKETS,
+	1 << Tech.SPEARS,
+	1 << Tech.AXES | 1 << Tech.NETS | 1 << Tech.RAFTS,
+	1 << Tech.GARDENS,
+	1 << Tech.HENS | 1 << Tech.FIELDS,
+	1 << Tech.CATTLE,
+	1 << Tech.CATTLE | 1 << Tech.HOES,
+	1 << Tech.AXES | 1 << Tech.BASKETS,
+	0,
+	1 << Tech.SPIRITS,
+	1 << Tech.SPIRITS,
+	1 << Tech.SACRED_PLACES,
+	1 << Tech.SHAMANS | 1 << Tech.HUTS,
+	1 << Tech.SHRINES | 1 << Tech.CHIEFDOMS,
+	1 << Tech.HUTS,
+	1 << Tech.COUNCILS | 1 << Tech.FIELDS,
+	1 << Tech.SHAMANS,
+	1 << Tech.HERBS | 1 << Tech.WELLS,
+	1 << Tech.POTTERY | 1 << Tech.AXES,
+	1 << Tech.COPPER,
+	1 << Tech.BRONZE,
+	1 << Tech.SPEARS | 1 << Tech.BASKETS,
+	1 << Tech.SHIELDS | 1 << Tech.CHIEFDOMS,
+	1 << Tech.BRONZE,
+	1 << Tech.FIELDS,
+	1 << Tech.WEAVING,
+	1 << Tech.AXES | 1 << Tech.CHIEFDOMS,
+	1 << Tech.PALISADES,
+	1 << Tech.PALISADES | 1 << Tech.COPPER,
+	1 << Tech.CHIEFDOMS | 1 << Tech.BRONZE,
+	1 << Tech.SIEGECRAFT | 1 << Tech.BRONZE,
+	1 << Tech.CHIEFDOMS | 1 << Tech.COPPER,
+	1 << Tech.ROADS | 1 << Tech.MASONRY | 1 << Tech.KINGSHIP,
+	1 << Tech.FIELDS | 1 << Tech.POTTERY,
+	1 << Tech.BREWING | 1 << Tech.ROADS | 1 << Tech.KINGSHIP,
+	1 << Tech.AXES | 1 << Tech.FIELDS | 1 << Tech.IRON,
+	1 << Tech.AXES | 1 << Tech.COPPER,
+	1 << Tech.WEAVING,  # Wicks.
+	1 << Tech.POTTERY | 1 << Tech.NETS,  # Lamps of clay, and fish enough for their oil.
+	1 << Tech.PLOUGH | 1 << Tech.AXES,
+	1 << Tech.GRINDING | 1 << Tech.IRON,  # Iron for the wheel's gearing.
+	1 << Tech.WATERMILLS | 1 << Tech.MASONRY,
+	1 << Tech.CANOES | 1 << Tech.BRONZE,  # Planks, cut and fitted with bronze tools.
+	1 << Tech.PLANK_BOATS | 1 << Tech.WEAVING,  # Sailcloth.
+]
+## Living together: the bit of TAUGHT_BY for techs a town learns from being a community.
+const LIVING := 1 << Towns.Job.NONE
+## Trips of each kind of work (Towns.Job, from NONE to the last) that teach a little of each
+## tech: each finished trip of a job that teaches it counts as one lesson. Each month a
+## town's herds teach it as a taming trip for each animal (see Towns._tend_herds). The bit of
+## Job.NONE is LIVING: living together, which teaches each month a lesson for every
+## Humans.PEOPLE_PER_LESSON of a town's people (see Towns._monthly).
+const TAUGHT_BY: Array[int] = [
+	1 << Towns.Job.HUNT | 1 << Towns.Job.FISH,  # Spears for spearfishing too.
+	1 << Towns.Job.FISH,
+	1 << Towns.Job.GATHER | 1 << Towns.Job.FORAGE,
+	1 << Towns.Job.WOOD,
+	1 << Towns.Job.FISH | 1 << Towns.Job.HUNT,
+	1 << Towns.Job.HUNT | 1 << Towns.Job.WOOD,  # Bows are carved from wood, as are arrows.
+	1 << Towns.Job.GATHER,
+	1 << Towns.Job.GATHER | 1 << Towns.Job.FISH | 1 << Towns.Job.HUNT,
+	1 << Towns.Job.WOOD | 1 << Towns.Job.CLAY,
+	1 << Towns.Job.GATHER,
+	1 << Towns.Job.FARM,
+	1 << Towns.Job.FARM,
+	1 << Towns.Job.FARM,
+	1 << Towns.Job.FARM,
+	1 << Towns.Job.CLAY | 1 << Towns.Job.FARM,  # Pots to keep the harvest in.
+	1 << Towns.Job.FARM,
+	1 << Towns.Job.CLAY | 1 << Towns.Job.BUILD | 1 << Towns.Job.FARM,
+	1 << Towns.Job.FISH,
+	1 << Towns.Job.FISH,
+	1 << Towns.Job.FISH | 1 << Towns.Job.WOOD,
+	1 << Towns.Job.GATHER | 1 << Towns.Job.FARM | 1 << Towns.Job.HUNT,
+	1 << Towns.Job.HUNT | 1 << Towns.Job.FARM | 1 << Towns.Job.TAME,
+	1 << Towns.Job.HUNT | 1 << Towns.Job.TAME,
+	1 << Towns.Job.FARM,
+	1 << Towns.Job.WOOD | 1 << Towns.Job.FISH,
+	1 << Towns.Job.HUNT | 1 << Towns.Job.FISH | 1 << Towns.Job.GATHER | 1 << Towns.Job.FORAGE,
+	LIVING | 1 << Towns.Job.HUNT,
+	LIVING | 1 << Towns.Job.GATHER,
+	LIVING,
+	LIVING | 1 << Towns.Job.BUILD,
+	LIVING | 1 << Towns.Job.BUILD,
+	LIVING | 1 << Towns.Job.TRADE,
+	LIVING | 1 << Towns.Job.RAID | 1 << Towns.Job.WAR,
+	1 << Towns.Job.GATHER | 1 << Towns.Job.FORAGE,  # And nursing the sick (Diseases).
+	LIVING | 1 << Towns.Job.BUILD,
+	1 << Towns.Job.STONE | 1 << Towns.Job.CLAY | 1 << Towns.Job.CRAFT,  # Green stones, and kilns hot enough.
+	1 << Towns.Job.MINE | 1 << Towns.Job.CRAFT,
+	1 << Towns.Job.MINE | 1 << Towns.Job.CRAFT,
+	1 << Towns.Job.RAID | 1 << Towns.Job.WAR | 1 << Towns.Job.HUNT,
+	1 << Towns.Job.RAID | 1 << Towns.Job.WAR | 1 << Towns.Job.CRAFT,
+	1 << Towns.Job.RAID | 1 << Towns.Job.WAR | 1 << Towns.Job.CRAFT,
+	LIVING | 1 << Towns.Job.FARM | 1 << Towns.Job.GATHER,  # Flax from the fields.
+	1 << Towns.Job.GATHER | 1 << Towns.Job.CRAFT,
+	1 << Towns.Job.BUILD | 1 << Towns.Job.RAID | 1 << Towns.Job.WAR,
+	1 << Towns.Job.RAID | 1 << Towns.Job.WAR | 1 << Towns.Job.BUILD | 1 << Towns.Job.CRAFT,  # Ladders and rams.
+	LIVING | 1 << Towns.Job.STONE | 1 << Towns.Job.BUILD | 1 << Towns.Job.MINE,
+	1 << Towns.Job.TRIBUTE | 1 << Towns.Job.WAR,  # Kingship grows where tribute flows.
+	1 << Towns.Job.WAR | 1 << Towns.Job.CRAFT | 1 << Towns.Job.BUILD,
+	1 << Towns.Job.TRADE | 1 << Towns.Job.TRIBUTE | 1 << Towns.Job.BUILD | 1 << Towns.Job.ROAD,
+	LIVING | 1 << Towns.Job.BUILD | 1 << Towns.Job.ROAD,
+	LIVING | 1 << Towns.Job.FARM,  # Grain, and pots to brew it in.
+	LIVING | 1 << Towns.Job.TRADE | 1 << Towns.Job.ROAD,  # Travellers, and the roads they come by.
+	1 << Towns.Job.WOOD | 1 << Towns.Job.FARM,  # Cutting woods, and sowing seed.
+	1 << Towns.Job.WOOD | 1 << Towns.Job.MINE | 1 << Towns.Job.CRAFT,  # Fires hot enough to smelt and forge.
+	1 << Towns.Job.HUNT | 1 << Towns.Job.TAME | 1 << Towns.Job.CRAFT,  # Fat rendered from game and herds.
+	1 << Towns.Job.FISH | 1 << Towns.Job.CLAY,
+	1 << Towns.Job.FARM | 1 << Towns.Job.TAME | 1 << Towns.Job.BUILD,
+	1 << Towns.Job.FARM | 1 << Towns.Job.BUILD | 1 << Towns.Job.CRAFT,
+	1 << Towns.Job.FARM | 1 << Towns.Job.BUILD,
+	1 << Towns.Job.FISH | 1 << Towns.Job.WOOD | 1 << Towns.Job.CRAFT,
+	1 << Towns.Job.SAIL | 1 << Towns.Job.FISH | 1 << Towns.Job.TRADE,
+]
+## Lessons to learn each. A band of twenty makes three dozen trips a month or so, a few of
+## them hunting, so the first techs come within a few years and the rest over a decade or two.
+## Farm work comes in bursts (sowing and reaping), so its techs take fewer trips.
+const LESSONS: Array[float] = [
+	80.0, 250.0, 300.0, 120.0, 450.0, 250.0, 300.0, 400.0, 350.0,
+	350.0, 30.0, 120.0, 100.0, 120.0, 150.0, 250.0, 150.0,
+	150.0, 100.0, 600.0,
+	200.0, 300.0, 400.0, 200.0,
+	200.0,
+	600.0, 200.0, 250.0, 150.0, 200.0, 400.0, 300.0, 400.0,
+	300.0, 400.0,
+	400.0, 500.0, 1000.0, 200.0, 300.0, 300.0, 300.0, 250.0,
+	300.0, 250.0, 300.0, 300.0, 350.0,
+	250.0, 400.0,
+	250.0, 300.0,
+	400.0,
+	250.0, 300.0, 250.0,
+	300.0, 400.0, 350.0,
+	400.0, 400.0,
+]
+## Herbal remedies cut everyday illness to HERBS_ILLNESS (and deaths from sickness, see
+## Diseases); clean camps cut it to CLEAN_ILLNESS in a village (and the flux).
+const HERBS_ILLNESS := 0.85
+const CLEAN_ILLNESS := 0.85
+## Share of a tech's lessons a town learns each month from each town it knows that knows
+## it: SAME_PEOPLE from its own people, STRANGERS from others.
+const SAME_PEOPLE := 0.08
+const STRANGERS := 0.03
+
+# --- What they do ------------------------------------------------------------------------------
+
+## Hunters with fire-hardened spears bring down game this much more often, and with bows
+## this much more again, from two tiles away.
+const SPEAR_HUNTING := 1.3
+const BOW_HUNTING := 1.3
+## Baskets carry this much more, and gather that much more a turn.
+const BASKET_LOAD := 1.25
+## Polished axes cut this much more firewood a turn.
+const AXE_CUT := 1.5
+## Dried and smoked food spoils this much as fast; storage pits halve it again for as many
+## people as they hold (PIT_HOLDS each).
+const DRIED_SPOILING := 0.5
+const PIT_HOLDS := 15
+## Grinding stones get this much more food from grain and beans.
+const GRINDING_FOOD := 1.3
+## A farmer sows this many plots a turn with a digging stick, a hoe or a plough and an ox
+## (one without), and reaps this much faster with a sickle.
+const STICK_SOWS := 2
+const HOE_SOWS := 3
+const PLOUGH_SOWS := 6
+const SICKLE_REAPS := 2.0
+
+# --- Ages --------------------------------------------------------------------------------------
+
+## The techs of the Middle Stone Age, and how many of them a town needs to be in it.
+const MIDDLE_STONE_AGE := 1 << Tech.NETS | 1 << Tech.BOWS | 1 << Tech.DRYING | 1 << Tech.STORAGE \
+		| 1 << Tech.BASKETS | 1 << Tech.HUTS | 1 << Tech.GRINDING | 1 << Tech.FISH_TRAPS | 1 << Tech.FISHING_RODS \
+		| 1 << Tech.RAFTS
+const MIDDLE_STONE_AGE_NEEDS := 3
+## The New Stone Age: plots, and NEW_STONE_AGE_NEEDS of these.
+const NEW_STONE_AGE := 1 << Tech.HOES | 1 << Tech.SICKLES | 1 << Tech.POTTERY | 1 << Tech.IRRIGATION \
+		| 1 << Tech.GRINDING | 1 << Tech.HENS | 1 << Tech.CATTLE | 1 << Tech.PLOUGH
+const NEW_STONE_AGE_NEEDS := 2
+
+
+## The best metal a town works, from what it knows: 0 none, 1 copper, 2 bronze, 3 iron
+## (see Items.METALS).
+static func metal(known: int) -> int:
+	if known & (1 << Tech.IRON):
+		return 3
+	if known & (1 << Tech.BRONZE):
+		return 2
+	return 1 if known & (1 << Tech.COPPER) else 0
+
+
+## The age a town is in, from what it knows (a bit mask of Tech): the metal ages by the best
+## metal it works.
+static func age(known: int) -> String:
+	match metal(known):
+		3:
+			return "Iron Age"
+		2:
+			return "Bronze Age"
+		1:
+			return "Copper Age"
+	if known & (1 << Tech.FIELDS) and _count(known & NEW_STONE_AGE) >= NEW_STONE_AGE_NEEDS:
+		return "New Stone Age"
+	return "Middle Stone Age" if _count(known & MIDDLE_STONE_AGE) >= MIDDLE_STONE_AGE_NEEDS else "Old Stone Age"
+
+
+static func _count(bits: int) -> int:
+	var n := 0
+	for tech in Tech.size():
+		if bits & (1 << tech):
+			n += 1
+	return n
+
+
+## Whether a town that knows `known` can start learning `tech`.
+static func can_learn(known: int, tech: int) -> bool:
+	return known & (1 << tech) == 0 and known & NEEDS[tech] == NEEDS[tech]
