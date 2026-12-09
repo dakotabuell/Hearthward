@@ -103,6 +103,9 @@ const FIRST_PLOTS := 1 << 21
 const FIRST_TAMED := 1 << 22
 ## Bits of Towns.made for the first tool a town made of each metal, by grade (see Items).
 const FIRST_METAL: Array[int] = [0, 1 << 28, 1 << 29, 1 << 30]
+## Bits of Towns.found: the gold, and the silver, a town has found.
+const FOUND_GOLD := 1
+const FOUND_SILVER := 2
 ## What the chronicle says a town began to do with the first of each Species.Kind it kept.
 const KEEPING_TEXT: Array[String] = ["", "", "keep hens", "herd cattle", "keep horses", ""]
 
@@ -172,6 +175,12 @@ var craft_work := PackedFloat32Array()
 var metals := PackedFloat32Array()
 var metal_items := PackedInt32Array()
 var craft_metal := PackedByteArray()
+## Its treasure (Phase 9b): bars of gold and of silver, worked from the ore its people dig;
+## and the gold and silver it has found within its miners' reach, as bits of FOUND_GOLD and
+## FOUND_SILVER (see _prospect).
+var gold := PackedFloat32Array()
+var silver := PackedFloat32Array()
+var found := PackedByteArray()
 ## Buildings going up: the tile, the town building it, what (a WorldData.Structure) and the
 ## days of work done so far. One at a time for each town.
 var site_tile := PackedInt32Array()
@@ -398,6 +407,11 @@ func prepare(world: WorldData) -> void:
 		metal_items.fill(0)
 		craft_metal.resize(n)
 		craft_metal.fill(0)
+	if gold.size() != n:
+		# Saves from before gold and silver: none found yet.
+		for list: Variant in [gold, silver, found]:
+			list.resize(n)
+			list.fill(0)
 	var no_tools := items.size() != n * Items.Kind.size()
 	if no_tools:
 		# Saves from before tools: each town gets the tools its knowledge lets it make.
@@ -1209,8 +1223,13 @@ func find_work(world: WorldData, t: int, person: int, day: int, child := false) 
 	# A shift at the inn, for the few it takes on each day.
 	if not child and _inns[t] > 0 and _inn_takes_on(t, day):
 		return Vector2i(Job.INN, _inn[t])
-	# Food, until there's plenty put by: then the rest are at their leisure.
+	# Food, until there's plenty put by: then the rest are at their leisure, and some of them
+	# dig the gold or silver it has found.
 	if food[t] >= Humans.FULL_STORES * people:
+		if found[t] != 0 and not child and _roll(world, person, day, 97) < Humans.PRECIOUS_DIGGERS:
+			var vein := _free_precious(world, t, day)
+			if vein >= 0:
+				return _claim(vein, Job.MINE, day)
 		return Vector2i(Job.NONE, -1)
 	# A hand on a ship going out fishing, while one wants hands (Ships).
 	if not child and _roll(world, person, day, 96) < Humans.SHIP_HANDS:
@@ -1563,7 +1582,8 @@ func _wear_out(t: int, kind: int, metal: bool) -> void:
 	metal_items[k] = mini(metal_items[k], items[k])
 
 
-## Town `from`'s tools left at its camp, and its bars of metal, go to town `to`.
+## Town `from`'s tools left at its camp, its bars of metal and its treasure go to town `to`,
+## and what it found, it tells.
 func merge_tools(from: int, to: int) -> void:
 	for kind in Items.Kind.size():
 		var k := from * Items.Kind.size() + kind
@@ -1577,6 +1597,11 @@ func merge_tools(from: int, to: int) -> void:
 		metals[to * 3 + metal] += metals[from * 3 + metal]
 		metals[from * 3 + metal] = 0.0
 	made[to] |= made[from] & TOOL_BITS
+	gold[to] += gold[from]
+	silver[to] += silver[from]
+	gold[from] = 0.0
+	silver[from] = 0.0
+	found[to] |= found[from]
 
 
 # --- Metals ----------------------------------------------------------------------------------
@@ -1613,6 +1638,9 @@ func _spend_bars(t: int, grade: int) -> void:
 ## for each load smelted over a wood fire (Humans.SMELT_WOOD logs a load), for want of it.
 func smelt(t: int, ore: int, loads: float) -> void:
 	if ore <= WorldData.Ore.NONE or loads <= 0.0:
+		return
+	if ore >= WorldData.Ore.GOLD:
+		_work_precious(t, ore, loads)
 		return
 	var over_charcoal := minf(loads, charcoal[t] / Humans.SMELT_CHARCOAL)
 	charcoal[t] = maxf(charcoal[t] - over_charcoal * Humans.SMELT_CHARCOAL, 0.0)
@@ -1652,6 +1680,48 @@ func _ore_wanted(world: WorldData, t: int) -> int:
 	return WorldData.Ore.NONE
 
 
+## The ore a town that works metal lacks for its best metal (Phase 9b): one it's short of
+## bars of, with none within its miners' reach. NONE if it lacks none.
+func ore_lacked(world: WorldData, t: int) -> int:
+	var grade := metal_grade(t)
+	if grade == 0:
+		return WorldData.Ore.NONE
+	var needs := Items.BARS[grade]
+	for metal in 3:
+		if needs[metal] > 0.0 and metals[t * 3 + metal] < needs[metal] - 0.001 and not _ore_near(world, t, metal + 1):
+			return metal + 1
+	return WorldData.Ore.NONE
+
+
+## The kinds of ore lying within Humans.MINE_RANGE of a town's camp, whether or not it works
+## metal, as bits (1 << WorldData.Ore). Only the rows of the world's list in reach are looked at.
+@warning_ignore("integer_division")
+func ore_kinds_near(world: WorldData, t: int) -> int:
+	var listed := world.ensure_ore_tiles()
+	var w := world.size.x
+	var row := home[t] / w
+	var first := listed.bsearch(maxi(row - Humans.MINE_RANGE, 0) * w)
+	var last := listed.bsearch(mini(row + Humans.MINE_RANGE + 1, world.size.y) * w)
+	var kinds := 0
+	for k in range(first, last):
+		var i := listed[k]
+		if world.ore[i] != WorldData.Ore.NONE and PathFinder.distance(world, home[t], i) <= Humans.MINE_RANGE:
+			kinds |= 1 << world.ore[i]
+	return kinds
+
+
+## Whether a village or town is short of wood (Phase 9b): felling its standing trees for want
+## of deadwood (is_felling), with fewer than Humans.WOODS_PER_PERSON tiles of woods a head
+## within reach.
+func short_of_wood(t: int) -> bool:
+	return settled[t] > 0 and _felling[t] == 1 and _trees[t].size() < size[t] * Humans.WOODS_PER_PERSON
+
+
+## Whether a town has woods to spare: Humans.WOODS_PER_PERSON tiles a head or more within reach.
+func has_woods(t: int) -> bool:
+	return _trees[t].size() >= maxi(size[t], 1) * Humans.WOODS_PER_PERSON
+
+
 ## A town's smelter (a tile), or -1.
 func smelters(t: int) -> int:
 	return _smelters[t]
@@ -1669,6 +1739,105 @@ func _ore_near(world: WorldData, t: int, ore: int) -> bool:
 func _free_ore(world: WorldData, t: int, ore: int, day: int) -> int:
 	for i in _ores[t]:
 		if world.ore[i] == ore and world.ore_left[i] > 0 and not _claimed(i, day):
+			return i
+	return -1
+
+
+## Gold or silver ore a miner brought home is worked into bars of treasure: a load into
+## Humans.PRECIOUS_YIELD of one.
+func _work_precious(t: int, ore: int, loads: float) -> void:
+	if ore == WorldData.Ore.GOLD:
+		gold[t] += loads * Humans.PRECIOUS_YIELD
+	else:
+		silver[t] += loads * Humans.PRECIOUS_YIELD
+
+
+## What a town's treasure is worth, in bars of silver (a bar of gold is Humans.GOLD_WORTH).
+func treasure(t: int) -> float:
+	return gold[t] * Humans.GOLD_WORTH + silver[t]
+
+
+## Moves `share` of town `t`'s treasure to town `to`, as tribute or plunder. Returns the gold
+## and silver moved.
+func take_treasure(t: int, to: int, share: float) -> Vector2:
+	var taken := Vector2(gold[t] * share, silver[t] * share)
+	gold[t] -= taken.x
+	silver[t] -= taken.y
+	gold[to] += taken.x
+	silver[to] += taken.y
+	return taken
+
+
+## "12 bars of gold and 30 of silver", or empty if it's less than a bar of each.
+static func treasure_text(bars: Vector2) -> String:
+	var parts := PackedStringArray()
+	for metal in 2:
+		var whole := floori(bars[metal])
+		var name := "gold" if metal == 0 else "silver"
+		if whole > 0:
+			parts.append(("%d %s of %s" % [whole, "bar" if whole == 1 else "bars", name]) if parts.is_empty()
+					else ("%d of %s" % [whole, name]))
+	return _list(parts)
+
+
+## "12 bars of gold and 30 of silver · gold found nearby", for the town panel: its treasure,
+## and the gold and silver it has found and can still dig. Empty if neither.
+func treasure_text_of(world: WorldData, t: int) -> String:
+	var parts := PackedStringArray()
+	var bars := treasure_text(Vector2(gold[t], silver[t]))
+	if not bars.is_empty():
+		parts.append(bars)
+	var near := riches_near(world, t)
+	if near != 0:
+		parts.append("%s found nearby" % ("gold and silver" if near == FOUND_GOLD | FOUND_SILVER
+				else ("gold" if near == FOUND_GOLD else "silver")))
+	return " · ".join(parts)
+
+
+## The gold and silver a town has found and can still dig, as bits of FOUND_GOLD and
+## FOUND_SILVER.
+func riches_near(world: WorldData, t: int) -> int:
+	var bits := 0
+	if found[t] & FOUND_GOLD and _ore_near(world, t, WorldData.Ore.GOLD):
+		bits |= FOUND_GOLD
+	if found[t] & FOUND_SILVER and _ore_near(world, t, WorldData.Ore.SILVER):
+		bits |= FOUND_SILVER
+	return bits
+
+
+## A town that works metal may find the gold or silver within its miners' reach (_ores):
+## each it hasn't found yet, with Humans.FIND_CHANCE a month. The annals tell of it.
+func _prospect(world: WorldData, t: int, day: int) -> void:
+	if _ores[t].is_empty():
+		return
+	for ore: int in [WorldData.Ore.GOLD, WorldData.Ore.SILVER]:
+		var bit := FOUND_GOLD if ore == WorldData.Ore.GOLD else FOUND_SILVER
+		if found[t] & bit or _roll(world, 2000003 + t, day, 300 + ore) >= Humans.FIND_CHANCE:
+			continue
+		for i in _ores[t]:
+			if world.ore[i] == ore and world.ore_left[i] > 0:
+				found[t] |= bit
+				Annals.tell(world, day, Chronicle.Kind.RICHES, "%s was found in the %s near %s." % [
+						WorldData.ORE_NAMES[ore].capitalize(), "hills" if world.terrain[i] == WorldData.Terrain.HILLS
+						else "mountains", town_name[t]], t)
+				break
+
+
+## Each month a town spends a little of its treasure on gifts and offerings
+## (Humans.TREASURE_SPENT a year).
+func _spend_treasure(t: int) -> void:
+	var kept := pow(1.0 - Humans.TREASURE_SPENT, 1.0 / WorldData.MONTHS_PER_YEAR)
+	gold[t] *= kept
+	silver[t] *= kept
+
+
+## A tile of the gold or silver a town has found that nobody has been sent to, nearest
+## first; -1 if there's none.
+func _free_precious(world: WorldData, t: int, day: int) -> int:
+	for i in _ores[t]:
+		var ore := world.ore[i]
+		if ore >= WorldData.Ore.GOLD and found[t] & (FOUND_GOLD if ore == WorldData.Ore.GOLD else FOUND_SILVER) \
+				and world.ore_left[i] > 0 and not _claimed(i, day):
 			return i
 	return -1
 
@@ -2432,6 +2601,7 @@ func _monthly(world: WorldData, t: int, day: int, animals: Variant = null) -> vo
 	Faiths.festival(world, t, day)
 	_tend_herds(world, t, day, animals if animals is Array else herd_animals(world, t))
 	_wear_camp_tools(world, t, day)
+	_spend_treasure(t)
 	Arms.monthly(world, t)
 	_choose_tool(t)
 	if settled[t] == 1 and _fields[t].size() >= Humans.VILLAGE_FIELDS:
@@ -2463,6 +2633,7 @@ func _monthly(world: WorldData, t: int, day: int, animals: Variant = null) -> vo
 		_consider_moving(world, t, day)
 	if culture[t] >= 0:
 		_find_places(world, t)
+		_prospect(world, t, day)
 
 
 ## Gets to know the bands within CONTACT_RANGE, and grows wary of those whose camps are near
@@ -2667,6 +2838,11 @@ func _split(world: WorldData, t: int, day: int, quarrel := false) -> void:
 	for metal in 3:
 		metals[new * 3 + metal] = metals[t * 3 + metal] * share
 		metals[t * 3 + metal] -= metals[new * 3 + metal]
+	gold[new] = gold[t] * share
+	gold[t] -= gold[new]
+	silver[new] = silver[t] * share
+	silver[t] -= silver[new]
+	found[new] = found[t]  # They know where the gold and silver lie.
 	if crossing and best_boat(new) == Items.NONE:
 		# Going over the water, they take a boat at least, to ferry the rest.
 		for kind in Items.BOATS:
@@ -3805,6 +3981,9 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		for metal in 3:
 			metals.append(0.0)
 		craft_metal.append(0)
+		gold.append(0.0)
+		silver.append(0.0)
+		found.append(0)
 		for tech in Knowledge.Tech.size():
 			lessons.append(0.0)
 		size.append(0)
@@ -3902,6 +4081,9 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		for metal in 3:
 			metals[t * 3 + metal] = 0.0
 		craft_metal[t] = 0
+		gold[t] = 0.0
+		silver[t] = 0.0
+		found[t] = 0
 		_smelters[t] = -1
 		_felling[t] = 0
 		_deadwood[t] = 0.0

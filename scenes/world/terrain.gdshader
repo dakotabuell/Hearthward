@@ -146,6 +146,8 @@ const int ROW_WATERMILL = 80;  // Four frames of the wheel's turn.
 const int ROW_WINDMILL = 81;  // Four frames of the sails' turn.
 const int ROW_DOCK = 82;
 const int ROW_SLIPWAY = 83;  // A ship going up on the stocks.
+const int ROW_GOLD_ORE = 84;
+const int ROW_SILVER_ORE = 85;
 
 // Food plant stages, in the order of their sprite rows.
 const int SPROUT = 0;
@@ -183,6 +185,8 @@ const int DITCH = 28;
 const int COPPER_ORE = 20;
 const int TIN_ORE = 21;
 const int IRON_ORE = 22;
+const int GOLD_ORE = 23;
+const int SILVER_ORE = 24;
 
 // WorldData.Structure values: what people have built, from the structures texture.
 const int S_TENT = 1;
@@ -355,6 +359,10 @@ int flat_row(int feature, int variant, float m) {
 		return ROW_TIN_ORE;
 	} else if (feature == IRON_ORE) {
 		return ROW_IRON_ORE;
+	} else if (feature == GOLD_ORE) {
+		return ROW_GOLD_ORE;
+	} else if (feature == SILVER_ORE) {
+		return ROW_SILVER_ORE;
 	}
 	return -1;
 }

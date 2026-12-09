@@ -15,6 +15,7 @@ extends SceneTree
 ##   --every N      a line every N years (10)
 ##   --chronicle    print the chronicle as it's written
 ##   --annals       print the annals at the end
+##   --peoples      add each people's numbers to each line
 ##   --no-check     don't check the world's bookkeeping
 ##   --save         save the world at the end
 ##
@@ -30,6 +31,7 @@ const USAGE := """Fast-forwards a world without drawing it.
   --every N      a line every N years (10)
   --chronicle    print the chronicle as it's written
   --annals       print the annals at the end
+  --peoples      add each people's numbers to each line
   --no-check     don't check the world's bookkeeping
   --save         save the world at the end"""
 
@@ -79,7 +81,8 @@ func _initialize() -> void:
 			print("  PROBLEM ", fast.problems[reported])
 			reported += 1
 		if (month + 1) % (every * WorldData.MONTHS_PER_YEAR) == 0:
-			print(_status(world, deaths, (Time.get_ticks_msec() - stretch_ms) / float(maxi(stretch_days, 1))))
+			var line := _status(world, deaths, (Time.get_ticks_msec() - stretch_ms) / float(maxi(stretch_days, 1)))
+			print(line + (" · " + _peoples_text(world) if options.has("peoples") else ""))
 			deaths = world.people.deaths.duplicate()
 			stretch_ms = Time.get_ticks_msec()
 			stretch_days = 0
@@ -107,7 +110,7 @@ func _options(args: PackedStringArray) -> Dictionary:
 	var k := 0
 	while k < args.size():
 		var arg := args[k].trim_prefix("--")
-		if arg in ["chronicle", "annals", "no-check", "save", "help"]:
+		if arg in ["chronicle", "annals", "peoples", "no-check", "save", "help"]:
 			options[arg] = true
 		elif arg in ["years", "size", "seed", "load", "every"] and k + 1 < args.size():
 			options[arg] = args[k + 1]
@@ -166,6 +169,22 @@ func _status(world: WorldData, deaths_before: PackedInt32Array, ms_a_day: float)
 	return "%s: %d people in %d bands (%d villages) of %d peoples · %s · %d faiths · %s · %d wars · sickness in %d bands · died: %s · %.1f ms a day" % [
 			world.date_text(), world.people.count, towns.count(), villages, peoples.size(), ", ".join(ages_text), faiths,
 			_realms_text(world), world.relations.war_a.size(), sick, ", ".join(died), ms_a_day]
+
+
+## "peoples: Kavari 3120, Avari 2004, …", biggest first: each people's numbers, so a fall that
+## strikes one people (a great plague stays among the towns that know each other) shows.
+func _peoples_text(world: WorldData) -> String:
+	var towns := world.towns
+	var counts := {}
+	for t in towns.culture.size():
+		if towns.culture[t] >= 0:
+			counts[towns.culture[t]] = counts.get(towns.culture[t], 0) + towns.size[t]
+	var order := counts.keys()
+	order.sort_custom(func(a: int, b: int) -> bool: return counts[a] > counts[b])
+	var parts := PackedStringArray()
+	for culture: int in order:
+		parts.append("%s %d" % [world.cultures.people_name(culture), counts[culture]])
+	return "peoples: " + ", ".join(parts)
 
 
 ## "9 realms (3 kingdoms), the biggest Ostra's: 14 towns, 1203 people".

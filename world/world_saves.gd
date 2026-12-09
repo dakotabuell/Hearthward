@@ -32,7 +32,9 @@ const EXTENSION := "save"
 ## lamp oil, and version 20 ships: where each is, its crew, and its way out to sea. Version 21
 ## added the rise and fall of realms: the number of the realm each town is the capital of and
 ## the techs it has forgotten, the day each woman last had a child, the annals, and the
-## history of the realms (each realm, its reigns, and the yearly samples). Saves from
+## history of the realms (each realm, its reigns, and the yearly samples). Version 22 added
+## gold and silver: each town's treasure and the gold and silver it has found (the ore is in
+## the tiles' ore layer, as before). Saves from
 ## before version 3 start the simulation afresh, saves from before version 5 get new
 ## animals, saves from version 5 get wolves, saves from before version 7 get bands of
 ## people, the bands of version 7 saves know nothing new yet, those of version 8 saves are
@@ -47,12 +49,14 @@ const EXTENSION := "save"
 ## saved before version 19 no charcoal, tallow or lamp oil, those saved before version 20 no
 ## ships, and those saved before version 21 no annals or history: their realms are numbered
 ## afresh as they load (History.prepare), with nothing forgotten and nobody nursing. (The
-## first version 21 saves have nothing forgotten either.)
+## first version 21 saves have nothing forgotten either.) Worlds saved before version 22
+## get their gold and silver laid from their seed, where a new world would have them, on
+## tiles with no ore, and their towns have no treasure and have found none.
 ##
 ## Each town's lessons and tools are saved as one value per tech and per kind of tool, so a
 ## save from before some were added holds fewer: they're spread out to the current count as
 ## it loads (see _per_town).
-const FORMAT_VERSION := 21
+const FORMAT_VERSION := 22
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -147,6 +151,9 @@ const SHIP_LAYERS := {
 ## reigns, the yearly samples of the world and of the realms in each (HISTORY_SAMPLED_LAYERS,
 ## as long as the samples say), and the sicknesses told of as great plagues (an int).
 const TOWN_LAYERS_21 := {"realm_id": TYPE_PACKED_INT32_ARRAY, "forgotten": TYPE_PACKED_INT64_ARRAY}
+## Each town's treasure, and the gold and silver it has found (version 22).
+const TOWN_LAYERS_22 := {"gold": TYPE_PACKED_FLOAT32_ARRAY, "silver": TYPE_PACKED_FLOAT32_ARRAY,
+		"found": TYPE_PACKED_BYTE_ARRAY}
 const PEOPLE_LAYERS_21 := {"last_child": TYPE_PACKED_INT32_ARRAY}
 const ANNAL_LAYERS := {
 	"days": TYPE_PACKED_INT32_ARRAY, "kinds": TYPE_PACKED_BYTE_ARRAY, "texts": TYPE_PACKED_STRING_ARRAY,
@@ -353,6 +360,8 @@ static func load_world(id: String) -> WorldData:
 	if version >= 14:
 		world.ore = tiles.ore
 		world.ore_left = tiles.ore_left
+		if version < 22:
+			WorldGenerator.lay_ore(world, true)  # Their gold and silver, from the seed.
 	else:
 		WorldGenerator.lay_ore(world)
 	if version >= 15:
@@ -498,6 +507,9 @@ static func load_world(id: String) -> WorldData:
 				+ HISTORY_SAMPLED_LAYERS.keys():
 			world.history.set(layer, society.history[layer])
 		world.history.plagues = society.history.plagues
+	if version >= 22:
+		for layer: String in TOWN_LAYERS_22:
+			world.towns.set(layer, society.towns[layer])
 	world.cultures.seeds = society.cultures
 	for k in society.known_pairs.size():
 		world.relations.known[society.known_pairs[k]] = society.known_days[k]
@@ -524,7 +536,7 @@ static func _society(world: WorldData) -> Dictionary:
 	for layer: String in TOWN_LAYERS.keys() + TOWN_LAYERS_8.keys() + TOWN_LAYERS_9.keys() + TOWN_LAYERS_10.keys() \
 			+ TOWN_LAYERS_12.keys() + TOWN_LAYERS_13.keys() + TOWN_LAYERS_14.keys() + TOWN_LAYERS_15.keys() \
 			+ TOWN_LAYERS_16.keys() + TOWN_LAYERS_17.keys() + TOWN_LAYERS_18.keys() + ARMS_LAYERS \
-			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys():
+			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys() + TOWN_LAYERS_22.keys():
 		society.towns[layer] = world.towns.get(layer)
 	society.towns["metals"] = world.towns.metals
 	society.towns["metal_items"] = world.towns.metal_items
@@ -723,6 +735,14 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 				return false
 		for layer: String in PEOPLE_LAYERS_21:
 			if not _is_array(people.get(layer), PEOPLE_LAYERS_21[layer], slots):
+				return false
+	if version >= 22:
+		for layer: String in TOWN_LAYERS_22:
+			if not _is_array(towns.get(layer), TOWN_LAYERS_22[layer], town_slots):
+				return false
+		for t in town_slots:
+			if not (towns.gold[t] >= 0.0 and towns.silver[t] >= 0.0) or is_inf(towns.gold[t]) or is_inf(towns.silver[t]) \
+					or towns.found[t] > (Towns.FOUND_GOLD | Towns.FOUND_SILVER):
 				return false
 	var peoples: int = society.cultures.size()
 	for t in town_slots:

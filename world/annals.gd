@@ -3,7 +3,8 @@ extends RefCounted
 ## The annals of a world (docs/humans-plan.md, Phase 9): its great events, kept in full,
 ## where the chronicle keeps only its newest entries. They tell of realms begun, risen
 ## against and fallen; kingdoms proclaimed; the rulers of realms; capitals taken; great
-## plagues and famines; the eras; faiths begun and forsaken; and peoples dying out. Each is
+## plagues and famines; the eras; faiths begun and forsaken; peoples dying out; and gold and
+## silver found (Phase 9b). Each is
 ## told in the chronicle too (tell), and marked against its realm (History) in the History
 ## panel. Saves store the kinds as Chronicle.Kind numbers.
 

@@ -29,17 +29,19 @@ extends RefCounted
 enum Task { REST, GO, WORK, RETURN, HUNT, MOVE, ABOARD }
 ## What a person is doing, for drawing them (the columns of art/people.png follow it).
 enum Pose { STAND, WALK, WORK, SIT }
-enum Death { OLD_AGE, ILLNESS, HUNGER, KILLED, THIRST, FIRE, CHILDBIRTH }
-const DEATH_NAMES: Array[String] = ["old age", "illness", "hunger", "fighting", "thirst", "fire", "childbirth"]
+enum Death { OLD_AGE, ILLNESS, HUNGER, KILLED, THIRST, FIRE, CHILDBIRTH, PLAGUE }
+const DEATH_NAMES: Array[String] = ["old age", "illness", "hunger", "fighting", "thirst", "fire", "childbirth",
+		"the swelling sickness"]
 enum _Roll { DEATH, BIRTH, SEX, IDLE, ATTACK, MOVE_ON, SPLIT, CHILDBIRTH }
 ## The day of a woman's last child for one who has had none.
 const NO_CHILD := -(1 << 30)
-## Bits of People.kit: a raider's shield, their armour and whether it's metal, and (two bits
-## from KIT_ORE_SHIFT) the WorldData.Ore a miner is carrying home.
+## Bits of People.kit: a raider's shield, their armour and whether it's metal, and (the
+## KIT_ORE_BITS from KIT_ORE_SHIFT) the WorldData.Ore a miner is carrying home.
 const KIT_SHIELD := 1
 const KIT_ARMOUR := 2
 const KIT_METAL_ARMOUR := 4
 const KIT_ORE_SHIFT := 4
+const KIT_ORE_BITS := 7
 ## How a step in each HexGrid.Direction (east, south-east, south-west, west, north-west,
 ## north-east) changes a tile's axial coordinates (see _closer).
 const STEPS_Q: Array[int] = [1, 0, -1, -1, 0, 1]
@@ -435,7 +437,7 @@ func describe(world: WorldData, i: int, day: int) -> String:
 					animal = Species.MALE_NAMES[kind]
 				doing = "leading a %s home" % animal
 			elif carried[i] > 0.0 and job[i] == Towns.Job.MINE:
-				doing = "bringing home %s ore" % WorldData.ORE_NAMES[(kit[i] >> KIT_ORE_SHIFT) & 3]
+				doing = "bringing home %s ore" % WorldData.ORE_NAMES[(kit[i] >> KIT_ORE_SHIFT) & KIT_ORE_BITS]
 			elif carried[i] > 0.0:
 				doing = "bringing home " + ["food", "firewood", "stones", "clay", "charcoal"][[Towns.Job.WOOD,
 						Towns.Job.STONE, Towns.Job.CLAY, Towns.Job.CHARCOAL].find(job[i]) + 1]
@@ -886,8 +888,8 @@ func _return(world: WorldData, i: int, t: int, day: int) -> void:
 			Towns.Job.CLAY:
 				world.towns.clay[t] += carried[i]
 			Towns.Job.MINE:
-				world.towns.smelt(t, (kit[i] >> KIT_ORE_SHIFT) & 3, carried[i])
-				kit[i] &= ~(3 << KIT_ORE_SHIFT)
+				world.towns.smelt(t, (kit[i] >> KIT_ORE_SHIFT) & KIT_ORE_BITS, carried[i])
+				kit[i] &= ~(KIT_ORE_BITS << KIT_ORE_SHIFT)
 			_:
 				world.towns.food[t] += carried[i]
 				world.towns.render(t, job[i], carried[i])  # Oil from the fish, tallow from the game.
@@ -1085,7 +1087,7 @@ func _dig_ore(world: WorldData, i: int, here: int, want: float) -> float:
 	if world.ore_left[here] == 0:
 		world.ore[here] = WorldData.Ore.NONE
 		world.changed_tiles.append(here)
-	kit[i] = (kit[i] & ~(3 << KIT_ORE_SHIFT)) | (ore << KIT_ORE_SHIFT)
+	kit[i] = (kit[i] & ~(KIT_ORE_BITS << KIT_ORE_SHIFT)) | (ore << KIT_ORE_SHIFT)
 	return float(dug)
 
 

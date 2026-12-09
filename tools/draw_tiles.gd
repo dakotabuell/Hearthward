@@ -73,6 +73,7 @@ const ROWS: Array[String] = [
 	"ram", "catapult", "clamp",
 	"watermill", "windmill",
 	"dock", "slipway",
+	"gold_ore", "silver_ore",
 ]
 
 # Food plant stages, the number at the end of their rows.
@@ -147,13 +148,18 @@ const THATCH := Color8(204, 170, 96)
 const THATCH_SHADE := Color8(162, 128, 66)
 const THATCH_DARK := Color8(118, 90, 48)
 const DAUB := Color8(178, 140, 100)
-## Ore in the rock: green copper stains, dark tin stone with bright glints, rust-red iron.
+## Ore in the rock: green copper stains, dark tin stone with bright glints, rust-red iron,
+## gold gleaming yellow, and pale grey silver shining white.
 const ORE_COPPER := Color8(62, 138, 112)
 const ORE_COPPER_LIGHT := Color8(110, 186, 150)
 const ORE_TIN := Color8(58, 56, 60)
 const ORE_TIN_LIGHT := Color8(214, 214, 222)
 const ORE_IRON := Color8(146, 70, 38)
 const ORE_IRON_LIGHT := Color8(196, 110, 56)
+const ORE_GOLD := Color8(196, 156, 58)
+const ORE_GOLD_LIGHT := Color8(255, 222, 96)
+const ORE_SILVER := Color8(136, 156, 194)
+const ORE_SILVER_LIGHT := Color8(250, 252, 255)
 const DAUB_SHADE := Color8(140, 106, 74)
 const FISH := Color8(196, 166, 134)
 const MEAT := Color8(150, 62, 48)
@@ -543,6 +549,10 @@ func _draw(row_name: String, variant: int, base: Image, layer: Image, rng: Rando
 			_ore(base, rng, ORE_TIN, ORE_TIN_LIGHT)
 		"iron_ore":
 			_ore(base, rng, ORE_IRON, ORE_IRON_LIGHT)
+		"gold_ore":
+			_ore(base, rng, ORE_GOLD, ORE_GOLD_LIGHT)
+		"silver_ore":
+			_ore(base, rng, ORE_SILVER, ORE_SILVER_LIGHT)
 		"smelter":
 			_smelter(base, rng, variant)
 		"keep":

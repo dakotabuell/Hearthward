@@ -3,8 +3,8 @@
 The plan for the people of Hearthward: how they live, organise, progress and
 fight, and the order they're built in. Update the status of each phase as work lands.
 
-**Status:** Phases 1 to 8g, 8i to 8k and 9 done, and Phase 8h's seas, ships and ports,
-2026-12-08:
+**Status:** Phases 1 to 8g, 8i to 8k, 9 and 9b done, and Phase 8h's seas, ships and
+ports, 2026-12-09:
 - people and bands;
 - knowledge and building;
 - relations and conflict;
@@ -44,8 +44,12 @@ fight, and the order they're built in. Update the status of each phase as work l
 - the rise and fall of realms (Phase 9, taken ahead of the rest of navies): annals and a
   History panel, births spaced by nursing, realms' cohesion and reach, wars for the
   throne, collapse, roads gone to ruin, lost knowledge and dark ages, and frontier
-  peoples. Population still climbs rather than swinging; a great plague is proposed to
-  follow (see its "Measured" notes).
+  peoples;
+- great plagues, gold and silver, and wars of want (Phase 9b): the swelling sickness,
+  carried town to town by traders, tribute bearers and those fleeing it, which takes a
+  quarter or more of a people; gold and silver found, dug and kept as treasure, plundered
+  and coveted; and rulers going to war for the land, ore, wood and riches their towns
+  lack.
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
@@ -2616,7 +2620,7 @@ wars, are given where they differ.
 | Wars for a kingdom's throne; won by the claimant | 45; 8 | 46; 3 |
 | Risings (first runs) | 67 (163) | 72 (217) |
 | Vassals breaking away in a collapse | 98 | 103 |
-| Frontier wars (first runs) | 2 (0) | 0 (0) |
+| Frontier wars (first runs) | 9 (0) | 10 (0) |
 | The biggest realm changed hands | 20 times | 44 times |
 | Forgettings (first runs) | 1,261 (2,751) | 1,522 (3,695) |
 | Learned again: how many, years later (median) | 973, 9 | 1,175, 11 |
@@ -2652,7 +2656,7 @@ wars, are given where they differ.
   a great plague. It would break out rarely in a big trading town and travel with
   traders, tribute bearers, armies and ships. It would kill about a third of those it
   takes, and survivors would be immune for life, so it would come back only when a new
-  generation has grown up.
+  generation has grown up. (Built as Phase 9b, below, 2026-12-09.)
 - **Faith.** Realms almost never come to rule mostly other peoples: one at year 300 on seed
   1234 (whose subjects keep another faith), none on 777. Every other standing realm is of
   one people and one faith. So there's nothing yet for a rule making conquerors share
@@ -2661,6 +2665,198 @@ wars, are given where they differ.
   Phase 9 and 1.14–1.25 ms after, Medium 4.78–4.87 before and 4.37–4.90 after, Large
   20.41–20.50 before and 18.31–20.71 after: within noise. A day at year 161 on Medium is
   13–19 ms, against 47–55 ms before, as there are fewer people.
+
+### Phase 9b: great plagues, gold and silver, and wars of want (done)
+
+The designer's ask (2026-12-08), after Phase 9's runs: build the great plague its "Measured"
+notes proposed, and "make frontier wars become more common as resources become scarce or
+precious metals/resources get discovered". The world had no precious metals, so the
+designer chose to add gold and silver (2026-12-08): rare deposits laid from each world's
+seed, found by towns that work metal and dug into treasure, which raises a ruler's standing,
+is carried off by raiders and conquerors, and draws wars.
+
+**1. The swelling sickness** (Diseases, world/diseases.gd).
+- A fifth sickness (Kind.PLAGUE), "the swelling sickness". It spreads as fast as the
+  coughing sickness (SPREAD 0.3) and lasts 8 days (DAYS_ILL). It kills about a third of the
+  grown-ups who catch it (DEADLY 0.4: the day someone falls sick is spent falling sick, so
+  about a quarter fewer die of any sickness over 8 days than DEADLY says). Babies and elders
+  die of it PLAGUE_FRAIL (1.5) times as often, children no more than grown-ups, and the
+  hungry HUNGRY (1.5) times, as of any sickness; neither shamans nor herbs help. Survivors
+  are immune for life (LASTING).
+- **Where it breaks out.** Only in a town of PLAGUE_TOWN (100) people or more that has
+  traded with others lately (Relations.Reason.TRADED of PLAGUE_TRADED, 2.5, or more). The
+  chance a month is BREAKS_OUT (three in a million for 25 people) times its size over 25,
+  times the towns it trades with, up to PLAGUE_PARTNERS (10). Its trading partners are
+  counted only in a month whose roll falls under the chance with all ten.
+- **How it travels.** While it goes round a town, each month it's carried to each town the
+  town deals with that has no sickness going round (Diseases._carry_plague): by traders to
+  the towns it has traded with lately, and by tribute bearers to its overlord and its
+  vassals, with PLAGUE_CARRIED (0.4); and by those fleeing it to the other towns it knows
+  within PLAGUE_FLED (20) tiles, with half that (PLAGUE_FLEEING). That's once PLAGUE_SICK
+  (3%) of its people are sick, and less with fewer ("Traders brought the swelling sickness
+  to Kesh from Ostra."; "Those fleeing the swelling sickness in Ostra brought it to Anai.").
+  Parties carry it as they carry every sickness. Soldiers who take a town mingle with its
+  people (Diseases.mingle, from Armies._take): their sick pass theirs on, and the healthy
+  may catch the town's and bring it home ("The soldiers of the army of Kesh brought the
+  swelling sickness home from Ostra to Kesh.").
+- Deaths count as People.Death.PLAGUE: fast_forward's status line lists "the swelling
+  sickness" among the deaths, and a reign ends "died of the swelling sickness". The annals
+  tell of a great plague as before (History._plagues).
+- **As built: carried town to town.** At first it travelled only with parties and armies,
+  as the other sicknesses do, and broke out more than three times as often (BREAKS_OUT
+  0.00001). From seed 1234's world at year 301 it broke out four times in 20 years, and
+  each outbreak stayed in its town and one or two of its vassals: 170 dead among 12,500
+  people. An outbreak burns through a town in a month or two, few parties come and go in
+  that time, and the sick don't go on parties, so a sick town's own parties never carry
+  it. Carried town to town each month (_carry_plague), it travels the trade routes and the
+  realms, as the great plagues of history did.
+- **As built: tuned on trials.** build/phase9b/scripts/plague_trial.gd starts it in one of
+  a saved world's big trading towns and runs a year. From seed 1234's world at year 301
+  (135 towns, 13,046 people), carried by traders and tribute bearers at 0.3 a month:
+  - about 84% of the first town caught it, as its spread (2.4 others each) predicts;
+  - it reached 15 to 30 towns and killed 2.6% to 6% of the world, by where it began.
+
+  Three changes followed:
+  - **DEADLY 0.3 → 0.4.** Only 23% of those who caught it died, not 30%: a person falls
+    sick on their turn, so their first two days of it never roll for death. The quirk is
+    in every sickness; only the swelling sickness's number was changed, so it kills the
+    third it was meant to.
+  - **Carried more readily.** PLAGUE_CARRIED 0.3 → 0.4, and the full chance once 3% of a
+    town is sick, not 10%.
+  - **Carried by those fleeing,** to the towns near it.
+
+  Together they took the trials to 4% to 9.3% of the world. Its reach is bounded by who
+  knows whom: the 135 towns form five pieces, one for each people or two, that don't
+  know each other at all (build/phase9b/scripts/clusters.gd). Even every two towns that
+  know each other within 60 tiles join into only four. So a great plague is a disaster
+  for one people, or two, and the world falls by less. BREAKS_OUT went from 0.000001
+  (one outbreak in 300 years on seed 1234, and two on 777) to 0.000003.
+- Not by sea yet: ships only fish until their voyages come (Phase 8h). Towns that trade
+  across the water carry it there.
+
+**2. Gold and silver** (WorldData.Ore, WorldGenerator.lay_ore, Towns, Leaders, Diplomacy,
+Armies).
+- **Deposits.** Two new ores, GOLD and SILVER, lie in hills and mountains, where copper
+  does: ORE_DEPOSITS of 3 and 4 deposits per 100,000 tiles, against copper's 30. They're
+  laid after iron, from the same random stream, so every other deposit stays where it was.
+  The map draws them as outcrops (gold_ore and silver_ore in tools/draw_tiles.gd; feature
+  codes 23 and 24).
+- **Finding.** A town that works metal finds the gold, and the silver, within its miners'
+  reach (Towns._ores, within MINE_RANGE) with FIND_CHANCE (0.1) a month each. The annals
+  tell of it (Chronicle.Kind.RICHES: "Gold was found in the hills near Kesh."). Towns.found
+  keeps what each town has found.
+- **Digging.** With its stores full (Humans.FULL_STORES), PRECIOUS_DIGGERS (a fifth) of
+  those it has no other work for go to dig it (Job.MINE). Each load is worked into
+  PRECIOUS_YIELD (a quarter) of a bar, with no smelter or charcoal (Towns._work_precious).
+- **Treasure.** Towns.gold and silver, in bars, worth gold × GOLD_WORTH (4) + silver in bars
+  of silver (Towns.treasure). Each year TREASURE_SPENT (5%) goes on gifts and offerings. A
+  town that splits shares it, and one taken in hands it over.
+  - Legitimacy: up to TREASURE_LEGITIMACY (+10), at RICH_TREASURE (100) or more
+    (Leaders._drift).
+  - Tribute bearers carry TRIBUTE_SHARE × Realms.hold of it to the overlord with each
+    season's food (Diplomacy.deliver_tribute).
+  - Raiders who win carry off PLUNDER (half) of it, and an army that takes a town carries
+    off half for its realm ("The army of Kesh carried off 12 bars of gold and 30 of silver
+    from Ostra.").
+  - The town panel shows it: "Treasure: 12 bars of gold and 30 of silver · gold found
+    nearby".
+- **Saves.** Version 22 keeps gold, silver and found. A world saved before gets gold and
+  silver laid from its seed as it loads, on tiles with no ore (lay_ore with precious_only),
+  and no treasure.
+- People.KIT_ORE_BITS: the ore a miner carries home now takes three bits.
+
+**3. Wars of want and riches** (Diplomacy._border_war and land_hunger; Towns.ore_lacked,
+ore_kinds_near, short_of_wood, has_woods and riches_near).
+- **What a town lacks** multiplies its ruler's chance of a war of their own will by 1 +
+  WANT (2) × how much it lacks it, against a town that has it:
+  - land, when its people go hungry or idle: fully under a ration of 0.6, not at all at
+    WANT_RATION (0.9) or more; or fully with Unrest.WORST of its people out of work, not at
+    all under TOLERATED (land_hunger). Any neighbour will do;
+  - an ore it needs for its best metal, short of bars, with none within its miners' reach
+    (ore_lacked), against a town with that ore within MINE_RANGE of it (ore_kinds_near);
+  - wood, when it's felling standing trees with under a tile of woods a head within reach
+    (short_of_wood), against a town with woods to spare (has_woods).
+- **Riches** multiply it by 1 + RICHES (1.5) × riches, against a town that has found gold or
+  silver it can still dig (riches 1), plus its treasure (up to 1 more, at RICH_TREASURE).
+- For ore, wood or riches a ruler looks as far as Realms.FRONTIER_RANGE (60), past the
+  reach of land alone. The pulls multiply each other, and a weakened realm's FRONTIER_WAR.
+  The chronicle tells the strongest ("Short of tin, Tamo, the bold chief of Ostra, went to
+  war with Kesh of the Avari for the tin near it"; "… went to war with … for its gold";
+  "Hungry for land, … went to war with …").
+- With nothing lacked and no riches, it's Phase 9's rule, except that a weakened realm's
+  town now also scores FRONTIER_WAR times as high when the ruler picks a target.
+
+**4. Tests.** Three smoke checks: the swelling sickness (where it breaks out, a third
+dying, immunity for life, and soldiers, traders and tribute bearers carrying it), gold and
+silver (finding, digging, treasure, standing, tribute and plunder, and saves new and old)
+and wars of want and riches (for gold, for land, for tin).
+
+- **tools/fast_forward.gd --peoples** adds each people's numbers to its status lines, so a
+  fall that strikes one people shows.
+
+**Measured** (2026-12-09). Medium maps, seeds 1234 and 777, 300 years each with
+tools/fast_forward.gd (`--every 2 --peoples --chronicle --annals --save`), which runs
+WorldChecks every year. Phase 9's final runs are given for comparison.
+
+| | Seed 1234 | Seed 777 |
+| --- | --- | --- |
+| People at years 101, 201, 301 (Phase 9) | 1,230, 7,977, 12,444 (1,111, 7,528, 12,245) | 1,735, 9,339, 15,489 (1,685, 9,965, 18,007) |
+| The world's deepest fall after year 100 (Phase 9) | 13.8%: 10,418 in 230 to 8,980 in 236 (8.7%) | 13.1%: 6,630 in 161 to 5,762 in 162 (2.8%) |
+| A people's deepest fall after year 100 | The Shohanush, 28.4%: 3,890 in 235 to 2,787 in 237 | The Pibialai, 36.5%: 1,099 in 293 to 698 in 301 |
+| The swelling sickness: outbreaks, great plagues, dead | 3, 2, 2,214 | 7, 7, 5,755 |
+| Carried on by traders, tribute bearers, those fleeing | 67, 20, 12 | 191, 65, 11 |
+| Gold found, silver found | 4, 1 | 5, 8 |
+| Wars of rulers' own will (Phase 9) | 115 (57) | 144 (67) |
+| … for wood, ore, riches, land | 39, 27 (iron), 10, 1 | 54, 27 (iron), 8, 6 |
+| … for a weakened realm, or plain ambition | 2, 36 | 5, 44 |
+| All wars begun (Phase 9) | 245 (295) | 323 (243) |
+| Kingdoms broken apart; conquered or fallen to another (Phase 9) | 18; 25 (31; 25) | 27; 23 (31; 26) |
+| Wars for a kingdom's throne; won by the claimant (Phase 9) | 43; 5 (45; 8) | 47; 3 (46; 3) |
+| The run | 2,005 s | 2,278 s |
+
+- **Population: Phase 9's 15% fall, met by peoples but not by the world.** Each great
+  plague struck the one, two or three peoples whose towns trade together, and took 23% to
+  33% of them within two years, all but two (225 and 230 on seed 777):
+  - seed 1234: the Kewarir 23% and the Nianair 26% in 230 (229–231), and the Shohanush
+    28% in 235 (235–237). The outbreak of 204 went out after four towns.
+  - seed 777: the Pougoar 28% and the Kosshesek 27% in 161, the Pibialai 27% in 179, the
+    Muhuthir 27% in 197, the Pougoar 18% and the Kosshesek and the Bapanen 12% in 225, the
+    Muhuthir 15% in 230, the Kosshesek 25% and the Pougoar 24% in 274, and the Pibialai
+    33% in 299 (from 1,040 to 698 by 301).
+
+  Most grew back to their old numbers within 15 to 30 years: the Kewarir from 1,688 in
+  231 to their old 2,192 by 249, and to 3,869 by 299. The Shohanush grew back to about
+  3,500, short of their old 3,890, and stayed there; the Pibialai's plague came as the run
+  ended. Not every fall is a plague's: on seed 1234 a drought's famine and Tegou's
+  conquest of Noweth cost the Goutoir 23% in 295–297. The world fell 13.8% and 13.1% at worst
+  (yearly samples), against 8.7% and 2.8% before. As the peoples don't know each other
+  (above), the world falls 15% only if several peoples' plagues come close together: seed
+  1234's of 230 and 235 struck three of its five peoples and took 13.8%. Phase 9's
+  criterion counted the world; a people's fall is the closer measure of a civilization's.
+- **Gold and silver: a rush, then exhaustion.** On seed 1234, towns that worked metal
+  found gold in 52, 57, 59 and 74, and silver in 99. Raiders carried off up to 16 bars of
+  gold at a time, and Osu's bold queen went to war four times for its neighbours'
+  treasure (118–132). By 301 every deposit in any town's reach was dug out: 18 of 27 gold
+  tiles and 36 of 42 silver are left, none within MINE_RANGE (40) of a town on its land,
+  and the world's treasure is under a bar of each, spent and plundered
+  (build/phase9b/scripts/treasure.gd). Five of the ten wars for treasure came in 116–132,
+  while the finds were fresh, and five in the 166 years after. In the late game only 8 of
+  142 towns have full stores, and digging is at leisure, so a deposit found then would be
+  dug slowly.
+- **Wars of want.** Rulers' own wars doubled or more. Wood is the commonest want: 34 of
+  seed 1234's 39 wars for woods came after year 200, as its towns grew; on 777, 30 of 54.
+  Every war for ore was for iron (from year 104 and 110 on). Wars for land are few (1 and
+  6). A war doesn't bring the wood or ore home (tribute is food and treasure), so a town
+  that lacks it goes on wanting: in the first run on seed 1234 (BREAKS_OUT 0.000001), Osu
+  went to war 13 times for woods.
+- **WorldChecks:** no problems in any of the four 300-year runs.
+- **Benchmark** (tests/benchmark.tscn, 2 years a size, run alternately against Phase 9's
+  code): a day on Small 1.17 and 1.17 ms before, 1.18 and 1.13 after; Medium 4.45 and 4.47
+  before, 4.47 and 4.31 after; Large 18.62 and 18.76 before, 18.72 and 18.23 after. Within
+  noise. Making a Large world, with its gold and silver, takes 7.9–8.1 s either way.
+- **Not built.** Ships don't carry it yet (their voyages are to come in Phase 8h). Wars
+  for wood and ore don't win the wood or ore: tribute in kind (logs, bars) from a vassal
+  to an overlord that lacks them would close that loop, and is proposed as a follow-up.
 
 ### Later
 

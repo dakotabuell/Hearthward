@@ -476,17 +476,26 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     famine, and its allies share food with it as kin do. The chronicle tells of famines
     that a drought, floods, a hard winter or sickness brought on, and of famines that
     spread to three or more bands of a people.
-  - **Sickness.** Four sicknesses break out now and then and spread from person to person,
+  - **Sickness.** Five sicknesses break out now and then and spread from person to person,
     and between bands along their parties: raiders, traders, tribute bearers and
-    festival-goers bring them, and catch them, where they go.
+    festival-goers bring them, and catch them, where they go. Soldiers who take a town
+    where one is going round bring it home.
     - The coughing sickness (anywhere, more in winter), the flux (in hungry or crowded
       camps and after floods), the spotted fever (rarely, where cattle are kept; one in
       seven of those who catch it die) and the marsh fever (by the water, in summer).
     - The sick stay at camp: they don't work, go on parties or fight, so an epidemic
       weakens a band. Babies, children and elders die of it more often, and the hungry; a
       shaman and herbal remedies save lives.
-    - Survivors of the coughing sickness and the spotted fever are immune for life, so
-      they come back once a generation has grown up without them.
+    - **The swelling sickness**, a great plague, breaks out very rarely, in a town of 100
+      or more that trades with others: the more towns it trades with, the likelier. It
+      kills about a third of those who catch it, the strong almost as readily as the
+      weak, and no shaman or herb can help. While it goes round a town, traders carry it on to the
+      towns it trades with, tribute bearers to its overlord and its vassals, and those
+      fleeing it to the towns near it. So it travels the trade routes and the realms,
+      and can take a quarter of a people within a year or two; peoples that don't know
+      each other are spared each other's plagues.
+    - Survivors of the coughing sickness, the spotted fever and the swelling sickness are
+      immune for life, so they come back once a generation has grown up without them.
   - **Hard times shake the rest.** A band in famine or an epidemic holds to its faith half
     as firmly, and now and then a prophet leads it into a new faith. An epidemic lowers
     legitimacy, as hunger does.
@@ -502,6 +511,15 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       (×1.25 copper, ×1.4 bronze, ×1.5 iron) and wear out less. A band that has all the
       tools it wants still replaces its stone ones with metal.
     - The ages follow the metals: the Copper Age, the Bronze Age, the Iron Age.
+    - **Gold and silver** lie, rarer still, in hills and mountains, drawn as gleaming
+      outcrops. A band that works metal may find the gold or silver within its miners'
+      reach, and the annals tell of it ("Gold was found in the hills near Kesh"). Once its
+      stores are full, some of its people dig it at their leisure, and each load is worked
+      into a quarter of a bar, without a smelter: its **treasure**, shown in its panel.
+      Treasure raises its ruler's standing, by up to 10 for a treasure worth 100 bars of
+      silver (a bar of gold is worth four). A twentieth of it goes each year in gifts and
+      offerings. Tribute bearers carry a share of it to the overlord, and raiders and
+      conquering armies carry off half.
     - A homestead or village (or a band that knows axes) with little deadwood left fells
       standing trees, clearing the woods near a town for its fields (they seed back slowly
       from the woods' edge) and coppicing those beyond its fields and round a band's camp:
@@ -581,6 +599,15 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       war sooner or later by temperament, and councils, which must agree, later still. The
       chronicle names who decided ("Shotor, the bold chief of Yaiyenur, went to war with
       Ostra of the Kavari for the land between them").
+    - **Wars of want and riches.** Rulers go to war of their own will up to three times as
+      readily when their town lacks something a neighbour has: land, when its people go
+      hungry or idle; an ore it needs for its metal and has none of within reach; or wood,
+      when it's felling its last trees. They go to war two and a half times as readily
+      with a town that has found gold or silver, and up to four times with one that also
+      holds a great treasure. For ore, wood or riches they go as far as 60 tiles. The
+      chronicle says what drew them ("Shotor, the bold chief of Yaiyenur, went to war with
+      Ostra of the Kavari for its gold"; "Short of tin, Shotor, the bold chief of Yaiyenur,
+      went to war with Ostra of the Kavari for the tin near it").
     - The map shows each realm's land, tinted and outlined in its colour: the land within
       4 to 12 tiles of its towns (B shows or hides the borders).
     - **Cohesion.** Each realm holds together more or less well, from 0 to 100. Its

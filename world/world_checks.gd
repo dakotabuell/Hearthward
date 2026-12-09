@@ -9,8 +9,8 @@ extends RefCounted
 ##   when someone dies before their birthday's monthly check).
 ## - Every person belongs to a town there is, stands on the map, and is sick with a
 ##   sickness there is.
-## - Stores are numbers, and not below nothing; a town has no more metal tools of a kind
-##   than tools of it.
+## - Stores (treasure among them) are numbers, and not below nothing; a town has no more
+##   metal tools of a kind than tools of it, and has found only gold and silver.
 ## - Leaders, shamans, faiths, houses, overlords and sicknesses are ones there are.
 ## - Each town builds in two to four rings round its fire, and its unrest, cheer, share out
 ##   of work, and skill and quality at making arms are in bounds; and it knows the fragile
@@ -86,9 +86,11 @@ static func problems(world: WorldData) -> PackedStringArray:
 				extra += _add(found, "%s has %d metal %s of %d, %d of %d in use" % [name, towns.metal_items[k],
 						Items.PLURALS[kind], towns.items[k], towns.metal_in_use[k], towns.in_use[k]])
 		for store: float in [towns.food[t], towns.wood[t], towns.stone[t], towns.clay[t], towns.metals[t * 3],
-				towns.metals[t * 3 + 1], towns.metals[t * 3 + 2]]:
+				towns.metals[t * 3 + 1], towns.metals[t * 3 + 2], towns.gold[t], towns.silver[t]]:
 			if is_nan(store) or store < -0.001:
 				extra += _add(found, "%s has %s in store" % [name, str(store)])
+		if towns.found[t] & ~(Towns.FOUND_GOLD | Towns.FOUND_SILVER):
+			extra += _add(found, "%s has found %d" % [name, towns.found[t]])
 		if is_nan(towns.ration[t]) or towns.ration[t] < 0.0 or towns.ration[t] > 1.001:
 			extra += _add(found, "%s's ration is %s" % [name, str(towns.ration[t])])
 		if towns.leader[t] >= people.town.size() or towns.shaman[t] >= people.town.size():

@@ -222,6 +222,17 @@ const WATCH_TURNS := 6
 const MINE_RANGE := 40
 const MINE_PER_TURN := 2.0
 const ORE_LOAD := 4.0
+## Gold and silver (Phase 9b). A town that works metal finds the gold or silver lying within
+## MINE_RANGE of its camp with FIND_CHANCE a month (its prospectors searching the hills).
+## From then on, PRECIOUS_DIGGERS of those at their leisure (its stores full) go to dig it,
+## and each load they bring home is worked into PRECIOUS_YIELD of a bar: its treasure. Each
+## year a town spends TREASURE_SPENT of its treasure on gifts and offerings. A bar of gold is
+## worth GOLD_WORTH bars of silver.
+const FIND_CHANCE := 0.1
+const PRECIOUS_DIGGERS := 0.2
+const PRECIOUS_YIELD := 0.25
+const TREASURE_SPENT := 0.05
+const GOLD_WORTH := 4.0
 ## A town wants a shield and a suit of armour for each WAR_GEAR_SHARE of its grown men, and a
 ## sword for each SWORD_SHARE; at war, for all of them.
 const WAR_GEAR_SHARE := 0.4

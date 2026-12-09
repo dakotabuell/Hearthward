@@ -54,7 +54,8 @@ const WINNERS := 0.7
 ## The defenders are the town's grown-ups within this many tiles beyond its edge
 ## (Towns.radius).
 const DEFEND_RANGE := 1
-## Raiders who win carry off up to this share of the food, Humans.LOAD each.
+## Raiders who win carry off up to this share of the food, Humans.LOAD each, and this share
+## of the town's gold and silver (Towns.gold).
 const PLUNDER := 0.5
 
 # --- Raids -------------------------------------------------------------------------------------
@@ -118,8 +119,8 @@ const FOUGHT_TOGETHER := 10.0
 
 ## Each season a vassal sends its overlord TRIBUTE_SHARE of its food beyond TRIBUTE_KEEPS
 ## days a head (more or less with its realm's cohesion: Realms.hold), with bearers if its
-## overlord is within TRIBUTE_RANGE tiles. It resents it: TRIBUTE at first, then
-## TRIBUTE_GROWTH a payment, down to MOST_TRIBUTE.
+## overlord is within TRIBUTE_RANGE tiles, and as they arrive, as much of its treasure. It
+## resents it: TRIBUTE at first, then TRIBUTE_GROWTH a payment, down to MOST_TRIBUTE.
 const TRIBUTE_SHARE := 0.2
 const TRIBUTE_KEEPS := 20.0
 const TRIBUTE_RANGE := 60
@@ -187,6 +188,19 @@ const BORDER_WAR_CHANCE := 0.02
 ## are the wars the first states rise from.
 const AMBITION_CHANCE := 0.006
 const AMBITION_RANGE := 40
+## Want and riches (Phase 9b). A ruler goes to war of their own will (as above) up to WANT
+## times as readily more with a town that has what theirs lacks:
+## - land, its people going hungry or out of work (land_hunger): any town, within the usual
+##   reach;
+## - the ore it lacks for its best metal (Towns.ore_lacked): a town with that ore near it;
+## - wood, when it's short of it (Towns.short_of_wood): a town with woods to spare.
+## And RICHES times as readily more with a town that has found gold or silver it can still
+## dig, and up to RICHES more again for its treasure (all of it at Leaders.RICH_TREASURE).
+## For ore, wood or riches, they go as far as Realms.FRONTIER_RANGE, and to war with a town
+## of any realm, weighed against the whole realm. The chronicle tells what drew them most.
+const WANT := 2.0
+const WANT_RATION := 0.9
+const RICHES := 1.5
 
 enum _Roll { RAID = 60, PEACE, FIGHT, FALL, DEMAND, BORDER }
 
@@ -430,6 +444,7 @@ static func fight(world: WorldData, a: int, d: int, raiders: PackedInt32Array, d
 			people.remove(world, i, People.Death.KILLED)
 			defenders_lost += 1
 	var plunder := 0.0
+	var loot := Vector2.ZERO
 	var burned := ""
 	var driven := ""
 	if won:
@@ -443,6 +458,8 @@ static func fight(world: WorldData, a: int, d: int, raiders: PackedInt32Array, d
 		towns.food[d] -= plunder
 		for i in survivors:
 			people.carried[i] = plunder / survivors.size()
+		if not survivors.is_empty():
+			loot = towns.take_treasure(d, a, PLUNDER)  # And its gold and silver.
 	# How it sits with each town's people.
 	Leaders.fought(world, a, won)
 	Leaders.fought(world, d, not won)
@@ -468,6 +485,9 @@ static func fight(world: WorldData, a: int, d: int, raiders: PackedInt32Array, d
 			"was" if defenders_lost + raiders_lost == 1 else "were"]
 	var text: String
 	var spoils := PackedStringArray(["carried off %d days of food" % roundi(plunder)])
+	var treasure := Towns.treasure_text(loot)
+	if not treasure.is_empty():
+		spoils[0] += " and " + treasure
 	if not driven.is_empty():
 		spoils.append("drove off " + driven)
 	if not burned.is_empty():
@@ -572,13 +592,14 @@ static func _demand_tribute(world: WorldData, t: int, day: int) -> void:
 
 ## A ruler's war of their own will, for land and power: a king's against a rival realm nearby
 ## (see RIVAL_STRENGTH), or an independent chief's against any independent town near enough
-## (see AMBITION_CHANCE); the one they have the best odds against, nearest first. Their
-## temperament decides (Leaders.ambition): how often they go to war, how much stronger than
-## the enemy they want to be, and how little they must like them. A faith of war makes them
-## readier, one of peace less so. A bold or proud ruler goes to war with a weakened realm
-## (under Realms.FRONTIER_COHESION) Realms.FRONTIER_WAR times as readily, and from as far as
-## Realms.FRONTIER_RANGE: with its capital or any of its vassals, weighed against the whole
-## realm, which comes to their defence.
+## (see AMBITION_CHANCE); the one they have the best odds against, nearest first, and the
+## one that tempts them most. Their temperament decides (Leaders.ambition): how often they go
+## to war, how much stronger than the enemy they want to be, and how little they must like
+## them. A faith of war makes them readier, one of peace less so. A bold or proud ruler goes
+## to war with a weakened realm (under Realms.FRONTIER_COHESION) Realms.FRONTIER_WAR times as
+## readily, and from as far as Realms.FRONTIER_RANGE: with its capital or any of its vassals,
+## weighed against the whole realm, which comes to their defence. And any ruler goes to war
+## the more readily for what their town lacks and for another's riches (see WANT and RICHES).
 static func _border_war(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
@@ -592,52 +613,110 @@ static func _border_war(world: WorldData, t: int, day: int) -> void:
 	elif Faiths.holds(world, t, Faiths.Tenet.PEACE):
 		chance *= Faiths.PEACE_RAIDS
 	var frontier := Leaders.led_by(world, t, Leaders.Temper.BOLD) or Leaders.led_by(world, t, Leaders.Temper.PROUD)
+	# What their town lacks: land, for its hungry or idle; the ore for its metal; wood.
+	var land := land_hunger(world, t)
+	var ore := towns.ore_lacked(world, t)
+	var wood := towns.short_of_wood(t)
+	var wanting := maxf(land, 1.0 if ore != WorldData.Ore.NONE or wood else 0.0)
 	var roll := _chance(world, t, day, _Roll.BORDER)
-	if roll >= chance * (Realms.FRONTIER_WAR if frontier else 1.0):
-		return
-	var weak_only := roll >= chance  # Only a weakened realm tempts them this month.
+	if roll >= chance * (Realms.FRONTIER_WAR if frontier else 1.0) * (1.0 + WANT * wanting) * (1.0 + 2.0 * RICHES):
+		return  # Nothing could tempt them this month.
 	var reach := BORDER_RANGE if kingdom else AMBITION_RANGE
 	var ours := Realms.strength(world, t)
 	var best := -1
 	var best_score := 0.0
-	var best_weak := false
+	var best_why := ""
 	for o in relations.acquaintances(t):
 		if towns.culture[o] < 0 or relations.at_war(t, o) or not _may_attack(world, t, o, day) \
 				or relations.affinity(world, t, o, day) >= will.z:
 			continue
+		var distance := PathFinder.distance(world, towns.home[t], towns.home[o])
+		if distance > maxi(reach, Realms.FRONTIER_RANGE) or Towns.across_water(world, t, o):
+			continue
 		var capital := Realms.capital(towns, o)
 		var weak := frontier and capital != t and towns.realm_id[capital] >= 0 \
 				and Realms.cohesion(world, capital) < Realms.FRONTIER_COHESION and _may_attack(world, t, capital, day)
-		if (weak_only and not weak) or (not weak and (towns.overlord[o] >= 0 or (kingdom and towns.vassal_count[o] == 0))):
+		# What draws them to it: the land, or what it has that theirs lacks; its riches.
+		var wants := land
+		var why := "land" if land > 0.0 else ""
+		var far := false  # Whether it's worth going further than for land.
+		if ore != WorldData.Ore.NONE and towns.ore_kinds_near(world, o) & (1 << ore):
+			wants = 1.0
+			why = WorldData.ORE_NAMES[ore]
+			far = true
+		elif wood and towns.has_woods(o):
+			wants = 1.0
+			why = "woods"
+			far = true
+		var found := towns.riches_near(world, o)
+		var riches := (1.0 if found != 0 else 0.0) + minf(towns.treasure(o) / Leaders.RICH_TREASURE, 1.0)
+		var tempt := (Realms.FRONTIER_WAR if weak else 1.0) * (1.0 + WANT * wants) * (1.0 + RICHES * riches)
+		if roll >= chance * tempt:
 			continue
-		var distance := PathFinder.distance(world, towns.home[t], towns.home[o])
-		if distance > (maxi(reach, Realms.FRONTIER_RANGE) if weak else reach) or Towns.across_water(world, t, o):
+		var drawn := wants > 0.0 or riches > 0.0
+		if not weak and not drawn and (towns.overlord[o] >= 0 or (kingdom and towns.vassal_count[o] == 0)):
+			continue  # Ambition alone looks to a rival realm (a king's), or an independent town.
+		if distance > reach and not weak and not far and riches <= 0.0:
 			continue
 		var theirs := Realms.strength(world, capital)
 		if ours < will.y * theirs:
 			continue
-		var score := ours / maxf(theirs, 0.1) / (1.0 + distance / 20.0)
+		var score := ours / maxf(theirs, 0.1) / (1.0 + distance / 20.0) * tempt
 		if score > best_score:
 			best_score = score
 			best = o
-			best_weak = weak
+			# The chronicle tells what drew them most.
+			var pulls := [Realms.FRONTIER_WAR if weak else 1.0, 1.0 + WANT * wants, 1.0 + RICHES * riches]
+			var most: int = pulls.find(pulls.max())
+			if pulls.max() <= 1.0:
+				best_why = ""
+			elif most == 0:
+				best_why = "weak"
+			elif most == 1:
+				best_why = why
+			else:
+				best_why = ("gold and silver" if found == Towns.FOUND_GOLD | Towns.FOUND_SILVER else "gold"
+						if found == Towns.FOUND_GOLD else "silver") if found != 0 else "treasure"
 	if best < 0:
 		return
 	relations.start_war(t, best, day)
 	var ruler := Leaders.ruler_said(world, t)
-	if best_weak and towns.overlord[best] >= 0:
-		world.chronicle.add(day, Chronicle.Kind.WAR, "%s went to war with %s, seeing %s weakened." % [ruler,
-				towns.town_name[best], Realms.realm_name(world, towns.overlord[best])], t)
-	elif best_weak:
-		world.chronicle.add(day, Chronicle.Kind.WAR, "%s went to war with %s, seeing it weakened." % [ruler,
-				Realms.realm_name(world, best)], t)
-	elif kingdom:
-		world.chronicle.add(day, Chronicle.Kind.WAR, "%s went to war with %s over the lands between them." % [ruler,
-				Realms.realm_name(world, best)], t)
-	else:
-		world.chronicle.add(day, Chronicle.Kind.WAR, "%s went to war with %s for the land between them." % [ruler,
-				_who(world, best)], t)
+	var named := Leaders.ruler_of(world, t)
+	var after := named + "," if named.contains(", ") else named  # Within a sentence, after what drew them.
+	var text: String
+	match best_why:
+		"weak":
+			if towns.overlord[best] >= 0:
+				text = "%s went to war with %s, seeing %s weakened." % [ruler, towns.town_name[best],
+						Realms.realm_name(world, towns.overlord[best])]
+			else:
+				text = "%s went to war with %s, seeing it weakened." % [ruler, Realms.realm_name(world, best)]
+		"land":
+			text = "Hungry for land, %s went to war with %s." % [after, _who(world, best)]
+		"woods":
+			text = "Short of wood, %s went to war with %s for its woods." % [after, _who(world, best)]
+		"gold", "silver", "gold and silver", "treasure":
+			text = "%s went to war with %s for its %s." % [ruler, _who(world, best), best_why]
+		"":
+			if kingdom:
+				text = "%s went to war with %s over the lands between them." % [ruler, Realms.realm_name(world, best)]
+			else:
+				text = "%s went to war with %s for the land between them." % [ruler, _who(world, best)]
+		_:  # An ore it lacks.
+			text = "Short of %s, %s went to war with %s for the %s near it." % [best_why, after, _who(world, best),
+					best_why]
+	world.chronicle.add(day, Chronicle.Kind.WAR, text, t)
 	_join_allies(world, t, best, day)
+
+
+## How hungry a town is for land, from 0 to 1 (WANT): its people hungry (ration under
+## WANT_RATION, to the full 0.3 under it), or out of work (Towns.out_of_work over
+## Unrest.TOLERATED, to the full at Unrest.WORST), whichever is more.
+static func land_hunger(world: WorldData, t: int) -> float:
+	var towns := world.towns
+	var hunger := clampf((WANT_RATION - towns.ration[t]) / 0.3, 0.0, 1.0)
+	var idle := clampf((towns.out_of_work[t] - Unrest.TOLERATED) / (Unrest.WORST - Unrest.TOLERATED), 0.0, 1.0)
+	return maxf(hunger, idle)
 
 
 ## Now that `a` and `b` are at war, each side's friends (allies, and overlords defending
@@ -857,6 +936,7 @@ static func _serve_overlord(world: WorldData, t: int, day: int) -> void:
 ## Tribute from vassal `v` reaches its overlord.
 static func deliver_tribute(world: WorldData, v: int, overlord: int, amount: float, day: int) -> void:
 	world.towns.food[overlord] += amount
+	world.towns.take_treasure(v, overlord, TRIBUTE_SHARE * Realms.hold(world, overlord))  # And a share of its treasure.
 	world.relations.adjust(v, overlord, Relations.Reason.TRIBUTE, TRIBUTE_GROWTH, MOST_TRIBUTE, 0.0, day)
 
 

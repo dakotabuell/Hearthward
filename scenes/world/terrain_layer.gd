@@ -16,17 +16,18 @@ extends Sprite2D
 ## What the shader draws on the ground of a tile up close: plants, over any ground;
 ## otherwise the ground decides, and on open grassland the grass, tall grass or flowers.
 ## A camp's buildings stand on trodden ground (CAMP_GROUND), and ore shows as outcrops
-## (COPPER_ORE, TIN_ORE and IRON_ORE) where no plants hide it. Codes 23, 24 and 29-31 are
-## free for what comes later.
+## (COPPER_ORE, TIN_ORE, IRON_ORE, GOLD_ORE and SILVER_ORE) where no plants hide it. Codes
+## 29-31 are free for what comes later.
 enum Feature {
 	NONE, TREES, HILLS, MOUNTAIN, IMPASSABLE_MOUNTAIN, SHALLOW_WATER, DEEP_WATER,
 	PINES, GRASS, TALL_GRASS, FLOWERS, SAND, DIRT, GRAVEL,
 	WHEAT, BEANS, VEGETABLES, BERRIES, FARMLAND, CAMP_GROUND,
-	COPPER_ORE, TIN_ORE, IRON_ORE,
+	COPPER_ORE, TIN_ORE, IRON_ORE, GOLD_ORE, SILVER_ORE,
 	GARDEN_WHEAT = 25, GARDEN_BEANS, GARDEN_VEGETABLES, DITCH,
 }
 ## The outcrop each WorldData.Ore shows as.
-const ORE_FEATURES: Array[int] = [Feature.NONE, Feature.COPPER_ORE, Feature.TIN_ORE, Feature.IRON_ORE]
+const ORE_FEATURES: Array[int] = [Feature.NONE, Feature.COPPER_ORE, Feature.TIN_ORE, Feature.IRON_ORE,
+		Feature.GOLD_ORE, Feature.SILVER_ORE]
 ## Structures that stand on natural ground rather than a camp's trodden ground.
 const IN_THE_OPEN := [WorldData.Structure.NONE, WorldData.Structure.GARDEN, WorldData.Structure.DITCH,
 		WorldData.Structure.STONES, WorldData.Structure.RAM, WorldData.Structure.CATAPULT]

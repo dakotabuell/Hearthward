@@ -81,6 +81,9 @@ func _run() -> void:
 	_check_frontier()
 	_check_two_sieges()
 	_check_plagues()
+	_check_great_plague()
+	_check_gold_and_silver()
+	_check_want_and_riches()
 	_check_native()
 	_check_saves()
 
@@ -1716,7 +1719,7 @@ func _set_weather(world: WorldData, kind: int, at: int, strength: float, radius 
 ## cloth are drawn; and it all survives a save.
 func _check_metals() -> void:
 	var world := WorldGenerator.generate(_settings(1234))
-	var found := [0, 0, 0, 0]
+	var found := [0, 0, 0, 0, 0, 0]
 	var misplaced := 0
 	var full := true
 	for i in world.ore.size():
@@ -1734,11 +1737,31 @@ func _check_metals() -> void:
 			WorldData.Ore.IRON:
 				misplaced += 0 if ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.GRASS \
 						or ground == WorldData.Terrain.DIRT else 1
+			WorldData.Ore.GOLD, WorldData.Ore.SILVER:
+				misplaced += 0 if ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.MOUNTAIN else 1
 	var again := WorldGenerator.generate(_settings(1234))
 	_check(found[WorldData.Ore.COPPER] > 0 and found[WorldData.Ore.IRON] > 0 and misplaced == 0 and full
 			and again.ore == world.ore,
-			"ore lies in deposits where it should, the same for the same seed (copper %d, tin %d, iron %d tiles)" % [
-			found[1], found[2], found[3]])
+			"ore lies in deposits where it should, the same for the same seed (copper %d, tin %d, iron %d, gold %d, silver %d tiles)" % [
+			found[1], found[2], found[3], found[4], found[5]])
+
+	# A world saved before gold and silver gets them where a new world of its seed has them,
+	# on tiles with no ore, and keeps the rest of its ore as it was (WorldGenerator.lay_ore).
+	var old_ore := world.ore.duplicate()
+	var old_left := world.ore_left.duplicate()
+	var dug_out := -1
+	for i in old_ore.size():
+		if old_ore[i] >= WorldData.Ore.GOLD:
+			old_ore[i] = WorldData.Ore.NONE
+			old_left[i] = 0
+		elif dug_out < 0 and old_ore[i] == WorldData.Ore.COPPER:
+			dug_out = i
+	old_left[dug_out] = 7  # Some of it dug, which stays as it is.
+	again.ore = old_ore
+	again.ore_left = old_left
+	WorldGenerator.lay_ore(again, true)
+	_check(again.ore == world.ore and again.ore_left[dug_out] == 7 and again.ore.count(WorldData.Ore.GOLD) == found[4],
+			"a world saved before gold and silver gets them from its seed as it loads, and keeps its other ore as it was")
 
 	# A town that works copper, with ore a few steps from camp and a smelter there, wants its
 	# tools in metal: it sends miners for copper, and smelts what they bring home.
@@ -1777,7 +1800,7 @@ func _check_metals() -> void:
 	var miner := people.members(t)[0]
 	var dug := people._dig_ore(world, miner, vein, 2.0)
 	var spent := world.ore[vein] == WorldData.Ore.NONE and world.ore_left[vein] == 0
-	towns.smelt(t, (people.kit[miner] >> People.KIT_ORE_SHIFT) & 3, dug)
+	towns.smelt(t, (people.kit[miner] >> People.KIT_ORE_SHIFT) & People.KIT_ORE_BITS, dug)
 	_check(mining and is_equal_approx(dug, 2.0) and spent and is_equal_approx(towns.metals[t * 3], 2.0)
 			and towns.wood[t] == 50.0 and towns.charcoal[t] == 0.0 and towns.smelters(t) == furnace,
 			"a town that works copper mines its ore (the tile is bare once dug out) and smelts it into bars")
@@ -2939,6 +2962,380 @@ func _check_frontier() -> void:
 			and relations.at_war(bold, seat)
 			and _told(world, Chronicle.Kind.WAR, bold, "seeing %s weakened" % Realms.realm_name(world, seat)),
 			"a bold chief falls on a town of a weakened realm whose capital is out of reach, and the realm defends it")
+
+
+## Phase 9b: the swelling sickness, a great plague. It breaks out only in a big town that
+## trades with others (never in a small one, nor one that trades with none); it kills about a
+## third of those it takes, children as readily as grown-ups, and neither shamans nor herbs
+## help; its survivors are immune for life; and the soldiers of an army that takes a town
+## where it's going round carry it home; and traders, tribute bearers and those fleeing it
+## carry it on to the towns it deals with and those near it.
+func _check_great_plague() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM  # For enough bands.
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var relations := world.relations
+	var bands := _live_bands(world)
+	var day := world.day
+	var plague := Diseases.Kind.PLAGUE
+	var t := bands[0]
+	var small := Diseases._outbreak_chance(world, t, plague)
+	_add_men(world, t, Diseases.PLAGUE_TOWN, 7100)
+	var lonely := Diseases._outbreak_chance(world, t, plague)
+	for o: int in [bands[1], bands[2]]:
+		relations.adjust(t, o, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, day)
+	var trading := Diseases._outbreak_chance(world, t, plague)
+	_check(small == 0.0 and lonely == 0.0 and Diseases.trading_partners(world, t, day) == 2
+			and is_equal_approx(trading, Diseases.BREAKS_OUT[plague] * towns.size[t] / Diseases.TOWN_SIZE * 2.0),
+			"the swelling sickness breaks out only in a big town that trades with others, the likelier the more it trades with")
+
+	# It kills about a third of those it takes, children as readily as grown-ups, and herbs
+	# don't help.
+	towns.known[t] |= 1 << Knowledge.Tech.HERBS
+	towns.ration[t] = 1.0
+	var adult := -1
+	var child := -1
+	for i in people.members(t):
+		if people.is_child(i, day) and day - people.born[i] >= Humans.BABY_YEARS * WorldData.DAYS_PER_YEAR:
+			child = i
+		elif adult < 0 and not people.is_child(i, day) and not people.is_elder(i, day):
+			adult = i
+	var deadly := Diseases._deadliness(world, adult, t, plague, day)
+	var alike := child < 0 or is_equal_approx(Diseases._deadliness(world, child, t, plague, day), deadly)
+	var dead_before := people.deaths[People.Death.PLAGUE]
+	var cases := PackedInt32Array()
+	for i in people.members(t):
+		if not people.is_child(i, day) and not people.is_elder(i, day) and cases.size() < 150 \
+				and Diseases.infect(world, i, t, plague, day):
+			cases.append(i)
+	for d in range(Humans.TURN_DAYS, Diseases.DAYS_ILL[plague] * 2, Humans.TURN_DAYS):  # (The first day, they fell sick.)
+		for i in cases:
+			if people.town[i] == t and people.sick[i] != 0:
+				Diseases.turn(world, i, t, day + d)
+	var survivors := PackedInt32Array()
+	for i in cases:
+		if people.town[i] == t:
+			survivors.append(i)
+	var died := cases.size() - survivors.size()
+	var over := towns.sick_count[t] == 0
+	Diseases.monthly(world, t, day + Diseases.DAYS_ILL[plague] * 2)
+	var immune := 0
+	for i in survivors:
+		immune += 1 if people.immune[i] & (1 << plague) else 0
+	var share := died / float(maxi(cases.size(), 1))
+	_check(is_equal_approx(deadly, Diseases.DEADLY[plague]) and alike and cases.size() >= 100 and share > 0.2 and share < 0.45
+			and people.deaths[People.Death.PLAGUE] - dead_before == died and over and towns.disease[t] < 0
+			and survivors.size() > 0 and immune == survivors.size(),
+			"it kills about a third of those it takes (%d of %d), children as readily as grown-ups, herbs or none, and its survivors are immune for life" % [
+			died, cases.size()])
+
+	# An army that takes a town where it's going round carries it home.
+	var o := bands[1]
+	var h := bands[2]
+	_add_men(world, h, 12, 7300)
+	Diseases._break_out(world, o, plague, day)
+	for i in people.members(o):
+		if towns.sick_count[o] * 2 < towns.size[o]:
+			Diseases.infect(world, i, o, plague, day)
+	var soldiers := Diplomacy._free_people(world, h, true, 10)
+	var tries := 0
+	while towns.disease[h] < 0 and tries < 20:
+		Diseases.mingle(world, o, soldiers, "the army of " + towns.town_name[h], day + tries)
+		tries += 1
+	_check(not soldiers.is_empty() and towns.disease[h] == plague
+			and _told(world, Chronicle.Kind.SICKNESS, o, "The soldiers of the army of %s brought the swelling sickness home from %s to %s." % [
+			towns.town_name[h], towns.town_name[o], towns.town_name[h]]),
+			"soldiers who take a town where the swelling sickness is going round carry it home")
+
+	# Each month it's going round a town, it's carried on to the towns it deals with: those it
+	# trades with, by traders, and its vassals, by tribute bearers; and by those fleeing it to
+	# the towns it knows near it, but not to those it knows further off.
+	var c := -1  # A town where it's going round, with another near it.
+	var near := -1
+	var used := [t, o, h]
+	for a in bands:
+		for b in bands:
+			if a != b and not used.has(a) and not used.has(b) \
+					and PathFinder.distance(world, towns.home[a], towns.home[b]) <= Diseases.PLAGUE_FLED:
+				c = a
+				near = b
+				break
+		if c >= 0:
+			break
+	var others := PackedInt32Array()
+	var stranger := -1
+	for b in bands:
+		if used.has(b) or b == c or b == near:
+			continue
+		if stranger < 0 and PathFinder.distance(world, towns.home[c], towns.home[b]) > Diseases.PLAGUE_FLED + 5:
+			stranger = b
+		elif others.size() < 2:
+			others.append(b)
+	var partner := others[0]
+	var vassal := others[1]
+	Diseases._break_out(world, c, plague, day)
+	for i in people.members(c):
+		if towns.sick_count[c] * 2 < towns.size[c]:
+			Diseases.infect(world, i, c, plague, day)
+	relations.adjust(c, partner, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, day)
+	relations.meet(vassal, c, day)
+	Diplomacy._become_vassal(world, vassal, c, day, "")
+	relations.meet(c, near, day)
+	relations.meet(c, stranger, day)
+	var months := 0
+	while (towns.disease[partner] < 0 or towns.disease[vassal] < 0 or towns.disease[near] < 0) and months < 36:
+		months += 1
+		Diseases.monthly(world, c, day + months * WorldData.DAYS_PER_MONTH)
+	var from := towns.town_name[c]
+	_check(towns.disease[c] == plague and towns.disease[partner] == plague and towns.disease[vassal] == plague
+			and towns.disease[near] == plague and towns.disease[stranger] < 0
+			and _told(world, Chronicle.Kind.SICKNESS, partner, "Traders brought the swelling sickness to %s from %s." % [
+			towns.town_name[partner], from])
+			and _told(world, Chronicle.Kind.SICKNESS, vassal, "Tribute bearers brought the swelling sickness to %s from %s." % [
+			towns.town_name[vassal], from])
+			and _told(world, Chronicle.Kind.SICKNESS, near, "Those fleeing the swelling sickness in %s brought it to %s." % [
+			from, towns.town_name[near]]),
+			"traders, tribute bearers and those fleeing carry the swelling sickness on to the towns its town deals with and those near it, not to those it only knows further off (in %d months)" % months)
+
+
+## Phase 9b: gold and silver. A town that works metal finds the gold within its miners'
+## reach, and the annals tell of it; with its stores full, some of its people dig it, and
+## it's worked into treasure, which raises its ruler's standing; tribute carries a share of
+## it to the overlord, raiders carry off half; and it all survives a save, while a world
+## saved before gold and silver loads with them laid from its seed.
+func _check_gold_and_silver() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var bands := _live_bands(world)
+	var day := world.day
+	var t := bands[0]
+	var home := towns.home[t]
+	var regions := world.ensure_regions()
+	var vein := PackedInt32Array()
+	for i in Towns._tiles_within(world, home, 6):
+		if vein.size() < 2 and Humans.can_walk(world.terrain[i]) and world.terrain[i] != WorldData.Terrain.SHALLOW_WATER \
+				and regions[i] == regions[home] and PathFinder.distance(world, home, i) >= 3 \
+				and world.structure[i] == WorldData.Structure.NONE and world.ore[i] == WorldData.Ore.NONE:
+			vein.append(i)
+	var ground := PackedByteArray()  # What the vein's tiles were before it was put there.
+	for i in vein:
+		ground.append(world.terrain[i])
+		world.terrain[i] = WorldData.Terrain.HILLS
+		world.ore[i] = WorldData.Ore.GOLD
+		world.ore_left[i] = WorldGenerator.ORE_LOADS
+	world.ore_tiles = PackedInt32Array()  # Listed afresh, with the new vein.
+	var unfound := towns.found[t] == 0 and towns.riches_near(world, t) == 0
+	towns._find_places(world, t)
+	towns._prospect(world, t, day)  # Not yet: it doesn't work metal.
+	var not_yet := towns.found[t] == 0
+	towns.known[t] |= 1 << Knowledge.Tech.POTTERY | 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.COPPER
+	towns._find_places(world, t)
+	var month := day
+	while towns.found[t] == 0 and month < day + 200 * WorldData.DAYS_PER_MONTH:
+		towns._prospect(world, t, month)
+		month += WorldData.DAYS_PER_MONTH
+	var said := "Gold was found in the hills near %s." % towns.town_name[t]
+	_check(vein.size() == 2 and unfound and not_yet and towns.found[t] == Towns.FOUND_GOLD
+			and towns.riches_near(world, t) == Towns.FOUND_GOLD and _told(world, Chronicle.Kind.RICHES, t, said)
+			and _annal(world, Chronicle.Kind.RICHES, History.realm_of(world, t), said)
+			and towns.treasure_text_of(world, t) == "gold found nearby",
+			"a town that works metal finds the gold within its miners' reach, and the annals tell of it")
+
+	# With its stores full, some of those at their leisure go to dig it; a load is worked into
+	# a quarter of a bar of gold, its treasure, without a smelter or charcoal.
+	_add_men(world, t, 20, 7200)
+	towns.food[t] = Humans.FULL_STORES * towns.size[t] + 100.0
+	towns.wood[t] = 1000.0
+	towns.charcoal[t] = 1000.0
+	var dig := Vector2i(Towns.Job.NONE, -1)
+	for i in people.members(t):
+		if people.is_child(i, day):
+			continue
+		var work := towns.find_work(world, t, i, day)
+		if work.x == Towns.Job.MINE and vein.has(work.y):
+			dig = work
+			break
+	var miner := people.members(t)[0]
+	var dug := people._dig_ore(world, miner, vein[0], Humans.ORE_LOAD)
+	towns.smelt(t, (people.kit[miner] >> People.KIT_ORE_SHIFT) & People.KIT_ORE_BITS, dug)
+	_check(dig.x == Towns.Job.MINE and dug == Humans.ORE_LOAD and is_equal_approx(towns.gold[t], dug * Humans.PRECIOUS_YIELD)
+			and towns.metals[t * 3] == 0.0 and towns.charcoal[t] == 1000.0,
+			"its people at leisure dig the gold, and each load is worked into treasure (%s)" % [
+			Towns.treasure_text(Vector2(towns.gold[t], towns.silver[t]))])
+
+	# Treasure raises its ruler's standing, by up to Leaders.TREASURE_LEGITIMACY.
+	var before := towns.legitimacy[t]
+	towns.gold[t] = 0.0
+	Leaders._drift(world, t, day)
+	var poor := towns.legitimacy[t]
+	towns.legitimacy[t] = before
+	towns.gold[t] = Leaders.RICH_TREASURE / Humans.GOLD_WORTH
+	Leaders._drift(world, t, day)
+	_check(is_equal_approx(towns.legitimacy[t] - poor, Leaders.DRIFT * Leaders.TREASURE_LEGITIMACY),
+			"treasure raises a ruler's standing")
+
+	# Tribute carries a share of it to the overlord; raiders carry off half of what's left.
+	var lord := bands[1]
+	world.relations.meet(t, lord, day)
+	Diplomacy._become_vassal(world, t, lord, day, "")
+	Realms.count_vassals(world)
+	var had := towns.gold[t]
+	var owed := had * Diplomacy.TRIBUTE_SHARE * Realms.hold(world, lord)
+	Diplomacy.deliver_tribute(world, t, lord, 10.0, day)
+	var paid := had - towns.gold[t]
+	var raider := bands[2]
+	_add_men(world, raider, 10, 7500)
+	for i in people.members(t):
+		if not people.is_child(i, day):
+			people.immune[i] &= ~(1 << Diseases.Kind.FLUX)
+			Diseases.infect(world, i, t, Diseases.Kind.FLUX, day)  # Too sick to defend it.
+	had = towns.gold[t]
+	Diplomacy.fight(world, raider, t, Diplomacy._free_people(world, raider, true, 6), day)
+	_check(owed > 0.0 and is_equal_approx(paid, owed) and is_equal_approx(towns.gold[lord], paid)
+			and is_equal_approx(towns.gold[raider], had * Diplomacy.PLUNDER) and _told(world, Chronicle.Kind.RAID, t, "bars of gold"),
+			"tribute carries a share of a town's treasure to its overlord, and raiders carry off half")
+
+	# It all survives a save; a world saved before gold and silver loads with them laid from
+	# its seed, and no treasure.
+	towns.silver[t] = 3.5
+	towns.found[t] |= Towns.FOUND_SILVER
+	world.name = "Gold"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.towns.gold == towns.gold and back.towns.silver == towns.silver
+			and back.towns.found == towns.found and back.ore == world.ore and back.ore_left == world.ore_left,
+			"treasure, and the gold and silver towns have found, load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 21
+		var ore: PackedByteArray = parts[1].ore
+		var ore_left: PackedByteArray = parts[1].ore_left
+		for i in ore.size():
+			if ore[i] >= WorldData.Ore.GOLD:
+				ore[i] = WorldData.Ore.NONE
+				ore_left[i] = 0
+		parts[1].ore = ore
+		parts[1].ore_left = ore_left
+		var terrain: PackedByteArray = parts[1].terrain  # As the seed made it, to lay the same gold and silver.
+		for k in vein.size():
+			terrain[vein[k]] = ground[k]
+		parts[1].terrain = terrain
+		for layer: String in WorldSaves.TOWN_LAYERS_22:
+			parts[3].towns.erase(layer)
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-21"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-21")
+		var fresh := WorldGenerator.generate(_settings(1234))
+		_check(older != null and older.towns.gold.count(0.0) == older.towns.gold.size()
+				and older.towns.silver.count(0.0) == older.towns.silver.size() and older.towns.found.count(0) == older.towns.found.size()
+				and older.ore.count(WorldData.Ore.GOLD) == fresh.ore.count(WorldData.Ore.GOLD)
+				and older.ore.count(WorldData.Ore.SILVER) == fresh.ore.count(WorldData.Ore.SILVER)
+				and older.ore.count(WorldData.Ore.COPPER) == world.ore.count(WorldData.Ore.COPPER),
+				"a world saved before gold and silver loads with them laid from its seed, its other ore as it was, and no treasure")
+		WorldSaves.delete("version-21")
+		WorldSaves.delete(world.save_id)
+
+
+## Phase 9b: want and riches. A bold chief goes to war of their own will the more readily
+## with a town that has found gold, when their people go hungry, and with a town that has
+## the ore theirs lacks, even beyond the reach of plain ambition; and the chronicle says why.
+func _check_want_and_riches() -> void:
+	for motive: String in ["gold", "land", "tin"]:
+		var world := WorldGenerator.generate(_settings(1234))
+		WorldSimulation.prepare(world)
+		var towns := world.towns
+		var relations := world.relations
+		var bands := _live_bands(world)
+		var day := world.day
+		var t := bands[0]
+		var o := _nearest_band(world, t, PackedInt32Array([t]))
+		if motive == "tin":
+			# A neighbour beyond the reach of its miners, but not of a war for what it lacks.
+			t = -1
+			for a in bands:
+				for b in bands:
+					var distance := PathFinder.distance(world, towns.home[a], towns.home[b])
+					if a != b and distance > Humans.MINE_RANGE + 6 and distance <= Realms.FRONTIER_RANGE \
+							and not Towns.across_water(world, a, b):
+						t = a
+						o = b
+						break
+				if t >= 0:
+					break
+			if t < 0:
+				_check(false, "a test world has two bands 47 to 60 tiles apart")
+				continue
+		towns.known[t] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+		towns.faith[t] = -1
+		_add_men(world, t, 30, 7700)
+		relations.meet(t, o, day)
+		for i in world.people.members(t):
+			if not world.people.is_child(i, day) and Leaders.temper(world, i) == Leaders.Temper.BOLD:
+				Leaders._set_leader(world, t, i, day)
+				break
+		var regions := world.ensure_regions()
+		var near := PackedInt32Array()  # Tiles by the neighbour's camp, for its ore.
+		for i in Towns._tiles_within(world, towns.home[o], 4):
+			if world.ore[i] == WorldData.Ore.NONE and Humans.can_walk(world.terrain[i]) and regions[i] == regions[towns.home[o]] \
+					and world.terrain[i] != WorldData.Terrain.SHALLOW_WATER and PathFinder.distance(world, towns.home[o], i) >= 2 \
+					and (motive != "tin" or PathFinder.distance(world, towns.home[t], i) > Humans.MINE_RANGE + 2):
+				near.append(i)
+		var tempt := 1.0
+		match motive:
+			"gold":
+				# Gold found near its neighbour.
+				world.ore[near[0]] = WorldData.Ore.GOLD
+				world.ore_left[near[0]] = WorldGenerator.ORE_LOADS
+				world.ore_tiles = PackedInt32Array()
+				towns.known[o] |= 1 << Knowledge.Tech.COPPER
+				towns._find_places(world, o)
+				towns.found[o] = Towns.FOUND_GOLD
+				tempt = 1.0 + Diplomacy.RICHES
+			"land":
+				towns.ration[t] = Diplomacy.WANT_RATION - 0.3  # Hungry: any land will do.
+				tempt = 1.0 + Diplomacy.WANT
+			"tin":
+				# It works bronze, with copper to spare but no tin within reach; its neighbour has some.
+				for i in world.ore.size():
+					if world.ore[i] == WorldData.Ore.TIN:
+						world.ore[i] = WorldData.Ore.NONE
+						world.ore_left[i] = 0
+				world.ore[near[0]] = WorldData.Ore.TIN
+				world.ore_left[near[0]] = WorldGenerator.ORE_LOADS
+				world.ore_tiles = PackedInt32Array()
+				towns.known[t] |= 1 << Knowledge.Tech.COPPER | 1 << Knowledge.Tech.BRONZE
+				towns.metals[t * 3] = 10.0
+				towns._find_places(world, t)
+				tempt = 1.0 + Diplomacy.WANT
+		# A month whose roll comes up between the usual chance and that times what tempts them.
+		var chance := Diplomacy.AMBITION_CHANCE * Leaders.ambition(world, t).x
+		var month := day
+		var roll := Diplomacy._chance(world, t, month, Diplomacy._Roll.BORDER)
+		while (roll < chance or roll >= chance * tempt) and month < day + 100000 * WorldData.DAYS_PER_MONTH:
+			month += WorldData.DAYS_PER_MONTH
+			roll = Diplomacy._chance(world, t, month, Diplomacy._Roll.BORDER)
+		var lacked := towns.ore_lacked(world, t)
+		var distance := PathFinder.distance(world, towns.home[t], towns.home[o])
+		Diplomacy._border_war(world, t, month)
+		var said: String = {"gold": "for its gold.", "land": "Hungry for land, %s, went to war with" % Leaders.ruler_of(world, t),
+				"tin": "Short of tin, %s, went to war with %s of the %s for the tin near it." % [Leaders.ruler_of(world, t),
+				towns.town_name[o], world.cultures.people_name(towns.culture[o])]}[motive]
+		# (Any land will do: those it knew already tempt them as much as o.)
+		_check(Leaders.led_by(world, t, Leaders.Temper.BOLD) and (relations.at_war(t, o) or (motive == "land" and not relations.enemies(t).is_empty()))
+				and _told(world, Chronicle.Kind.WAR, t, said)
+				and (motive != "tin" or (lacked == WorldData.Ore.TIN and distance > Diplomacy.AMBITION_RANGE)),
+				"a bold chief goes to war the more readily %s, and the chronicle says why (%d tiles off)" % [{
+				"gold": "with a town that has found gold", "land": "when their people go hungry",
+				"tin": "with a town that has the ore theirs lacks, even beyond plain ambition's reach"}[motive], distance])
 
 
 ## A town two armies besiege stays shut in until both have gone (a Phase 8 slip, found in

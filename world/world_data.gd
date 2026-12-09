@@ -38,9 +38,10 @@ const SOLID: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1,
 const INDOORS: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0,
 		1, 1, 1, 0, 0]
 ## The ore a tile holds (see WorldGenerator.lay_ore). Saves store these numbers: only ever
-## add new ones at the end.
-enum Ore { NONE, COPPER, TIN, IRON }
-const ORE_NAMES: Array[String] = ["", "copper", "tin", "iron"]
+## add new ones at the end. Gold and silver, from GOLD on, are precious: worked into
+## treasure, not tools (Towns.found).
+enum Ore { NONE, COPPER, TIN, IRON, GOLD, SILVER }
+const ORE_NAMES: Array[String] = ["", "copper", "tin", "iron", "gold", "silver"]
 
 ## How long crossing a tile on foot takes compared with open grass. INF means it can't be
 ## walked: impassable mountains can't be crossed at all, and deep water needs a boat or

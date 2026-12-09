@@ -26,7 +26,7 @@ const PLAGUE_DEATHS := 0.01
 const PLAGUE_FADE := 0.9
 ## How a ruler's reign ended, by how they died (People.Death).
 const DIED: Array[String] = ["died of old age", "died of illness", "starved", "was killed", "died of thirst",
-		"died in a fire", "died in childbirth"]
+		"died in a fire", "died in childbirth", "died of the swelling sickness"]
 ## The most reigns the town panel lists, the latest.
 const SHOWN_REIGNS := 5
 ## A day long before any world began: for a realm never at war with another people.

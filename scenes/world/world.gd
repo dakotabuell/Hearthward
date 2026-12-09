@@ -463,6 +463,9 @@ func _show_band() -> void:
 	var metals := towns.metals_text(t)
 	if not metals.is_empty():
 		lines.append("Metals: " + metals)
+	var treasure := towns.treasure_text_of(data, t)
+	if not treasure.is_empty():
+		lines.append("Treasure: " + treasure)
 	var ships := data.ships.text(t)
 	if not ships.is_empty():
 		lines.append("Ships: " + ships)

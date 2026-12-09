@@ -20,7 +20,8 @@ extends RefCounted
 ## Then the army goes home. A realm has one army in the field at a time.
 ##
 ## Soldiers have Towns.Job.WAR, and belong to their own towns all along: each goes home to
-## their own, with their share of the plunder.
+## their own, with their share of the plunder (its gold and silver go to the realm's capital),
+## and any sickness they caught among the people of the town they took (Diseases.mingle).
 
 enum Kind { CONQUEST, RELIEF }
 enum Phase { MARCH, SIEGE }
@@ -768,7 +769,10 @@ func _take(world: WorldData, k: int, how: String, day: int) -> void:
 	towns.food[o] -= plunder
 	for i in soldiers:
 		people.carried[i] = plunder / soldiers.size()
+	var loot := Towns.treasure_text(towns.take_treasure(o, t, Diplomacy.PLUNDER))  # Its gold and silver, for the realm.
 	towns.damage_camp(world, o, day)
+	# Among its people, soldiers may catch their sickness and carry it home, or bring theirs.
+	Diseases.mingle(world, o, soldiers, "the army of " + towns.town_name[t], day)
 	var capital := Realms.capital(towns, o)
 	if capital == o and towns.realm_id[o] >= 0:
 		# A realm's capital: the realm falls.
@@ -776,6 +780,9 @@ func _take(world: WorldData, k: int, how: String, day: int) -> void:
 		world.history.fall(world, o, day, "was conquered by " + Realms.realm_name(world, Realms.capital(towns, t)))
 	else:
 		world.chronicle.add(day, Chronicle.Kind.CONQUEST, how, o)
+	if not loot.is_empty():
+		world.chronicle.add(day, Chronicle.Kind.CONQUEST, "The army of %s carried off %s from %s." % [towns.town_name[t],
+				loot, towns.town_name[o]], o)
 	var vassals := PackedInt32Array()
 	if capital == o:
 		vassals = Realms.towns_of(world, o).slice(1)
