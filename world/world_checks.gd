@@ -13,13 +13,18 @@ extends RefCounted
 ##   than tools of it.
 ## - Leaders, shamans, faiths, houses, overlords and sicknesses are ones there are.
 ## - Each town builds in two to four rings round its fire, and its unrest, cheer, share out
-##   of work, and skill and quality at making arms are in bounds.
+##   of work, and skill and quality at making arms are in bounds; and it knows the fragile
+##   techs its techs need (Knowledge.FRAGILE), since a town forgets what needs one first,
+##   and has forgotten only fragile techs, none of which it knows.
 ## - Parties, wars, armies, roads being built, buildings going up and tame herds belong to
-##   towns there are; the
-##   towns under siege are those an army is besieging; and every soldier at or on the way
-##   to their post is in an army, and in only one.
+##   towns there are; the towns under siege are those an army is besieging; and every
+##   soldier at or on the way to their post is in an army, and in only one.
 ## - Ships belong to towns there are, and everyone aboard a ship is in its crew, and in no
 ##   other's. (Someone who has left a crew is dropped from it the next day: see Ships.)
+## - Every realm's capital carries its number (History), and has no overlord; every
+##   overlord is a realm's capital; a realm stands while its capital does; and its cohesion
+##   and glory are in bounds, the house on its throne is one there is, and any throne it
+##   claims is a realm's there has been.
 
 ## The most problems listed: past this, the rest are counted.
 const MOST := 20
@@ -94,6 +99,15 @@ static func problems(world: WorldData) -> PackedStringArray:
 			extra += _add(found, "%s is ruled by house %d, which there isn't" % [name, towns.ruling_house[t]])
 		if towns.disease[t] < -1 or towns.disease[t] >= Diseases.Kind.size():
 			extra += _add(found, "%s has sickness %d going round, which there isn't" % [name, towns.disease[t]])
+		var known := towns.known[t]
+		for tech in Knowledge.Tech.size():
+			var fragile := Knowledge.NEEDS[tech] & Knowledge.FRAGILE
+			if known & (1 << tech) and known & fragile != fragile:
+				extra += _add(found, "%s knows %s, but has forgotten a fragile tech it needs" % [
+						name, Knowledge.NAMES[tech]])
+				break
+		if towns.forgotten[t] & ~Knowledge.FRAGILE or towns.forgotten[t] & known:
+			extra += _add(found, "%s has forgotten techs %d, but knows %d" % [name, towns.forgotten[t], known])
 		var lord := towns.overlord[t]
 		if lord >= n or (lord >= 0 and towns.culture[lord] < 0):
 			extra += _add(found, "%s pays tribute to town %d, which is no more" % [name, lord])
@@ -179,6 +193,25 @@ static func problems(world: WorldData) -> PackedStringArray:
 		var t := towns.site_town[k]
 		if t >= n or towns.culture[t] < 0:
 			extra += _add(found, "a building going up for town %d, which is no more" % t)
+	var history := world.history
+	for t in n:
+		var r := towns.realm_id[t]
+		if r >= history.count() or (r >= 0 and (towns.culture[t] < 0 or towns.overlord[t] >= 0
+				or history.realm_capital[r] != t)):
+			extra += _add(found, "%s carries realm number %d, but isn't its standing capital" % [towns.town_name[t], r])
+		var lord := towns.overlord[t]
+		if towns.culture[t] >= 0 and lord >= 0 and lord < n and towns.realm_id[lord] < 0:
+			extra += _add(found, "%s pays tribute to %s, which rules no realm" % [towns.town_name[t], towns.town_name[lord]])
+	for r in history.count():
+		var capital := history.realm_capital[r]
+		if capital >= n or (capital >= 0 and towns.realm_id[capital] != r) or (capital < 0) != (history.realm_fell[r] >= 0):
+			extra += _add(found, "realm %d (%s) has capital %d, which isn't its own" % [r, history.realm_name[r], capital])
+		if not (history.cohesion[r] >= 0.0 and history.cohesion[r] <= 100.0) or not absf(history.glory[r]) <= Realms.MOST_GLORY \
+				or history.dynasty[r] < -1 or history.dynasty[r] >= houses or history.dynasty_rulers[r] < 0 \
+				or history.claim[r] < -1 or history.claim[r] >= history.count():
+			extra += _add(found, "realm %d (%s) has cohesion %s, glory %s and house %d (%d rulers)" % [r,
+					history.realm_name[r], str(history.cohesion[r]), str(history.glory[r]), history.dynasty[r],
+					history.dynasty_rulers[r]])
 	var wildlife := world.wildlife
 	for group in wildlife.herd_owner.size():
 		var owner := wildlife.herd_owner[group]

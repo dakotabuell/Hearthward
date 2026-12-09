@@ -15,16 +15,19 @@ extends RefCounted
 ## Saves store reasons as numbers: only ever add new ones at the end.
 enum Reason {
 	KIN, RIVALS, QUARREL, TRADED, ALLIES, FOUGHT_TOGETHER, RAIDED, KILLED, ATTACKED_FRIENDS, AT_WAR, TRIBUTE, FEASTED,
+	FAR_FROM_THRONE, OTHERS_ROSE, COMMON_FOE,
 }
 const REASON_NAMES: Array[String] = [
 	"kin", "rivals for land", "split in a quarrel", "traded with", "allies", "fought side by side", "raided us",
 	"killed our people", "attacked our friends", "at war", "tribute we pay", "feasted together",
+	"far from the throne", "others rose against them", "a common foe",
 ]
 ## How long each lasts: years for it to halve, or INF for those that hold while they last.
-const HALF_LIFE_YEARS: Array[float] = [30.0, 5.0, 10.0, 3.0, INF, 5.0, 4.0, 5.0, 4.0, INF, 5.0, 3.0]
+const HALF_LIFE_YEARS: Array[float] = [30.0, 5.0, 10.0, 3.0, INF, 5.0, 4.0, 5.0, 4.0, INF, 5.0, 3.0, 5.0, 3.0, 10.0]
 ## The reasons both towns of a pair feel, as bits of Reason.
 const MUTUAL := 1 << Reason.KIN | 1 << Reason.RIVALS | 1 << Reason.QUARREL | 1 << Reason.TRADED \
-		| 1 << Reason.ALLIES | 1 << Reason.FOUGHT_TOGETHER | 1 << Reason.AT_WAR | 1 << Reason.FEASTED
+		| 1 << Reason.ALLIES | 1 << Reason.FOUGHT_TOGETHER | 1 << Reason.AT_WAR | 1 << Reason.FEASTED \
+		| 1 << Reason.COMMON_FOE
 const SAME_PEOPLE := 15.0
 ## Two bands with camps this close compete for the same land: each month their affinity
 ## drops by RIVALRY, down to MOST_RIVALRY.

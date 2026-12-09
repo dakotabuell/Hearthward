@@ -361,8 +361,14 @@ static func realm_slot(capital: int) -> int:
 ## A realm's colour: a hue of its own, from its capital and the world's seed, so neighbours
 ## mostly differ; kingdoms' a little deeper.
 static func realm_colour(world: WorldData, capital: int) -> Color:
+	return seat_colour(world, capital, Realms.is_kingdom(world.towns, capital))
+
+
+## The colour of a realm whose capital is (or was) town `capital`, a kingdom or not: see
+## realm_colour. The History panel colours a realm by the capital it began in.
+static func seat_colour(world: WorldData, capital: int, kingdom: bool) -> Color:
 	var hue := fmod(capital * 0.618034 + (world.world_seed % 97) * 0.0103, 1.0)
-	return Color.from_hsv(hue, 0.75 if Realms.is_kingdom(world.towns, capital) else 0.6, 0.92)
+	return Color.from_hsv(hue, 0.75 if kingdom else 0.6, 0.92)
 
 
 ## The walls texture's image: a byte per tile, as WorldData.walls.

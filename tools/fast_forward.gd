@@ -2,8 +2,9 @@ extends SceneTree
 ## Fast-forwards a world without drawing it: to see how a world develops over the years,
 ## and to debug long runs. It logs a line every few years and, with --chronicle, the
 ## chronicle as it's written. Once a year it checks the world's bookkeeping (WorldChecks)
-## and reports the first problems it finds, with their dates. With --save, it saves the
-## world at the end into the game's saves, to load and look around in.
+## and reports the first problems it finds, with their dates. At the end it counts the
+## annals (with --annals, it prints them all). With --save, it saves the world at the end
+## into the game's saves, to load and look around in.
 ##
 ##   tools/godot.sh --headless --script tools/fast_forward.gd -- [options]
 ##
@@ -13,6 +14,7 @@ extends SceneTree
 ##   --load NAME    a saved world instead: its name or id, as the Load list shows it
 ##   --every N      a line every N years (10)
 ##   --chronicle    print the chronicle as it's written
+##   --annals       print the annals at the end
 ##   --no-check     don't check the world's bookkeeping
 ##   --save         save the world at the end
 ##
@@ -27,6 +29,7 @@ const USAGE := """Fast-forwards a world without drawing it.
   --load NAME    a saved world instead: its name or id
   --every N      a line every N years (10)
   --chronicle    print the chronicle as it's written
+  --annals       print the annals at the end
   --no-check     don't check the world's bookkeeping
   --save         save the world at the end"""
 
@@ -84,6 +87,10 @@ func _initialize() -> void:
 	print("Ran %d years in %.0f s (%.0f days a second)%s." % [years, seconds, years * WorldData.DAYS_PER_YEAR / maxf(seconds, 0.001),
 			"" if not fast.check else (", with no problems found" if fast.problems.is_empty()
 			else ", with %d problems found" % fast.problems.size())])
+	print(_annals_summary(world))
+	if options.has("annals"):
+		for k in world.annals.size():
+			print("    %s: %s" % [Chronicle.when(world.annals.days[k]), world.annals.texts[k]])
 	if options.has("save"):
 		world.name = "%s, year %d" % [world.name.split(", year ")[0], world.year()]
 		world.save_id = ""
@@ -100,7 +107,7 @@ func _options(args: PackedStringArray) -> Dictionary:
 	var k := 0
 	while k < args.size():
 		var arg := args[k].trim_prefix("--")
-		if arg in ["chronicle", "no-check", "save", "help"]:
+		if arg in ["chronicle", "annals", "no-check", "save", "help"]:
 			options[arg] = true
 		elif arg in ["years", "size", "seed", "load", "every"] and k + 1 < args.size():
 			options[arg] = args[k + 1]
@@ -156,6 +163,60 @@ func _status(world: WorldData, deaths_before: PackedInt32Array, ms_a_day: float)
 	var died := PackedStringArray()
 	for cause in People.Death.size():
 		died.append("%s %d" % [People.DEATH_NAMES[cause], world.people.deaths[cause] - deaths_before[cause]])
-	return "%s: %d people in %d bands (%d villages) of %d peoples · %s · %d faiths · %d wars · sickness in %d bands · died: %s · %.1f ms a day" % [
+	return "%s: %d people in %d bands (%d villages) of %d peoples · %s · %d faiths · %s · %d wars · sickness in %d bands · died: %s · %.1f ms a day" % [
 			world.date_text(), world.people.count, towns.count(), villages, peoples.size(), ", ".join(ages_text), faiths,
-			world.relations.war_a.size(), sick, ", ".join(died), ms_a_day]
+			_realms_text(world), world.relations.war_a.size(), sick, ", ".join(died), ms_a_day]
+
+
+## "9 realms (3 kingdoms), the biggest Ostra's: 14 towns, 1203 people".
+func _realms_text(world: WorldData) -> String:
+	var towns := world.towns
+	var realms := 0
+	var kingdoms := 0
+	var biggest := -1
+	var biggest_people := 0
+	var biggest_towns := 0
+	for t in towns.culture.size():
+		if towns.culture[t] < 0 or towns.realm_id[t] < 0:
+			continue
+		realms += 1
+		kingdoms += 1 if towns.kingdom_since[t] >= 0 else 0
+		var people := 0
+		var realm := Realms.towns_of(world, t)
+		for o in realm:
+			people += towns.size[o]
+		if people > biggest_people:
+			biggest = t
+			biggest_people = people
+			biggest_towns = realm.size()
+	if biggest < 0:
+		return "no realms"
+	return "%d realms (%d kingdoms), the biggest %s's: %d towns, %d people" % [realms, kingdoms, towns.town_name[biggest],
+			biggest_towns, biggest_people]
+
+
+## The annals by kind, and the realms by how they fell: "Annals: 3 kingdom, 12 rebellion, …
+## Realms: 40 in all, 31 fallen (12 broke apart, 9 fell to …, …)".
+func _annals_summary(world: WorldData) -> String:
+	var annals := world.annals
+	var kinds := {}
+	for k in annals.size():
+		var kind: String = Chronicle.Kind.keys()[annals.kinds[k]].to_lower()
+		kinds[kind] = kinds.get(kind, 0) + 1
+	var counted := PackedStringArray()
+	for kind: String in kinds:
+		counted.append("%d %s" % [kinds[kind], kind])
+	var history := world.history
+	var fates := {}
+	var fallen := 0
+	for r in history.count():
+		if history.realm_fell[r] >= 0:
+			fallen += 1
+			var words := history.realm_fate[r].split(" ")
+			var fate := " ".join(words.slice(0, 2))
+			fates[fate] = fates.get(fate, 0) + 1
+	var fell := PackedStringArray()
+	for fate: String in fates:
+		fell.append("%d %s" % [fates[fate], fate])
+	return "Annals: %s.\nRealms: %d in all, %d fallen (%s)." % [", ".join(counted), history.count(), fallen,
+			", ".join(fell)]

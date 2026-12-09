@@ -184,14 +184,15 @@ func found(world: WorldData, t: int, day: int, from := -1, hardship := "") -> in
 	towns.faith[t] = f
 	var who := "%s of the %s" % [towns.town_name[t], world.cultures.people_name(towns.culture[t])]
 	if not hardship.is_empty():
-		world.chronicle.add(day, Chronicle.Kind.FAITH, "%s, a prophet arose among %s, who left the faith of %s, to honour %s." % [
+		Annals.tell(world, day, Chronicle.Kind.FAITH, "%s, a prophet arose among %s, who left the faith of %s, to honour %s." % [
 				hardship, who, name_of(from), name_of(f)], t)
 	elif from >= 0:
-		world.chronicle.add(day, Chronicle.Kind.FAITH, "%s broke away from the faith of %s, to honour %s." % [who,
+		Annals.tell(world, day, Chronicle.Kind.FAITH, "%s broke away from the faith of %s, to honour %s." % [who,
 				name_of(from), name_of(f)], t)
 	else:
-		world.chronicle.add(day, Chronicle.Kind.FAITH, "%s began to honour %s, and hold to %s." % [who, name_of(f),
+		Annals.tell(world, day, Chronicle.Kind.FAITH, "%s began to honour %s, and hold to %s." % [who, name_of(f),
 				tenets_text(f)], t)
+	forsaken(world, from, day)
 	return f
 
 
@@ -260,6 +261,19 @@ static func monthly(world: WorldData, t: int, day: int) -> void:
 	else:
 		world.chronicle.add(day, Chronicle.Kind.FAITH, "%s turned from %s, to %s." % [towns.town_name[t],
 				faiths.name_of(own), faiths.name_of(best)], t)
+	forsaken(world, own, day)
+
+
+## Faith `f` (or none, -1) has lost a town: if no town follows it now, the annals tell of its
+## end.
+static func forsaken(world: WorldData, f: int, day: int) -> void:
+	if f < 0:
+		return
+	var towns := world.towns
+	for t in towns.culture.size():
+		if towns.culture[t] >= 0 and towns.faith[t] == f:
+			return
+	Annals.tell(world, day, Chronicle.Kind.FAITH, "A faith is no more: no town honours %s." % world.faiths.name_of(f))
 
 
 ## Town `new` has split from town `t` in a quarrel: it may break away from their faith.

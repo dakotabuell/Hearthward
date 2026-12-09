@@ -261,6 +261,19 @@ const LESSONS: Array[float] = [
 ## Diseases); clean camps cut it to CLEAN_ILLNESS in a village (and the flux).
 const HERBS_ILLNESS := 0.85
 const CLEAN_ILLNESS := 0.85
+## Techs it takes many hands to keep (docs/humans-plan.md, Phase 9): a town keeps one only
+## while the towns it's in touch with (Towns.in_touch: its realm, its trading partners and
+## its allies) that know it have KEPT_BY people or more. Below that it forgets it with
+## FORGET_CHANCE a year (and first any tech that needs it), keeping KEPT_LESSONS of its
+## lessons, so it learns it again sooner, but not until it could keep it, or until someone
+## works it out again: with RELEARN_CHANCE a year, a generation on or so. They're taught only
+## along those ties, too.
+const FRAGILE := 1 << Tech.MASONRY | 1 << Tech.SIEGE_ENGINES | 1 << Tech.TOWN_PLANNING | 1 << Tech.WATERMILLS \
+		| 1 << Tech.WINDMILLS | 1 << Tech.PLANK_BOATS | 1 << Tech.SAILS
+const KEPT_BY := 400
+const FORGET_CHANCE := 0.1
+const KEPT_LESSONS := 0.5
+const RELEARN_CHANCE := 0.04
 ## Share of a tech's lessons a town learns each month from each town it knows that knows
 ## it: SAME_PEOPLE from its own people, STRANGERS from others.
 const SAME_PEOPLE := 0.08

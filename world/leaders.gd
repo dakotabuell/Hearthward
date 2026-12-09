@@ -153,6 +153,7 @@ static func overthrow(world: WorldData, t: int, day: int) -> int:
 		next = _eldest(world, members, day, -2, false)
 	if next < 0:
 		return -1
+	world.history.reign_over(world, t, day, "was overthrown")
 	_set_leader(world, t, next, day)
 	if chiefs:
 		_found_house(world, t, next)
@@ -268,7 +269,7 @@ static func _is(world: WorldData, t: int, i: int, birthday: int) -> bool:
 ## A new leader for a town whose leader has died or left: under elders or a council, the
 ## eldest grown-up; under chiefs, the eldest grown member of the ruling house, or with no
 ## heir a new chief (of a new house), unless the town's rule is too weak, when it splits
-## over it first.
+## over it first. A realm's throne may be contested (Realms.contest).
 static func _succeed(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var people := world.people
@@ -284,12 +285,13 @@ static func _succeed(world: WorldData, t: int, day: int) -> void:
 		if heir >= 0:
 			_set_leader(world, t, heir, day)
 			_marry(world, t, heir, day)
-			world.chronicle.add(day, Chronicle.Kind.LEADER, "%s%s became chief of %s." % [
-					"After %s died, " % late if not late.is_empty() else "", people.names[heir], towns.town_name[t]], t)
+			_tell(world, day, "%s%s became %s of %s." % ["After %s died, " % late if not late.is_empty() else "",
+					people.names[heir], Realms.ruler_title(world, t), towns.town_name[t]], t)
+			Realms.contest(world, t, house, late, false, day)
 			return
 		if towns.legitimacy[t] < CRISIS and towns.size[t] >= Humans.HUNGRY_SPLIT:
-			world.chronicle.add(day, Chronicle.Kind.LEADER, "%s had no heir of %s, and split over who should lead." % [
-					towns.town_name[t], house_name(world, house)], t)
+			_tell(world, day, "%s had no heir of %s, and split over who should lead." % [towns.town_name[t],
+					house_name(world, house)], t)
 			towns._split(world, t, day, true)
 			members = people.members(t)
 	var chief := _eldest(world, members, day, -2, true)
@@ -301,9 +303,10 @@ static func _succeed(world: WorldData, t: int, day: int) -> void:
 	var houses := world.houses.size()
 	var founded := _found_house(world, t, chief)
 	_marry(world, t, chief, day)
-	world.chronicle.add(day, Chronicle.Kind.LEADER, "%s%s became chief of %s%s." % [
-			"With no heir of %s, " % house_name(world, house) if house >= 0 else "", people.names[chief], towns.town_name[t],
+	_tell(world, day, "%s%s became %s of %s%s." % ["With no heir of %s, " % house_name(world, house) if house >= 0 else "",
+			people.names[chief], Realms.ruler_title(world, t), towns.town_name[t],
 			", and founded " + house_name(world, founded) if world.houses.size() > houses else ""], t)
+	Realms.contest(world, t, house, late, true, day)
 
 
 ## A town that has come to follow chiefs chooses its first: the eldest grown-up in their
@@ -317,13 +320,22 @@ static func _first_chief(world: WorldData, t: int, day: int) -> void:
 	_set_leader(world, t, chief, day)
 	var house := _found_house(world, t, chief)
 	_marry(world, t, chief, day)
-	world.chronicle.add(day, Chronicle.Kind.LEADER, "%s became the first chief of %s, of %s." % [people.names[chief],
+	_tell(world, day, "%s became the first %s of %s, of %s." % [people.names[chief], Realms.ruler_title(world, t),
 			world.towns.town_name[t], house_name(world, house)], t)
+
+
+## Tells of a change of leader in town `t`: in the annals too, if it rules a realm.
+static func _tell(world: WorldData, day: int, text: String, t: int) -> void:
+	if world.towns.realm_id[t] >= 0:
+		Annals.tell(world, day, Chronicle.Kind.LEADER, text, t)
+	else:
+		world.chronicle.add(day, Chronicle.Kind.LEADER, text, t)
 
 
 ## Makes `i` a town's leader.
 static func _set_leader(world: WorldData, t: int, i: int, day: int) -> void:
 	var towns := world.towns
+	world.history.crowned(world, t, i, day)
 	towns.leader[t] = i
 	towns.leader_born[t] = world.people.born[i] if i >= 0 else 0
 	towns.leader_since[t] = day
@@ -338,6 +350,7 @@ static func _found_house(world: WorldData, t: int, chief: int) -> int:
 		people.house[chief] = world.houses.size()
 		world.houses.append(people.names[chief])
 	world.towns.ruling_house[t] = people.house[chief]
+	world.history.housed(world, t)
 	return people.house[chief]
 
 

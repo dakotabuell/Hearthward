@@ -129,6 +129,10 @@ var armies := Armies.new()
 var ships := Ships.new()
 var road_works := RoadWorks.new()
 var chronicle := Chronicle.new()
+## The great events, kept in full, and the realms there have been, with yearly samples of
+## them and of the world (docs/humans-plan.md, Phase 9).
+var annals := Annals.new()
+var history := History.new()
 ## The faiths people follow, and the houses chiefs rule from (each house's founder's name).
 var faiths := Faiths.new()
 var houses := PackedStringArray()
@@ -159,8 +163,9 @@ var seasonal_tiles := PackedInt32Array()
 var seasonal_mask := PackedByteArray()
 ## How many of seasonal_tiles get visited this month: the ones listed when it began.
 var seasonal_count := 0
-## The eras the chronicle has told of (see Eras): bits of each era's first town, and of most
-## of the world's people living in it. Not saved: a loaded world counts those it has reached.
+## The eras the chronicle has told of (see Eras): bits of each era's first town, of most of
+## the world's people living in it, and of a dark age having come since. Not saved: a loaded
+## world counts those it has reached.
 var eras_told := 0
 
 

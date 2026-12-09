@@ -18,10 +18,11 @@ see the [README](../README.md); for the design behind it and what comes next,
 | Pause menu | Esc                | **Menu** (top right)      | **Menu** (top right)      |
 | Band panel |                    | Click a person or camp    | Click a person or camp    |
 | Chronicle  |                    | **Chronicle** (top right) | **Chronicle** (top right) |
+| History    | `H`                | **History** (top right)   | **History** (top right)   |
 
 The camera starts zoomed out to show the whole map. Space stops the clock and starts it
-again at the speed it had. Esc closes the band panel or the chronicle before it opens
-the pause menu. The keys are actions in the project's Input Map, so they can
+again at the speed it had. Esc closes the band panel, the chronicle or the History panel
+before it opens the pause menu. The keys are actions in the project's Input Map, so they can
 be rebound in Godot under **Project Settings > Input Map**.
 
 **Skip ahead** fast-forwards 1, 10, 50 or 100 years, as fast as the world will run,
@@ -258,9 +259,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Stores and seasons.** Everything is brought back to camp and eaten from the band's
     stores, which spoil slowly. Plants grow back from spring to autumn but not in winter,
     so the band has to put food by in summer and autumn to last through the cold.
-  - **Life and death.** Women have children while their band is fed. People die of old
-    age, illness and hunger (mostly in late winter), of thirst if their camp has no water,
-    and in fighting.
+  - **Life and death.** Women have children while their band is fed, but not while they
+    nurse: a mother nurses each child for two years before she has another (one year in a
+    village, where children are weaned sooner, on porridge), and each birth puts her life
+    at risk (one in a hundred). People die of old age, illness and hunger (mostly in late
+    winter), of thirst if their camp has no water, in childbirth, and in fighting. Crowding
+    breeds sickness: past 100 people, a town sees half as much everyday illness again for
+    each hundred more, up to two and a half times as much (clean camps halve the rise). So
+    a world grows quickly while there's land to spare, and slowly once it's full.
   - **Water.** A band needs water within 2 tiles of its camp, or a well. Without it, its
     people die of thirst and it moves to water. A band that knows wells may camp up to 8
     tiles from water, fetching it until it has dug its well, which it builds first.
@@ -550,12 +556,13 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     sides.
   - **War and peace.** A raid that kills, or another raid, turns a feud into war. Allies
     join in, and at war both sides raid each other often. A beaten side gives in: a
-    small band is taken in by the victor, and a bigger one becomes its vassal. Weary
-    sides make peace and keep a truce for five years.
+    small band is taken in by the victor, and a bigger one becomes its vassal, and won't
+    rise against it for five years. Weary sides make peace and keep a truce for five
+    years.
   - **Alliances and vassals.** Friends who share an enemy ally against it. A band hard
     pressed in a war may put itself under a stronger friend's protection as its vassal.
     Vassals send tribute bearers with food each season, and rise up once they hate their
-    overlord and feel strong enough.
+    overlord and feel strong enough, but only if they could hold out against its realm.
   - **Realms and kingdoms** ([realms.gd](../world/realms.gd)). A town with no overlord rules
     a realm: itself and its vassals.
     - A chief whose realm is twice as strong as an independent neighbour's demands
@@ -564,7 +571,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       never), and a refusal is war.
     - A capital ruled by a chief that knows kingship and rules three or more towns
       proclaims a **kingdom** ("the Kingdom of Ostra"), and its chief is crowned king or
-      queen. A kingdom ends when its capital submits to another realm.
+      queen. A kingdom ends when its capital submits to another realm or is conquered, or
+      when it breaks apart (below).
     - War is the ruler's to make. Of their own will, for land and power, a chief goes to
       war with a weaker neighbour within 40 tiles, and a king with a weaker rival realm
       within 60, as their temperament has it: the bold often, even against their own kin,
@@ -575,6 +583,54 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       Ostra of the Kavari for the land between them").
     - The map shows each realm's land, tinted and outlined in its colour: the land within
       4 to 12 tiles of its towns (B shows or hides the borders).
+    - **Cohesion.** Each realm holds together more or less well, from 0 to 100. Its
+      cohesion moves a little each month towards 50, plus or minus its reasons:
+      - a new realm, or a new house on its throne (+25, fading over 30 years);
+      - the same house ruling too long (−8 for each of its rulers after the second);
+      - a foreign foe in the last 10 years (+15): a war with another people, or a raid or
+        a demand for tribute by one;
+      - a long peace (after 20 years);
+      - its capital's legitimacy;
+      - too many vassals (more than five);
+      - towns of other peoples, and of other faiths;
+      - famine or sickness in its capital;
+      - battles and sieges won and lost.
+
+      The band panel shows it, with its reasons ("Cohesion 62 · a new house +18, a foreign
+      foe +15, legitimacy +9"). The higher it is, the more men and tribute the realm's
+      vassals send, and the harder they are to stir to rebellion; the lower, the readier
+      they are to rise. Each vassal that rises makes the others resent their overlord too
+      ("others rose against them").
+    - **Reach.** A vassal more than 40 tiles from its capital, counted along the way (a
+      dirt road shortens it by a third, a stone road by half), comes to feel "far from the
+      throne", so roads hold a big realm together.
+    - **Wars for the throne.** When a realm's ruler dies, the succession may be contested:
+      if the throne passes to a new house (there's no grown heir), the capital's
+      legitimacy is under 50, or the realm's cohesion is under 40. Then a claimant may
+      rise, if they choose to by temperament:
+      - the eldest grown member of the late ruler's house living in a vassal town;
+      - or a bold or proud vassal ruler at least half as strong as the capital.
+
+      The other vassals take sides by how they feel about each side, by kin and by faith.
+      The claimant's side breaks away and goes to war for the throne ("On the death of
+      Tamo, king of Ostra, Ilun of the house of Kesh claimed the throne, and Ushet and Mara
+      rose with them").
+      - If the claimant's army takes the capital, the claimant takes the throne, and their
+        house rules the realm.
+      - If the capital's army takes the claimant's town, the claimant is put to death.
+      - If peace comes first, the realm stays split.
+    - **Collapse.** Under cohesion 20 a realm falls apart. Each month, each vassal that
+      doesn't feel well of its overlord breaks away, with a chance of one in ten and
+      without a war. A realm left with no vassals breaks apart, and a kingdom with it. The
+      strongest of the freed towns demand tribute of their neighbours, so new realms grow
+      from the pieces.
+    - **Frontier peoples.** A town raided by a realm of another people, or pressed for
+      tribute by another people's chief, draws together with the towns of its own people
+      it knows nearby ("a common foe"), and its realm gains a foreign foe's cohesion. A
+      bold or proud ruler, of any people, goes to war with a realm whose cohesion has
+      fallen under 30, or with any of its towns, twice as readily, and from as far as 60
+      tiles ("Shotor, the bold chief of Yaiyenur, went to war with Anai, seeing the
+      Kingdom of Ostra weakened"). The realm comes to its town's defence.
   - **Armies** ([armies.gd](../world/armies.gd)). A realm at war, ruled by a chief, raises an
     army of 15 or more to take an enemy town: its capital's men and half of each willing
     vassal's, each armed from their own town's stock. They march to posts in a ring round
@@ -651,6 +707,9 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     lays out six streets. Where a street runs out through the walls stands a **gate**: in a
     siege, rams make for the gates and half the defenders hold them, and a broken gate
     lets attackers in until it's mended.
+
+    Roads more than 12 tiles from any town go to ruin with no one to keep them up: stone
+    roads to dirt in about 30 years, dirt roads to nothing in about 15.
   - **Banners.** Every town flies its realm's banner, in the realm's colour (the colour of
     its borders), by its fire, on its keep and on its gate towers.
   - **Work, leisure and unrest** ([unrest.gd](../world/unrest.gd)). In spring and summer, a
@@ -675,7 +734,25 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     tells of the first town to come into each era and of the time most people live in it.
     Wars arise in the Ancient era: bands raid from the start, feuds turn to war, and from
     the first chiefs, ambitious ones fight their neighbours for land and demand tribute, so
-    the first realms and kingdoms rise from war.
+    the first realms and kingdoms rise from war. When most of the world's people no longer
+    live in towns of an era they once did, the annals tell of a **dark age** ("A dark age:
+    most of the world's people no longer live in towns of the Medieval era"), and of the
+    era's return.
+  - **Lost knowledge.** Some advanced techs need enough people to keep them alive:
+    masonry, siege engines, town planning, watermills, windmills, plank boats and sails.
+    - A town keeps one while the towns it's in touch with that know it have 400 people or
+      more between them. Those towns are itself, its realm, its allies and its trading
+      partners.
+    - With fewer, it may forget the tech, with a chance of one in ten a year, and the
+      techs that need it go first ("Ostra of the Kavari forgot how to build walls and keeps
+      of dressed stone").
+    - It can't learn the tech again until it could keep it, when the towns it's in touch
+      with that know it have 400 people with its own; or until someone works it out again,
+      with a chance of one in 25 a year, so a generation on or so. Then it learns it
+      sooner than the first time, as it kept half the lessons, but only from a town it's
+      in touch with, not from every neighbour. Until then the band panel says so ("Has
+      forgotten masonry: too few to keep it").
+    - What it built still stands, but stone walls it can no longer mend stay broken.
   - **Arms of quality** ([arms.gd](../world/arms.gd)). Each town has a skill at making each
     of its arms (spears, bows, swords, shields, armour), which grows with practice: every
     one made, and every trip out with one (hunting and fishing teach its bowyers and spear
@@ -778,19 +855,31 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     plots, bands settling down, villages, the first animals each band keeps, first trades,
     raids (and the cattle driven off in them), wars, alliances, submission, rebellion and
     peace, riots, people leaving for want of work, the coming of each era, and renowned
-    makers of arms.
-  - On a Medium map, the people grow by about 2% a year once they've settled to what the
-    land can feed, and spread across the map as bands split. Baskets, axes and rafts come
-    within the first few years, and by year 10 to 12 most bands are in the Middle Stone
-    Age. Canoes follow between years 14 and 25, and from then on fishers paddle out onto
-    the lakes.
-    Homesteads follow, then gardens and the first villages around year 17, plots and
+    makers of arms. The chronicle keeps only its newest thousand entries. Its **Annals**
+    tab keeps the great events in full:
+    - realms begun, risen against and fallen;
+    - kingdoms proclaimed, the rulers of realms and wars for the throne;
+    - capitals taken, great plagues and famines;
+    - the eras and dark ages;
+    - faiths begun and forsaken, and peoples dying out.
+
+    The **History** button (or H) opens a chart of the world's people over the years and,
+    below it, each realm's share of them year by year in its colour on the map, with the
+    annals marked along it, so you can watch empires swell and break. Point at the chart to
+    see a year's realms, or an event. The band panel of a realm's town tells of the realm:
+    when and under whom it began, its height, its last five rulers and how each reign ended,
+    and its cohesion with the reasons.
+  - On a Medium map, the people grow slowly at first, then by about 2% a year once farming
+    spreads, until the land fills after year 200; and they spread across the map as bands
+    split. Baskets, axes and rafts come within the first few years, and by year 10 to 12
+    most bands are in the Middle Stone Age. Canoes follow between years 14 and 25, and
+    from then on fishers paddle out onto the lakes.
+    Homesteads follow, then gardens and the first villages from about year 14, plots and
     the New Stone Age around year 25, and the first irrigation ditches toward year 30.
-    By then there are 6 to 12 villages, a dozen or more raids and a war or two, and
-    about 400–540 people, up from about 250. The first hens are kept in the late 20s,
-    and cattle, horses and the plough follow in the early 30s. By year 50 most towns keep
-    hens, about two-thirds keep cattle, half or more keep horses, and there are
-    700–1,050 people.
+    By then there are 7 to 11 villages and about 300–370 people, up from about 250, and
+    raids are still rare. The first hens are kept around year 20, cattle in the late
+    20s, and horses and the plough between years 29 and 40. By year 50 there are
+    390–530 people; by year 150, 3,000 to 5,000; by year 300, 12,000 to 18,000.
 - Zoomed out, each tile is one colour. Slopes are shaded so mountain ranges stand out,
   and deep water darkens away from the shore. Zoom in and tiles are drawn with pixel-art
   sprites (see [Art](../art/README.md)):
@@ -858,5 +947,7 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     saved before states and armies have no walls, kingdoms or armies yet, worlds saved
     before roads have none, with every town in two rings round its fire, in worlds saved
     before work and leisure nobody is out of work or restless, and in worlds saved before
-    arms of quality every town's arms are plain.
+    arms of quality every town's arms are plain. Worlds saved before the rise and fall of
+    realms start their annals and history afresh: their realms are numbered anew, each at
+    the cohesion its reasons give it, and every mother is free to have another child.
 - Settings: fullscreen, VSync and master volume, saved to `user://settings.cfg`

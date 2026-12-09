@@ -5,14 +5,16 @@ extends RefCounted
 ## bands settling down, raids, wars, peace, alliances, vassals and rebellions, towns taken
 ## in, first trades, first tools, first gardens and plots, villages, the first animals a
 ## town keeps, faiths begun, taken up and broken away from, chiefs and their successions,
-## first festivals, droughts, floods and hard winters, sicknesses, kingdoms, and armies
-## on the march, their battles and sieges, and the towns they take. Only the newest MOST
-## entries are kept. Saves store the kinds as numbers: only ever add new ones at the end.
+## first festivals, droughts, floods and hard winters, sicknesses, kingdoms, armies on the
+## march, their battles and sieges, and the towns they take, and wars for the throne. Only
+## the newest MOST entries are kept. Saves store the kinds as numbers: only ever add new
+## ones at the end.
 
 enum Kind {
 	FOUNDED, SPLIT, MOVED, CONTACT, FAMINE, JOINED, DIED_OUT, SHARED, LEARNED, BUILT, SETTLED,
 	RAID, WAR, PEACE, ALLIANCE, VASSAL, REBELLION, ABSORBED, TRADE, MADE, FARMED, VILLAGE, TAMED,
 	FAITH, LEADER, FESTIVAL, WEATHER, SICKNESS, KINGDOM, ARMY, BATTLE, SIEGE, CONQUEST, UNREST, RIOT, ERA, FIRE,
+	THRONE,
 }
 const MOST := 1000
 

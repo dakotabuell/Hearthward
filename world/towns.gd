@@ -128,6 +128,9 @@ var settled := PackedByteArray()  # 1 for a homestead, 2 for a village.
 var overlord := PackedInt32Array()  # The town it pays tribute to, or -1 (see Diplomacy).
 ## The day a town proclaimed itself a kingdom, or -1 (see Realms).
 var kingdom_since := PackedInt32Array()
+## The number of the realm a town is the capital of (see History), or -1: a vassal's realm is
+## its overlord's.
+var realm_id := PackedInt32Array()
 ## The rings round each town's fire it builds in: 2 to start with, more as it grows (see
 ## Roads); its fields lie in the FIELD_RINGS rings beyond.
 var radius := PackedByteArray()
@@ -152,6 +155,9 @@ var outbreak_dead := PackedInt32Array()
 ## each tech it doesn't know yet (Knowledge.Tech.size() to a town, in order).
 var known := PackedInt64Array()
 var lessons := PackedFloat32Array()
+## The fragile techs each town has forgotten and can't learn again yet (_forget), as bits of
+## Knowledge.Tech.
+var forgotten := PackedInt64Array()
 ## Each town's tools (Items): how many of each kind it has (Items.Kind.size() to a town, in
 ## order), the kinds it has ever made and its first garden and plots (bits of Items.Kind,
 ## then FIRST_GARDEN and FIRST_PLOTS), and the tool it is making (an Items.Kind, or NO_TOOL)
@@ -353,6 +359,16 @@ func prepare(world: WorldData) -> void:
 		# Saves from before states: no kingdoms.
 		kingdom_since.resize(n)
 		kingdom_since.fill(-1)
+	if realm_id.size() != n:
+		# Saves from before the rise and fall of realms: their realms are numbered afresh
+		# (History.prepare).
+		realm_id.resize(n)
+		realm_id.fill(-1)
+	if forgotten.size() != n:
+		# Saves from before the rise and fall of realms, or from before it kept what towns
+		# forgot: nothing is forgotten.
+		forgotten.resize(n)
+		forgotten.fill(0)
 	if radius.size() != n:
 		# Saves from before roads: every town in two rings round its fire.
 		radius.resize(n)
@@ -1065,11 +1081,11 @@ func fuel_text(t: int) -> String:
 
 ## A trip of `job` done by one of a town's people teaches it a little of each tech that job
 ## teaches (`trips` of them, as many lessons), and it learns a tech once it has done all its
-## lessons.
+## lessons. Not one it has forgotten, for now (_forget).
 func learn_by_doing(world: WorldData, t: int, job: int, day: int, trips := 1.0) -> void:
 	var bit := 1 << job
 	for tech in Knowledge.Tech.size():
-		if Knowledge.TAUGHT_BY[tech] & bit and Knowledge.can_learn(known[t], tech):
+		if Knowledge.TAUGHT_BY[tech] & bit and Knowledge.can_learn(known[t], tech) and forgotten[t] & (1 << tech) == 0:
 			var k := t * Knowledge.Tech.size() + tech
 			lessons[k] += trips * learn_rate[t]
 			if lessons[k] >= Knowledge.LESSONS[tech]:
@@ -1079,7 +1095,7 @@ func learn_by_doing(world: WorldData, t: int, job: int, day: int, trips := 1.0) 
 ## Adds `amount` lessons of `tech` to what a town has done towards it, if it can learn it yet,
 ## as when nursing its sick teaches it herbal remedies.
 func learn_lessons(world: WorldData, t: int, tech: int, amount: float, day: int) -> void:
-	if not Knowledge.can_learn(known[t], tech):
+	if not Knowledge.can_learn(known[t], tech) or forgotten[t] & (1 << tech):
 		return
 	var k := t * Knowledge.Tech.size() + tech
 	lessons[k] += amount * learn_rate[t]
@@ -1308,10 +1324,20 @@ func learning(t: int) -> Array:
 	var found := []
 	for tech in Knowledge.Tech.size():
 		var done := lessons[t * Knowledge.Tech.size() + tech] / Knowledge.LESSONS[tech]
-		if Knowledge.can_learn(known[t], tech) and done > 0.0:
+		if Knowledge.can_learn(known[t], tech) and forgotten[t] & (1 << tech) == 0 and done > 0.0:
 			found.append([tech, done])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
 	return found
+
+
+## "masonry and town planning": the techs a town has forgotten and can't learn again yet
+## (_forget), in the order of the tree.
+func forgotten_names(t: int) -> PackedStringArray:
+	var names := PackedStringArray()
+	for tech in Knowledge.Tech.size():
+		if forgotten[t] & (1 << tech):
+			names.append(Knowledge.NAMES[tech])
+	return names
 
 
 ## What stands in a town's camp: "3 huts, 2 tents and a drying rack".
@@ -2383,6 +2409,8 @@ func _monthly(world: WorldData, t: int, day: int, animals: Variant = null) -> vo
 	_pitch_camp(world, t)
 	_meet_neighbours(world, t, day)
 	_learn_from_neighbours(world, t, day)
+	if world.month() == 0:
+		_forget(world, t, day)
 	Diplomacy.monthly(world, t, day)
 	if culture[t] < 0:
 		return  # Taken in by another town.
@@ -2525,7 +2553,7 @@ func _famine(world: WorldData, t: int, day: int) -> void:
 				return  # Told already.
 			starving.append(town_name[o])
 	if starving.size() >= Humans.FAMINE_SPREAD:
-		world.chronicle.add(day, Chronicle.Kind.FAMINE, "Famine spread among the %s: %s went hungry." % [
+		Annals.tell(world, day, Chronicle.Kind.FAMINE, "Famine spread among the %s: %s went hungry." % [
 				world.cultures.people_name(culture[t]), _list(starving)], t)
 
 
@@ -2605,7 +2633,8 @@ func _split(world: WorldData, t: int, day: int, quarrel := false) -> void:
 	var share := leaving.size() / float(size[t])
 	quarrel = quarrel or ration[t] < 0.85 or food[t] < 5.0 * size[t]
 	var new := _new_town(world, culture[t], site, day, t, rng.randi())
-	known[new] = known[t]  # They take what they know with them, and what they were learning,
+	known[new] = known[t]  # They take what they know with them, what they've forgotten,
+	forgotten[new] = forgotten[t]  # and what they were learning,
 	for tech in Knowledge.Tech.size():
 		lessons[new * Knowledge.Tech.size() + tech] = lessons[t * Knowledge.Tech.size() + tech]
 	faith[new] = faith[t]  # and their faith,
@@ -2684,8 +2713,12 @@ func _join_kin(world: WorldData, t: int, day: int) -> void:
 	clay[nearest] += clay[t]
 	merge_tools(t, nearest)
 	hand_over_herds(world, t, nearest)
-	world.chronicle.add(day, Chronicle.Kind.JOINED, "The last %d of %s joined %s." % [joining.size(), town_name[t],
-			town_name[nearest]], nearest)
+	var text := "The last %d of %s joined %s." % [joining.size(), town_name[t], town_name[nearest]]
+	if realm_id[t] >= 0:
+		Annals.tell(world, day, Chronicle.Kind.JOINED, text, nearest, realm_id[t])  # A realm's capital.
+		world.history.fall(world, t, day, "joined its kin in " + town_name[nearest])
+	else:
+		world.chronicle.add(day, Chronicle.Kind.JOINED, text, nearest)
 	_end(world, t, day, false)
 
 
@@ -2696,8 +2729,12 @@ func _end(world: WorldData, t: int, day: int, died_out: bool) -> void:
 	_strike_camp(world, t)
 	world.wildlife.release_herds(t)  # Whatever it kept goes wild.
 	if died_out:
-		world.chronicle.add(day, Chronicle.Kind.DIED_OUT, "%s of the %s died out." % [town_name[t],
-				world.cultures.people_name(people)], t)
+		var text := "%s of the %s died out." % [town_name[t], world.cultures.people_name(people)]
+		if realm_id[t] >= 0:
+			Annals.tell(world, day, Chronicle.Kind.DIED_OUT, text, t)  # A realm's capital.
+		else:
+			world.chronicle.add(day, Chronicle.Kind.DIED_OUT, text, t)
+	world.history.fall(world, t, day, "died out" if died_out else "was no more")
 	culture[t] = -1
 	size[t] = 0
 	world.relations.forget(t)
@@ -2712,7 +2749,8 @@ func _end(world: WorldData, t: int, day: int, died_out: bool) -> void:
 		if overlord[o] == t:
 			overlord[o] = -1
 	if not culture.has(people):
-		world.chronicle.add(day, Chronicle.Kind.DIED_OUT, "The %s are no more." % world.cultures.people_name(people))
+		Annals.tell(world, day, Chronicle.Kind.DIED_OUT, "The %s are no more." % world.cultures.people_name(people))
+	Faiths.forsaken(world, faith[t], day)
 
 
 # --- Knowledge and building -----------------------------------------------------------------
@@ -2721,6 +2759,7 @@ func _end(world: WorldData, t: int, day: int, died_out: bool) -> void:
 ## chronicle.
 func _learn(world: WorldData, t: int, tech: int, day: int, teacher: int) -> void:
 	known[t] |= 1 << tech
+	forgotten[t] &= ~(1 << tech)
 	lessons[t * Knowledge.Tech.size() + tech] = Knowledge.LESSONS[tech]
 	if tech == Knowledge.Tech.GARDENS:
 		_find_places(world, t)  # Now it looks for ground to sow.
@@ -2736,13 +2775,16 @@ func _learn(world: WorldData, t: int, tech: int, day: int, teacher: int) -> void
 
 
 ## Each month a town learns from the towns it knows a share of each tech they know and it
-## doesn't, more from its own people.
+## doesn't, more from its own people; the fragile techs (Knowledge.FRAGILE) only from those
+## it's in touch with, and not one it has forgotten, for now (_forget).
 func _learn_from_neighbours(world: WorldData, t: int, day: int) -> void:
 	var others := world.relations.acquaintances(t)
 	for o in others:
 		if o >= culture.size() or culture[o] < 0:
 			continue
-		var unknown := known[o] & ~known[t]
+		var unknown := known[o] & ~known[t] & ~forgotten[t]
+		if unknown & Knowledge.FRAGILE and not in_touch(world, t, o, day):
+			unknown &= ~Knowledge.FRAGILE
 		if unknown == 0:
 			continue
 		var share := Knowledge.SAME_PEOPLE if culture[o] == culture[t] \
@@ -2755,6 +2797,67 @@ func _learn_from_neighbours(world: WorldData, t: int, day: int) -> void:
 				lessons[k] += Knowledge.LESSONS[tech] * share
 				if lessons[k] >= Knowledge.LESSONS[tech]:
 					_learn(world, t, tech, day, o)
+
+
+## Whether towns `t` and `o` are in touch, as the fragile techs need (Knowledge.FRAGILE): of
+## the same realm, trading partners or allies.
+func in_touch(world: WorldData, t: int, o: int, day: int) -> bool:
+	var capital := Realms.capital(self, t)
+	return (capital == Realms.capital(self, o) and realm_id[capital] >= 0) or world.relations.are_allies(t, o) \
+			or world.relations.value(t, o, Relations.Reason.TRADED, day) >= 1.0
+
+
+## Once a year a town may forget a fragile tech it knows (Knowledge.FRAGILE), if the towns
+## it's in touch with that know it, itself among them, have fewer than Knowledge.KEPT_BY
+## people: with Knowledge.FORGET_CHANCE, and first any tech it knows that needs it. It keeps
+## Knowledge.KEPT_LESSONS of its lessons, but can't learn it again (forgotten) until it could
+## keep it, when the towns it's in touch with that know it have KEPT_BY people with its own;
+## or until someone works it out again, with Knowledge.RELEARN_CHANCE a year.
+func _forget(world: WorldData, t: int, day: int) -> void:
+	var fragile := known[t] & Knowledge.FRAGILE
+	if fragile == 0 and forgotten[t] == 0:
+		return
+	var touching := PackedInt32Array([t])
+	var capital := Realms.capital(self, t)
+	if realm_id[capital] >= 0:
+		for o in Realms.towns_of(world, capital):
+			if o != t:
+				touching.append(o)
+	for o in world.relations.acquaintances(t):
+		if o < culture.size() and culture[o] >= 0 and not o in touching and in_touch(world, t, o, day):
+			touching.append(o)
+	for tech in Knowledge.Tech.size():
+		if forgotten[t] & (1 << tech):
+			var again := size[t]
+			for o in touching:
+				if known[o] & (1 << tech):
+					again += size[o]
+			if again >= Knowledge.KEPT_BY or _roll(world, 2000003 + t, day, 200 + tech) < Knowledge.RELEARN_CHANCE:
+				forgotten[t] &= ~(1 << tech)  # It could keep it now, or someone works it out again.
+			continue
+		if fragile & known[t] & (1 << tech) == 0 or _roll(world, 2000003 + t, day, 100 + tech) >= Knowledge.FORGET_CHANCE:
+			continue
+		var keepers := 0
+		for o in touching:
+			if known[o] & (1 << tech):
+				keepers += size[o]
+		if keepers >= Knowledge.KEPT_BY:
+			continue
+		# What needs it goes first.
+		var lost := tech
+		var deeper := true
+		while deeper:
+			deeper = false
+			for other in Knowledge.Tech.size():
+				if known[t] & (1 << other) and Knowledge.NEEDS[other] & (1 << lost):
+					lost = other
+					deeper = true
+					break
+		known[t] &= ~(1 << lost)
+		forgotten[t] |= 1 << lost
+		lessons[t * Knowledge.Tech.size() + lost] = Knowledge.LESSONS[lost] * Knowledge.KEPT_LESSONS
+		world.chronicle.add(day, Chronicle.Kind.LEARNED, "%s of the %s forgot how to %s." % [town_name[t],
+				world.cultures.people_name(culture[t]), Knowledge.LEARNED[lost]], t)
 
 
 ## A homestead decides what to build next: repairs first (burned buildings, then breached
@@ -2785,7 +2888,8 @@ func _plan_building(world: WorldData, t: int, day: int) -> void:
 		var sacred := _sacred_building(world, t)
 		var walls := _walls_wanted(world, t)
 		var wanted := PackedInt32Array()
-		if _wall_level[t] > 0 and _wall_ring[t] == radius[t] and Walls.needs_mending(world, t):
+		if _wall_level[t] > 0 and _wall_ring[t] == radius[t] and Walls.needs_mending(world, t) \
+				and (_wall_level[t] != Walls.Level.STONE or knows(t, Knowledge.Tech.MASONRY)):
 			wanted.append(WorldData.Structure.STONE_WALLS if _wall_level[t] == Walls.Level.STONE
 					else WorldData.Structure.PALISADE)
 			repair = true
@@ -2957,8 +3061,10 @@ func _walls_wanted(world: WorldData, t: int) -> int:
 	if masonry and level < Walls.Level.STONE and (size[t] >= Humans.STONE_WALL_SIZE or vassal_count[t] > 0):
 		return WorldData.Structure.STONE_WALLS
 	if level != Walls.Level.NONE and _wall_ring[t] < radius[t]:
-		# Outgrown: new walls round its new edge (the old come down once they're up).
-		return WorldData.Structure.STONE_WALLS if level == Walls.Level.STONE else WorldData.Structure.PALISADE
+		# Outgrown: new walls round its new edge (the old come down once they're up), of
+		# stone if it still knows how.
+		return WorldData.Structure.STONE_WALLS if level == Walls.Level.STONE and knows(t, Knowledge.Tech.MASONRY) \
+				else WorldData.Structure.PALISADE
 	if level == Walls.Level.NONE and knows(t, Knowledge.Tech.PALISADES) and _threatened(world, t):
 		return WorldData.Structure.PALISADE
 	if masonry and level == Walls.Level.STONE and _keep[t] == 0 and vassal_count[t] > 0 and overlord[t] < 0:
@@ -3684,6 +3790,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		settled.append(0)
 		overlord.append(-1)
 		kingdom_since.append(-1)
+		realm_id.append(-1)
+		forgotten.append(0)
 		radius.append(BASE_RADIUS)
 		known.append(0)
 		made.append(0)
@@ -3779,6 +3887,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		settled[t] = 0
 		overlord[t] = -1
 		kingdom_since[t] = -1
+		realm_id[t] = -1
+		forgotten[t] = 0
 		radius[t] = BASE_RADIUS
 		known[t] = 0
 		made[t] = 0

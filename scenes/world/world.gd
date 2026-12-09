@@ -32,6 +32,11 @@ const MOST_OWED_DAYS := 2.0
 const TERRAIN_UPLOAD_SECONDS := 0.25
 ## The years Skip ahead offers.
 const SKIP_YEARS: Array[int] = [1, 10, 50, 100]
+## The most annals the chronicle panel's Annals tab lists, the newest.
+const SHOWN_ANNALS := 1500
+## How far above the bottom of the screen the band panel ends, at its longest: above the
+## time controls, with the panel's own margin.
+const BAND_PANEL_BOTTOM := 94.0
 const TERRAIN_NAMES := {
 	WorldData.Terrain.GRASS: "Grassland",
 	WorldData.Terrain.HILLS: "Hills",
@@ -70,8 +75,10 @@ var _loading_task := -1
 ## The town whose panel is open, or -1, and when its panel is next refreshed.
 var _selected_town := -1
 var _band_refresh_in := 0.0
-## How many chronicle entries the chronicle panel shows.
+## How many chronicle entries (or annals) the chronicle panel shows, and how many yearly
+## samples the History panel.
 var _chronicle_shown := -1
+var _history_shown := -1
 ## The fast forward under way (see fast_forward), and its job on the worker thread.
 var _fast: FastForward
 var _fast_task := -1
@@ -94,9 +101,16 @@ var _shown_day := -1
 @onready var _band_title: Label = %BandTitle
 @onready var _band_details: Label = %BandDetails
 @onready var _band_relations: Label = %BandRelations
+@onready var _band_scroll: ScrollContainer = %BandScroll
+@onready var _band_text: Control = %BandText
 @onready var _chronicle_button: Button = %ChronicleButton
 @onready var _chronicle_panel: Control = %ChroniclePanel
 @onready var _chronicle_text: Label = %ChronicleText
+@onready var _chronicle_tabs: TabBar = %ChronicleTabs
+@onready var _history_button: Button = %HistoryButton
+@onready var _history_panel: Control = %HistoryPanel
+@onready var _history_summary: Label = %HistorySummary
+@onready var _history_chart: HistoryChart = %HistoryChart
 @onready var _wildlife: Label = %Wildlife
 @onready var _camera: WorldCamera = %Camera
 @onready var _info: Label = %Info
@@ -145,6 +159,8 @@ func _ready() -> void:
 		settle()
 		_pause_menu.open())
 	_chronicle_button.toggled.connect(_show_chronicle)
+	_chronicle_tabs.tab_changed.connect(func(_tab: int) -> void: _show_chronicle(true))
+	_history_button.toggled.connect(_show_history)
 	for speed in _speed_buttons.size():
 		_speed_buttons[speed].pressed.connect(set_speed.bind(speed))
 	var skips := _skip_button.get_popup()
@@ -274,8 +290,10 @@ func _catch_up(delta: float) -> void:
 	if _band_panel.visible and _band_refresh_in <= 0.0:
 		_show_band()
 		_band_refresh_in = 0.25
-	if _chronicle_panel.visible and _chronicle_shown != data.chronicle.size():
+	if _chronicle_panel.visible and _chronicle_shown != _chronicle_count():
 		_show_chronicle(true)
+	if _history_panel.visible and _history_shown != data.history.samples():
+		_show_history(true)
 	var mouse := get_global_mouse_position()
 	var cell := HexGrid.cell_at(mouse)
 	var person := person_at(mouse, now)
@@ -347,6 +365,7 @@ func select_town(t: int) -> void:
 	_band_panel.visible = t >= 0
 	if t >= 0:
 		_chronicle_button.button_pressed = false
+		_history_button.button_pressed = false
 		_show_band()
 
 
@@ -462,6 +481,10 @@ func _show_band() -> void:
 	var realm := Realms.describe(data, t)
 	if not realm.is_empty():
 		lines.append(realm)
+	var r := History.realm_of(data, t)
+	if r >= 0:
+		lines.append_array(data.history.describe(data, r))
+		lines.append(Realms.cohesion_text(data, t, day))
 	var war := data.armies.town_text(data, t)
 	if not war.is_empty():
 		lines.append(war)
@@ -505,6 +528,9 @@ func _show_band() -> void:
 		learning.append("%s (%d%%)" % [Knowledge.NAMES[entry[0]], roundi(entry[1] * 100.0)])
 	if not learning.is_empty():
 		lines.append("Learning " + Towns._list(learning))
+	var lost := towns.forgotten_names(t)
+	if not lost.is_empty():
+		lines.append("Has forgotten %s: too few to keep %s" % [Towns._list(lost), "it" if lost.size() == 1 else "them"])
 	var standing := _standing(t)
 	if not standing.is_empty():
 		lines.append(standing)
@@ -530,6 +556,16 @@ func _show_band() -> void:
 		relations.append("%s (%s): %+d%s" % [towns.town_name[entry[0]], data.cultures.people_name(towns.culture[entry[0]]),
 				roundi(entry[1]), " · " + ", ".join(parts) if not parts.is_empty() else ""])
 	_band_relations.text = ("Knows:\n" + "\n".join(relations)) if not relations.is_empty() else "Knows no other bands yet."
+	_fit_band_panel.call_deferred()  # Once the labels have wrapped their new text.
+
+
+## The band panel grows with its text, down to the time controls (BAND_PANEL_BOTTOM above
+## the bottom of the screen), and scrolls beyond that.
+func _fit_band_panel() -> void:
+	if not _band_panel.visible:
+		return
+	var room := get_viewport().get_visible_rect().size.y - BAND_PANEL_BOTTOM - _band_scroll.get_global_rect().position.y
+	_band_scroll.custom_minimum_size.y = minf(_band_text.get_combined_minimum_size().y, maxf(room, 120.0))
 
 
 ## Where a band stands with the others: "At war with Tamu · allied with Kesh · vassal of
@@ -574,19 +610,61 @@ func _standing(t: int) -> String:
 	return text[0].to_upper() + text.substr(1)
 
 
-## Shows or hides the chronicle, the newest entries first.
+## Shows or hides the chronicle, the newest entries first: its recent entries, or (in the
+## Annals tab) the great events, the newest SHOWN_ANNALS of them.
 func _show_chronicle(shown: bool) -> void:
 	settle()
 	_chronicle_panel.visible = shown
 	if not shown:
 		return
 	_band_panel.hide()
-	var chronicle := data.chronicle
+	_history_button.button_pressed = false
 	var lines := PackedStringArray()
-	for k in range(chronicle.size() - 1, maxi(chronicle.size() - 200, 0) - 1, -1):
-		lines.append("%s: %s" % [Chronicle.when(chronicle.days[k]), chronicle.texts[k]])
-	_chronicle_text.text = "\n".join(lines) if not lines.is_empty() else "Nothing has happened yet."
-	_chronicle_shown = chronicle.size()
+	if _chronicle_tabs.current_tab == 1:
+		var annals := data.annals
+		for k in range(annals.size() - 1, maxi(annals.size() - SHOWN_ANNALS, 0) - 1, -1):
+			lines.append("%s: %s" % [Chronicle.when(annals.days[k]), annals.texts[k]])
+		if annals.size() > SHOWN_ANNALS:
+			lines.append("… and %d older" % (annals.size() - SHOWN_ANNALS))
+		_chronicle_text.text = "\n".join(lines) if not lines.is_empty() else "No great events yet."
+	else:
+		var chronicle := data.chronicle
+		for k in range(chronicle.size() - 1, maxi(chronicle.size() - 200, 0) - 1, -1):
+			lines.append("%s: %s" % [Chronicle.when(chronicle.days[k]), chronicle.texts[k]])
+		_chronicle_text.text = "\n".join(lines) if not lines.is_empty() else "Nothing has happened yet."
+	_chronicle_shown = _chronicle_count()
+
+
+## How many entries the chronicle panel's tab has had: all the chronicle's (those dropped
+## since too), or the annals'.
+func _chronicle_count() -> int:
+	return data.annals.size() if _chronicle_tabs.current_tab == 1 else data.chronicle.added
+
+
+## Shows or hides the History panel: the realms' shares of the world's people over the
+## years (HistoryChart), and how many realms stand and have fallen.
+func _show_history(shown: bool) -> void:
+	settle()
+	_history_panel.visible = shown
+	if not shown:
+		return
+	select_town(-1)
+	_chronicle_button.button_pressed = false
+	var history := data.history
+	_history_chart.refresh(data)
+	_history_shown = history.samples()
+	var standing := 0
+	var kingdoms := 0
+	for r in history.count():
+		if history.realm_fell[r] < 0:
+			standing += 1
+			kingdoms += 1 if data.towns.kingdom_since[history.realm_capital[r]] >= 0 else 0
+	var fallen := history.count() - standing
+	_history_summary.text = "%s · %s.\nEach realm's share of the world's people, year by year, in its colour on the map; grey for the towns of no realm. Dots mark risings, kingdoms proclaimed and fallen, and capitals taken; on the line of people, the eras, great plagues and peoples dying out. Point at the chart to see a year's realms, or an event." % [
+			"No realm has risen yet" if history.count() == 0 else "%d %s %s, %d of them %s" % [standing,
+					"realm" if standing == 1 else "realms", "stands" if standing == 1 else "stand", kingdoms,
+					"a kingdom" if kingdoms == 1 else "kingdoms"],
+			"none has fallen" if fallen == 0 else "%d %s fallen" % [fallen, "has" if fallen == 1 else "have"]]
 
 
 ## "Wildlife: 300 deer · … · 40 wolves", and the animals the towns keep, if any.
@@ -679,9 +757,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		select_town(data.people.town[person] if person >= 0 else town_at(HexGrid.cell_at(point)))
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed(&"ui_cancel") and (_band_panel.visible or _chronicle_panel.visible):
+	if event.is_action_pressed(&"ui_cancel") and (_band_panel.visible or _chronicle_panel.visible
+			or _history_panel.visible):
 		select_town(-1)
 		_chronicle_button.button_pressed = false
+		_history_button.button_pressed = false
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"ui_cancel"):
@@ -700,6 +780,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"toggle_borders"):
 		settle()
 		_terrain.set_borders_shown(not _terrain.borders_shown)
+	elif event.is_action_pressed(&"toggle_history"):
+		_history_button.button_pressed = not _history_button.button_pressed
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -717,6 +799,7 @@ func fast_forward(years: int) -> void:
 	settle()  # The world is the fast forward's from here.
 	select_town(-1)
 	_chronicle_button.button_pressed = false
+	_history_button.button_pressed = false
 	set_speed(0)
 	_fast = FastForward.new(data, years * WorldData.DAYS_PER_YEAR)
 	_fast.draw_at_end = true
@@ -727,7 +810,7 @@ func fast_forward(years: int) -> void:
 	_loading_news.show()
 	_loading_stop.text = "Stop"
 	_loading_stop.show()
-	for button: Button in [_menu_button, _chronicle_button, _skip_button]:
+	for button: Button in [_menu_button, _chronicle_button, _history_button, _skip_button]:
 		button.disabled = true
 	_loading_screen.show()
 	_show_fast_forward()
@@ -764,7 +847,7 @@ func _finish_fast_forward() -> void:
 	_show_wildlife_counts()
 	_show_people_count()
 	_date.text = data.date_text()
-	for button: Button in [_menu_button, _chronicle_button, _skip_button]:
+	for button: Button in [_menu_button, _chronicle_button, _history_button, _skip_button]:
 		button.disabled = false
 	for problem in fast.problems:
 		push_warning("Fast forward found a problem: " + problem)

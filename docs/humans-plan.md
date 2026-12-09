@@ -3,8 +3,8 @@
 The plan for the people of Hearthward: how they live, organise, progress and
 fight, and the order they're built in. Update the status of each phase as work lands.
 
-**Status:** Phases 1 to 8g, and 8i to 8k, done, and Phase 8h's seas, ships and ports,
-2026-11-28:
+**Status:** Phases 1 to 8g, 8i to 8k and 9 done, and Phase 8h's seas, ships and ports,
+2026-12-08:
 - people and bands;
 - knowledge and building;
 - relations and conflict;
@@ -40,7 +40,12 @@ fight, and the order they're built in. Update the status of each phase as work l
 - buildings that take up their tile (Phase 8j): gone into and out of, never through, with a
   lane kept through every camp;
 - building styles (Phase 8k): each people builds in its own style, in its region's way
-  (grassland, desert, alpine).
+  (grassland, desert, alpine);
+- the rise and fall of realms (Phase 9, taken ahead of the rest of navies): annals and a
+  History panel, births spaced by nursing, realms' cohesion and reach, wars for the
+  throne, collapse, roads gone to ruin, lost knowledge and dark ages, and frontier
+  peoples. Population still climbs rather than swinging; a great plague is proposed to
+  follow (see its "Measured" notes).
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
@@ -2337,6 +2342,326 @@ what they should vary by, the designer chose by people (over land and climate, o
   valley (one of 46 settled towns on the year-160 save), and none desert (sand lies only
   along shores); the desert's buildings wait for deserts.
 
+### Phase 9: the rise and fall of realms (done)
+
+The designer's ask (2026-12-07): "more chaotic simulation but somewhat realistic with the
+rise and fall of civilizations", and to show a civilization growing into a more complex
+society. Proposed as two phases: this one, and Phase 10, complex societies (classes,
+counting and writing, markets and coin, governors). The designer took this one first,
+ahead of the rest of Phase 8h's navies, and decided (2026-12-07):
+- towns may forget advanced techs in a dark age (decision 2 still holds going forward: one
+  discovery at a time, but now progress can go back);
+- births and deaths change as proposed, so worlds are smaller (a few thousand people on a
+  Medium map at year 150, rather than 13,000).
+
+Before it, realms only grew. A kingdom ended only when its capital was conquered or
+submitted, and a vassal rose only when it hated its overlord and was nearly as strong.
+In Phase 8's long run, tribute demands had made 100 of 117 towns vassals by year 166.
+Population climbed 2–3% a year until food ran out, knowledge only accumulated, and the
+chronicle kept only its newest 1,000 entries.
+
+Its principles:
+- **At cohesion 50, Phase 8's rules.** Every rule that cohesion scales gives Phase 8's
+  numbers at 50.
+- **Rulers decide.** Every claim to a throne and every invasion is a named ruler's choice,
+  made by temperament.
+- **Emergent, not scripted.** There are no timers and no random collapses. Pressures
+  compound: a plague, a famine, a weak heir, an overstretched border.
+- **Recovery.** New realms grow from the pieces, and lost techs are learned again faster.
+
+The rules follow historians' models: Ibn Khaldun (a dynasty's solidarity fades over about
+four generations), Peter Turchin's secular cycles and his frontier peoples, Joseph
+Tainter (complexity comes to cost more than it returns) and Joseph Henrich (small, cut-off
+peoples lose complex skills). Built in six steps.
+
+**1. Annals and history** (History, world/history.gd; Annals, world/annals.gd;
+HistoryChart, scenes/world/history_chart.gd).
+- **Realms by number.** Every realm has a lasting number (Towns.realm_id, on its capital),
+  so its history can follow it when its throne passes to another house.
+  - It begins when a town with no overlord takes its first vassal, or when a claimant rises
+    to claim another's throne (step 4).
+  - It falls when its capital submits or is conquered, is taken in, dies out or joins its
+    kin, wins another realm's throne, or is left with no vassals ("broke apart").
+  - History keeps how it fell ("fell to Kesh"), its height (the most people at a yearly
+    sample, with its towns then), and its reigns: who, of what house, with what title,
+    from when to when, and how each ended ("died of old age", "lost the throne").
+- **Annals** keep the great events in full, beside the chronicle's newest 1,000:
+  - realms begun, risen against and fallen, and kingdoms proclaimed and fallen;
+  - the rulers of realms, and wars for the throne (Chronicle.Kind.THRONE);
+  - capitals taken, and towns taken in;
+  - great plagues and famines spreading among a people. A great plague is a sickness going
+    round five towns or more at once that has killed a hundredth of the world's people
+    within about a year (History.PLAGUE_TOWNS, PLAGUE_DEATHS). Counting towns alone, the
+    mild marsh fever, going round many shore towns at once in wet summers, was told of as a
+    great plague every few years;
+  - the eras and dark ages;
+  - faiths begun and forsaken, and peoples dying out.
+
+  Each is told in the chronicle too, and marked against its realm.
+- **Samples.** At the start of each year, History samples the world (its people, towns and
+  era) and each realm (its towns and people).
+- **Seeing it.**
+  - The chronicle panel has an Annals tab (the newest 1,500).
+  - The History panel (H) draws the world's people over the years, and below that each
+    realm's share of them year by year, as a band in its colour on the map, with the
+    annals marked on it. Pointing at the chart shows that year's realms, or the event
+    pointed at.
+  - A realm's town panel tells of its beginning and height, its last five rulers and its
+    cohesion, with the reasons.
+  - tools/fast_forward.gd names the realms in its status lines, counts the annals and the
+    realms by fate at the end, and prints the annals with --annals.
+
+**2. Population** (Humans, People._monthly_checks).
+- **Nursing.** A mother nurses each child for NURSING_MONTHS (24) before she can have
+  another (People.last_child, a new save layer). In a village, where children are weaned
+  sooner on porridge, she nurses for VILLAGE_NURSING_MONTHS (12).
+- **Childbirth.** Each birth risks the mother's life: CHILDBIRTH_RISK, 1%
+  (People.Death.CHILDBIRTH).
+- **Crowding.** Everyday illness rises past CROWDED (100) people, by CROWDING (0.5) for
+  each hundred more, to at most MOST_CROWDED (2.5) times. Clean camps halve the rise
+  (Humans.crowding).
+- **As built: villages nurse for 12 months.** The proposal had 24 months everywhere.
+  Measured on Medium seed 1234, that left 977 people at year 111 (7,167 before) and 1,778
+  at year 151 (13,569), the farming era growing only 1.5% a year. Weaning sooner in
+  villages, as farming peoples did, gives 3,635 people at year 151 and 9,354 at year 211,
+  growing about 2.2% a year until the land fills, around year 200–220.
+
+**3. Cohesion and reach** (Realms; run in each capital's monthly turn, Realms.monthly).
+- **Cohesion**, from 0 to 100, is kept for each realm (History.cohesion). Each month it
+  moves COHESION_DRIFT (5%) of the way to its level: 50, plus or minus its reasons
+  (Realms.cohesion_reasons).
+
+  | Reason | Level |
+  | --- | --- |
+  | A new realm, or a new house on its throne | +25, fading over 30 years |
+  | Each ruler of the same house after the second | −8 each, to −30 |
+  | A foreign foe in the last 10 years: war with another people, or a raid or demand for tribute by one (step 6) | +15 |
+  | Peace for more than 20 years | −1 a year, to −15 |
+  | The capital's legitimacy | +0.2 a point above 50, −0.2 below |
+  | More than 5 vassals | −2 for each beyond 5, to −20 |
+  | Towns of other peoples; towns of other faiths | Up to −10 each, by their share of the realm's people |
+  | Famine or sickness going round in the capital | −10 while it lasts |
+  | Battles and sieges won or lost ("victories", "defeats") | +5 or −5 each, halving every 2 years, to ±20 |
+
+- **What it changes.**
+  - Rebellion: a vassal rises once it feels −40 − 0.6 × (cohesion − 50) about its overlord
+    (Realms.rebel_affinity). The strength it needs is 0.7 of its overlord's at 50, 1.4 at
+    100 and 0.2 at 0 (Realms.rebel_strength), and less for a proud ruler.
+  - Levies and tribute: vassals send cohesion / 50 times as many men and as much tribute,
+    to at most 1.5 times (Realms.hold, levy_share).
+  - Cascades: each vassal that rises makes the realm's other vassals feel −10 about the
+    overlord ("others rose against them", to −30, halving every 3 years).
+- **Reach.** A vassal further than REACH (40) from its capital feels −1 a month for each 10
+  beyond, to −30 ("far from the throne", halving every 5 years). The distance is counted
+  along the straight line of tiles between them, a step on a dirt road counting 2/3 and on
+  stone 1/2 (Realms.reach_distance). That's cheap enough to work out monthly, where a path
+  search wouldn't be, and roads that run that way count.
+
+**4. Wars for the throne** (Realms.contest, called from Leaders._succeed).
+- **When.** The succession is contested when the throne passes to a new house, the
+  capital's legitimacy is under 50, or the realm's cohesion is under 40, and there's a
+  claimant:
+  - the eldest grown member of the late ruler's house living in one of the realm's
+    vassals, whose claim counts 1.5 times their town's strength;
+  - or a bold or proud vassal ruler at least half as strong as the capital.
+- **Pressing it.** The strongest claimant presses their claim with a chance by
+  temperament: bold and proud 90%, pious 50%, wise 40%, generous 30%, cautious 20%.
+- **Taking sides.** Each other vassal leans towards the claimant by:
+  - how much better it feels about the claimant's town than the capital;
+  - +20 if its rulers are of the claimant's house, and ±10 by faith;
+  - +0.25 for each tile nearer the claimant;
+  - −0.5 for each point of cohesion above 50.
+
+  Leaning more than 15, it joins them.
+- **The rising.** The claimant's town breaks away as a realm of its own claiming the throne
+  (History.claim), with those who joined as its vassals, and goes to war with the capital.
+  Allies join in, and the annals tell of it: "On the death of Tamo, king of Ostra, Ilun of
+  the house of Kesh claimed the throne, and Ushet and Mara rose with them."
+- **The outcome.**
+  - If the claimant's army takes the capital (Realms.takes_throne), the claimant moves
+    there and rules, their house on the throne. The realm keeps its number, with "a new
+    house" for its cohesion, the claimant's own realm falls ("won the throne of Ostra"),
+    and its towns become the capital's vassals.
+  - If the capital's army takes the claimant's town, the claimant is put to death
+    (Realms.claimant_taken).
+  - If peace comes first, the realm stays split.
+- **As built:** a realm left with no vassals breaks apart, and its kingdom with it (unless
+  it's a claimant's, at war for the throne). Without that, a kingdom stripped of every
+  vassal by risings went on as a kingdom of one town.
+
+**5. Collapse and dark ages.**
+- **Fragmentation** (Realms.break_away, from Diplomacy._serve_overlord). Under COLLAPSE (20)
+  cohesion, each month, each vassal that feels below 0 about its overlord breaks away with
+  a chance of BREAK_AWAY (10%), without a war; the others resent it, as for a rising. The
+  strongest freed towns demand tribute of their neighbours, as before, so new realms grow
+  from the pieces.
+- **Shrinking capitals.** With tribute gone, a capital's stores and work fall, and Phase
+  8c's unrest sends its out-of-work elsewhere. Nothing more was added.
+- **Roads go to ruin** (Roads.decay, in the yearly tile turns). A road more than KEPT_RANGE
+  (12) tiles beyond the edge of every town decays: stone to dirt with a chance of 1/30 a
+  year, dirt to nothing with 1/15. Gates stand.
+- **Lost knowledge** (Knowledge.FRAGILE; Towns._forget, in each town's first turn of the
+  year).
+  - The fragile techs: masonry, siege engines, town planning, watermills, windmills, plank
+    boats and sails.
+  - Each year, each fragile tech a town knows comes up with a chance of FORGET_CHANCE
+    (10%). The town counts the people of the towns it's in touch with that know it
+    (Towns.in_touch: itself, its realm, its allies and its trading partners). Under
+    KEPT_BY (400), it forgets the tech, and the techs that need it first, so what a town
+    knows stays a valid set. It keeps KEPT_LESSONS (half) of its lessons, so it learns
+    the tech again sooner, and the chronicle tells of it ("Ostra of the Kavari forgot how
+    to build walls and keeps of dressed stone").
+  - What's built still stands, but a town that no longer knows masonry can't mend its
+    stone walls, and rebuilds walls it has outgrown as a palisade.
+  - **As built: fragile techs are taught only along ties.** A town learns a fragile tech
+    only from towns it's in touch with (Towns._learn_from_neighbours), not from every
+    town it knows. With lessons from every neighbour, a forgotten tech was learned again
+    within a few years, and a dark age didn't last.
+  - **As built: a forgotten tech stays forgotten for a while** (Towns.forgotten). A town
+    whose circle was under KEPT_BY learned the tech again from that same circle within
+    months, and forgot it again within years. The first 300-year runs had 2,751 and 3,695
+    forgettings, about 10 a year. One town forgot sails 51 times, and a forgotten tech was
+    nearly always learned again within the year.
+    - Barring it until the town could keep it (the towns it's in touch with that know it
+      having KEPT_BY people with its own) was too much. When no town knows a tech, a
+      town's circle is itself alone. By year 300 seed 777 had lost every fragile tech
+      everywhere: 807 forgotten, none known, no town of the Medieval era. On seed 1234 the
+      Medieval era came to most of the world only at year 290, not around 110.
+    - So the bar also lifts with RELEARN_CHANCE (4%) a year, as someone works it out
+      again: a generation on, on average (checked each year in _forget). Until then the
+      town learns it neither from others nor by doing, and the band panel lists what it
+      has forgotten.
+- **Dark ages** (Eras). Once most of the world's people have lived in towns of an era,
+  should their share fall under DARK (40%) the annals tell of a dark age ("A dark age: most
+  of the world's people no longer live in towns of the Medieval era"), and of its return
+  when it's over half again. The gap between 40% and half keeps the annals from telling
+  of it back and forth.
+
+**6. Frontier peoples** (Realms.common_foe, Diplomacy._border_war).
+- **A common foe.** A town raided by a town of another people's realm (not its own), or
+  pressed for tribute by another people's chief, draws its people together. It and the
+  towns of its people it knows within COMMON_FOE_RANGE (40) feel +10 about each other ("a
+  common foe", halving every 10 years). Its realm has a foreign foe (+15 cohesion for 10
+  years, the same reason as a war with another people).
+- **Frontier wars.** A bold or proud ruler goes to war of their own will with a realm
+  whose cohesion has fallen under FRONTIER_COHESION (30), or with any of its towns, twice
+  as readily (FRONTIER_WAR), and from as far as FRONTIER_RANGE (60) tiles. A town is
+  weighed against its whole realm, which comes to its defence. The chronicle says why
+  ("went to war with the Kingdom of Ostra, seeing it weakened", or "went to war with
+  Anai, seeing the Kingdom of Ostra weakened"). Horse-keeping peoples already raid on
+  horseback (Diplomacy.HORSEBACK).
+  - **As built: of any people.** The proposal had only rulers of other peoples fall on a
+    weakened realm, but each people holds its own region. In the first 300-year runs that
+    rule never fired. On seed 1234 from year 300, every bold or proud ruler of another
+    people was 120 to 220 tiles from the weakened realms, and had never met them. Rulers
+    of the realm's own people were near and strong enough, so a weakened realm now
+    tempts them too. The common foe stays a matter of other peoples.
+  - **As built: its towns too.** The proposal had them fall on the realm, its capital.
+    Even rulers of its own people rarely had a weakened capital within reach. With that
+    rule, the second 300-year runs had 10 frontier wars on seed 777 and none on 1234. On seed
+    1234 from year 300 no ruler had a weakened capital within reach in 20 years. With
+    its vassals as targets too, 51 ruler-months had one, for about 1.8 wars expected in
+    those 20 years.
+- **Faith.** Conquerors should come to share the faith of those they rule. The ticket
+  asked to check whether the existing faith pull does that before adding a rule; see
+  "Measured" below.
+
+**Bookkeeping.**
+- **Saves.** WorldSaves.FORMAT_VERSION is 21. It adds:
+  - the realms' numbers and their records (History);
+  - the techs each town has forgotten (Towns.forgotten);
+  - the annals and the yearly samples;
+  - each realm's cohesion, glory, wars, ruling house and claim;
+  - each person's last child (People.last_child).
+
+  Worlds saved at version 20 load with their realms numbered afresh, each at the cohesion
+  its reasons give it, with empty annals and samples, and with every mother free to have
+  a child.
+- **WorldChecks.** Realms are checked: their numbers, cohesion (0–100) and glory (±20) in
+  bounds, and the house on the throne and any throne claimed are ones there are. Each town
+  must know the fragile techs its techs need, since forgetting one forgets what needs it
+  first, and have forgotten only fragile techs it doesn't know. The proposal checked
+  every tech's needs, but test worlds hand-set techs without theirs, and in play only
+  forgetting can break the rule.
+- **Fixed: a town besieged by two armies.** When the first army left, the town opened its
+  gates while the second still sat outside; WorldChecks found it in a long run
+  (Armies._lift_siege).
+- **Fixed: a beaten rebel rose again at once.** In a realm at cohesion 0 a vassal rises
+  with as little as LOOSE_REBELS (0.2) of its overlord's strength. But a side with under
+  SURRENDER (0.4) of the other's gives in once it has lost anyone, and giving in left no
+  truce. So a vassal could rise, lose one man to a raid, submit, and rise again the next
+  month. In the first long runs one town rose against the same kingdom 12 times in three
+  years, each time stirring the others ("others rose against them"). A side that gives
+  in and becomes a vassal now keeps a truce with its overlord for TRUCE_YEARS (5)
+  (Diplomacy._give_in). With the truce alone, such a town rose again every five years,
+  giving in within weeks each time: the rising weighed it against its overlord's town,
+  but giving in weighs it against the whole realm. So a vassal now rises only if it
+  could hold out, with at least SURRENDER of what its overlord's realm would have
+  without it (Diplomacy._serve_overlord).
+- **Native core.** Nothing in Phase 9 touches native/src: births, deaths, leaders,
+  diplomacy and knowledge are all GDScript.
+
+**Measured** (2026-12-08). Medium maps, seeds 1234 and 777, 300 years each with
+tools/fast_forward.gd, which runs WorldChecks every year. These are the final runs, with every
+as-built change above. The first runs, before the fixes for risings, forgetting and frontier
+wars, are given where they differ.
+
+| | Seed 1234 | Seed 777 |
+| --- | --- | --- |
+| People at years 51, 101, 151 | 387, 1,111, 3,000 | 531, 1,685, 5,091 |
+| People at years 201, 251, 291 | 7,528, 11,468, 12,751 | 9,965, 14,488, 16,442 |
+| Deepest fall after year 100 | 8.7% (13,239 in 287 to 12,087 in 300) | 2.8% (267 to 269) |
+| Realms in all; fallen | 215; 193 | 211; 184 |
+| Kingdoms that broke apart; conquered or fell to another | 31; 25 | 31; 26 |
+| Wars for a kingdom's throne; won by the claimant | 45; 8 | 46; 3 |
+| Risings (first runs) | 67 (163) | 72 (217) |
+| Vassals breaking away in a collapse | 98 | 103 |
+| Frontier wars (first runs) | 2 (0) | 0 (0) |
+| The biggest realm changed hands | 20 times | 44 times |
+| Forgettings (first runs) | 1,261 (2,751) | 1,522 (3,695) |
+| Learned again: how many, years later (median) | 973, 9 | 1,175, 11 |
+| Classical era: first town; most of the world | 91; 93 | 85; 86 |
+| Medieval era: first town; most of the world | 126; 170 | 99; 156 |
+| Annals; great plagues among them (first runs) | 1,188; 4 (136) | 1,248; 3 (156) |
+| A day at year 161 | 13.4 ms | 19.4 ms |
+| The run | 1,937 s | 2,418 s |
+
+- **Acceptance.**
+  - Kingdoms ending from within: met. 31 broke apart in each run, and claimants took 8
+    and 3 thrones.
+  - A realm of 10 or more towns breaking into 3 or more within 20 years, one piece
+    becoming a realm: met, many times. On seed 777 the Kingdom of Korekia (22 towns) fell
+    into a war for the throne in 238. In 240, 18 of its towns broke away or rose in a
+    single year, and it fell. One of them, Neros, became a realm of 22 towns for 56
+    years, and another, Boke, rose to rule 10.
+  - The biggest realm changing at least twice: met (20 and 44 times).
+  - A town forgetting an advanced tech and learning it again: met. Fapo of the Shohanush
+    forgot how to rig sails in year 60, and learned again from Zokhok in year 163.
+  - WorldChecks: no problems in either run.
+  - **Population: not met.** See below.
+- **Population.** Births and deaths changed as proposed, and worlds are smaller: about
+  3,000 to 5,000 people at year 150, rather than 13,000. But population still climbs,
+  slowing as the land fills: seed 1234 levels off at about 12,500 after year 260, and
+  777 still grows 0.3% a year at 300. The only fall after year 100 is seed 1234's 8.7%
+  at the very end, not yet made up. Most deaths are steady background: in seed 1234's
+  run, 41,363 died of illness (of which the spotted fever's and the marsh fever's outbreaks
+  took 6,902 and 5,427), 7,814 fighting and 7,797 of hunger. Shocks stay local: towns keep
+  large stores and share them with hungry neighbours, droughts are regional, and an
+  outbreak spreads only along parties. A fall of 15% needs one shock that reaches much of
+  the world at once. **Proposed follow-up, the designer's to decide:** a fifth sickness,
+  a great plague. It would break out rarely in a big trading town and travel with
+  traders, tribute bearers, armies and ships. It would kill about a third of those it
+  takes, and survivors would be immune for life, so it would come back only when a new
+  generation has grown up.
+- **Faith.** Realms almost never come to rule mostly other peoples: one at year 300 on seed
+  1234 (whose subjects keep another faith), none on 777. Every other standing realm is of
+  one people and one faith. So there's nothing yet for a rule making conquerors share
+  their subjects' faith to act on, and none was added.
+- **Benchmark** (tests/benchmark.tscn, 2 years a size). A day: Small 1.23–1.25 ms before
+  Phase 9 and 1.14–1.25 ms after, Medium 4.78–4.87 before and 4.37–4.90 after, Large
+  20.41–20.50 before and 18.31–20.71 after: within noise. A day at year 161 on Medium is
+  13–19 ms, against 47–55 ms before, as there are fewer people.
+
 ### Later
 
 Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
@@ -2393,7 +2718,8 @@ growth isn't to be capped at a few thousand; the simulation must scale, with har
 food holding growth in check. Fast forward came first.
 
 1. **How big a world gets.** Fewer births when land is crowded, more deaths of children
-   and more sickness in big towns would hold a world near a target. For example, a few
+   and more sickness in big towns would hold a world near a target (Phase 9 spaced births
+   by nursing, made childbirth a risk and crowded towns sickly). For example, a few
    thousand people on a Medium map, with booms and crashes around it. Hardship (Phase 6)
    is part of this, but not enough on its own.
 2. **How to run it faster.** In order:
@@ -2409,7 +2735,8 @@ food holding growth in check. Fast forward came first.
      large, run on many cores, or run on a server. The simulation already keeps no scene
      state and is deterministic, so this would be a port rather than a redesign.
 3. **Keeping history.** Annals of the major events (peoples, faiths, chiefs, wars,
-   plagues and famines), kept in full alongside the chronicle's recent detail.
+   plagues and famines), kept in full alongside the chronicle's recent detail (done in
+   Phase 9, with a History panel).
 
 ### Scale: the simulation as a native core (in progress)
 

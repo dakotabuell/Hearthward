@@ -95,6 +95,7 @@ static func turn(world: WorldData, i: int, t: int, day: int) -> bool:
 		if Towns._roll(world, i, day, _ROLL_DIE) < chance:
 			if towns.disease[t] == kind:
 				towns.outbreak_dead[t] += 1
+				world.history.plague_dead[kind] += 1.0  # Towards a great plague (History).
 			people.remove(world, i, People.Death.ILLNESS)
 			return true
 		return false

@@ -29,9 +29,11 @@ extends RefCounted
 enum Task { REST, GO, WORK, RETURN, HUNT, MOVE, ABOARD }
 ## What a person is doing, for drawing them (the columns of art/people.png follow it).
 enum Pose { STAND, WALK, WORK, SIT }
-enum Death { OLD_AGE, ILLNESS, HUNGER, KILLED, THIRST, FIRE }
-const DEATH_NAMES: Array[String] = ["old age", "illness", "hunger", "fighting", "thirst", "fire"]
-enum _Roll { DEATH, BIRTH, SEX, IDLE, ATTACK, MOVE_ON, SPLIT }
+enum Death { OLD_AGE, ILLNESS, HUNGER, KILLED, THIRST, FIRE, CHILDBIRTH }
+const DEATH_NAMES: Array[String] = ["old age", "illness", "hunger", "fighting", "thirst", "fire", "childbirth"]
+enum _Roll { DEATH, BIRTH, SEX, IDLE, ATTACK, MOVE_ON, SPLIT, CHILDBIRTH }
+## The day of a woman's last child for one who has had none.
+const NO_CHILD := -(1 << 30)
 ## Bits of People.kit: a raider's shield, their armour and whether it's metal, and (two bits
 ## from KIT_ORE_SHIFT) the WorldData.Ore a miner is carrying home.
 const KIT_SHIELD := 1
@@ -87,6 +89,9 @@ var tool := PackedByteArray()
 ## What else they carry (bits of KIT_*): a raider's shield and armour, a miner's ore.
 var kit := PackedByteArray()
 var house := PackedInt32Array()  # Their house (WorldData.houses), their mother's, or -1 (see Leaders).
+## The day a woman last had a child, or NO_CHILD: she nurses it for Humans.NURSING_MONTHS (in
+## a village, VILLAGE_NURSING_MONTHS).
+var last_child := PackedInt32Array()
 ## Sickness (see Diseases): what they're sick with (a Diseases.Kind plus one, or 0), the day
 ## they'll be better, and the sicknesses they're immune to (bits of Diseases.Kind).
 var sick := PackedByteArray()
@@ -155,6 +160,10 @@ func prepare(world: WorldData) -> void:
 		for list: Variant in [sick, sick_until, immune]:
 			list.resize(town.size())
 			list.fill(0)
+	if last_child.size() != town.size():
+		# Saves from before the rise and fall of realms: nobody is nursing.
+		last_child.resize(town.size())
+		last_child.fill(NO_CHILD)
 	count = 0
 	deaths.resize(Death.size())
 	last_tile = tile.duplicate()
@@ -209,6 +218,7 @@ func add(world: WorldData, t: int, at: int, birthday: int, is_male: bool, name_s
 		tool.append(0)
 		kit.append(0)
 		house.append(-1)
+		last_child.append(NO_CHILD)
 		sick.append(0)
 		sick_until.append(0)
 		immune.append(0)
@@ -230,6 +240,7 @@ func add(world: WorldData, t: int, at: int, birthday: int, is_male: bool, name_s
 		tool[i] = 0
 		kit[i] = 0
 		house[i] = -1
+		last_child[i] = NO_CHILD
 		sick[i] = 0
 		sick_until[i] = 0
 		immune[i] = 0
@@ -260,6 +271,7 @@ func add(world: WorldData, t: int, at: int, birthday: int, is_male: bool, name_s
 func remove(world: WorldData, i: int, cause: Death) -> void:
 	if world.towns.leader[town[i]] == i:
 		world.towns.late_leader[town[i]] = names[i]  # For the chronicle, when the next takes over.
+		world.history.reign_over(world, town[i], world.day, History.DIED[cause])
 	_unlink(i, tile[i])
 	_paths.erase(i)
 	_routes.erase(i)
@@ -1364,8 +1376,11 @@ func _monthly_checks(world: WorldData, day: int) -> void:
 			illness *= Humans.SHAMAN_HEALS
 		if towns.knows(t, Knowledge.Tech.HERBS):
 			illness *= Knowledge.HERBS_ILLNESS
-		if towns.settled[t] == 2 and towns.knows(t, Knowledge.Tech.SANITATION):
+		var clean := towns.settled[t] == 2 and towns.knows(t, Knowledge.Tech.SANITATION)
+		if clean:
 			illness *= Knowledge.CLEAN_ILLNESS
+		if towns.size[t] > Humans.CROWDED:
+			illness *= Humans.crowding(towns.size[t], clean)
 		var hunger := Humans.HUNGER_RISK * clampf((0.8 - towns.ration[t]) / 0.8, 0.0, 1.0)
 		var thirst := 0.0 if towns.has_water(world, t) else Humans.THIRST_RISK
 		if thirst == 0.0 and towns.water_short(world, t):
@@ -1377,10 +1392,15 @@ func _monthly_checks(world: WorldData, day: int) -> void:
 			remove(world, i, cause)
 			continue
 		if not male[i] and age >= Humans.MOTHER_YEARS * year and age <= Humans.LAST_CHILD_YEARS * year \
+				and day - last_child[i] >= (Humans.VILLAGE_NURSING_MONTHS if towns.settled[t] == 2 else Humans.NURSING_MONTHS) \
+				* WorldData.DAYS_PER_MONTH \
 				and towns.is_fed(t) and Towns._roll(world, i, day, _Roll.BIRTH) < Humans.BIRTH_CHANCE:
 			var child := add(world, t, towns.home[t], day, Towns._roll(world, i, day, _Roll.SEX) < Humans.MALE_SHARE,
 					hash([world.world_seed, i, day]))
 			house[child] = house[i]  # Children are of their mother's house.
+			last_child[i] = day
+			if Towns._roll(world, i, day, _Roll.CHILDBIRTH) < Humans.CHILDBIRTH_RISK:
+				remove(world, i, Death.CHILDBIRTH)
 
 
 # --- Walking -----------------------------------------------------------------------------------

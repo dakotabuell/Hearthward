@@ -6,7 +6,8 @@ extends RefCounted
 ## with each, so that a town is "Ancient", then "Ancient, turning Classical", then
 ## "Classical", and so on; and the world's era is its people's, on the whole: each town's,
 ## counted by its people. The chronicle tells of the first town to come into each era, and
-## of the time most of the world's people live in it.
+## of the time most of the world's people live in it; and of a dark age (Phase 9), when
+## towns have forgotten so much (Knowledge.FRAGILE) that fewer than DARK of them still do.
 ##
 ## An era is a way of telling the world's story, not a rule of it: what a town can do still
 ## comes from what it knows (Knowledge), as its age does (Stone, Copper, Bronze or Iron).
@@ -24,6 +25,9 @@ const HALLMARKS: Array = [
 ## Within TURNING of the step to the next era (a quarter of the way either side), a town is
 ## turning to it: "Ancient era, turning Classical".
 const TURNING := 0.25
+## Once most of the world's people have come into an era, fewer than this share of them still
+## in it is a dark age.
+const DARK := 0.4
 
 
 ## How far a town that knows `known` (bits of Knowledge.Tech) has come: 0 at the Ancient
@@ -71,12 +75,14 @@ static func monthly(world: WorldData, day: int) -> void:
 
 
 ## Marks the eras a world has reached (its first town in each, and its people on the whole),
-## telling of the new ones if `tell`.
+## telling of the new ones if `tell`; and the eras it has fallen back from (into a dark
+## age), telling of those too.
 static func _reached(world: WorldData, tell: bool) -> void:
 	var towns := world.towns
 	for era in range(1, Era.size()):
 		var first := 1 << (era * 2)
 		var most := 1 << (era * 2 + 1)
+		var fell := 1 << (era + 8)
 		if world.eras_told & first == 0:
 			var leader := -1
 			for t in towns.culture.size():
@@ -86,14 +92,22 @@ static func _reached(world: WorldData, tell: bool) -> void:
 			if leader >= 0:
 				world.eras_told |= first
 				if tell:
-					world.chronicle.add(world.day, Chronicle.Kind.ERA, "%s of the %s came into the %s era, the first of the world's towns, with %s." % [
+					Annals.tell(world, world.day, Chronicle.Kind.ERA, "%s of the %s came into the %s era, the first of the world's towns, with %s." % [
 							towns.town_name[leader], world.cultures.people_name(towns.culture[leader]), NAMES[era],
 							_hallmarks_known(towns.known[leader], era)], leader)
-		if world.eras_told & most == 0 and world.eras_told & first != 0 and _share_in(world, era) > 0.5:
+		if world.eras_told & first == 0:
+			continue
+		var share := _share_in(world, era)
+		if world.eras_told & most == 0 and share > 0.5:
 			world.eras_told |= most
 			if tell:
-				world.chronicle.add(world.day, Chronicle.Kind.ERA, "The %s era: most of the world's people now live in towns of it." % [
-						NAMES[era]], -1)
+				Annals.tell(world, world.day, Chronicle.Kind.ERA, "The %s era: most of the world's people now live in towns of it%s." % [
+						NAMES[era], " again" if world.eras_told & fell else ""])
+		elif world.eras_told & most != 0 and share < DARK:
+			world.eras_told = (world.eras_told & ~most) | fell
+			if tell:
+				Annals.tell(world, world.day, Chronicle.Kind.ERA, "A dark age: most of the world's people no longer live in towns of the %s era." % [
+						NAMES[era]])
 
 
 ## The share of the world's people living in towns that have come into `era` (or a later

@@ -7,12 +7,14 @@ extends RefCounted
 ## - give in to an enemy that has beaten it, make peace, or seek a protector;
 ## - go to war over a feud, or ally with a friend against a shared enemy;
 ## - as a strong chief, demand tribute of a much weaker neighbour, which submits or fights;
-## - as a kingdom, go to war with a rival realm nearby over the land between them;
+## - as a kingdom, go to war with a rival realm nearby over the land between them, or as a
+##   bold or proud ruler with a weakened realm (Realms.FRONTIER_COHESION);
 ## - as a realm's capital at war, raise an army (Armies);
 ## - raid an enemy, a hated neighbour, or, when hungry, any neighbour it doesn't like;
 ## - send traders to a friendly neighbour.
 ## Walls (Walls) make a town's defenders fight harder, and a realm (Realms) weighs war with
-## its vassals' strength behind it.
+## its vassals' strength behind it. A town raided by another people's realm, or pressed for
+## tribute by another people, draws its own people together (Realms.common_foe).
 ## Raiders, traders and tribute bearers walk there and back as Parties. The numbers are
 ## starting points; see docs/humans-plan.md.
 
@@ -97,7 +99,8 @@ const WAR_RANGE := 40
 const JOIN_LIMIT := 20.0
 ## A side down to SURRENDER of the other's strength, having lost people, gives in. A small
 ## one (under ABSORB_SIZE people, or ABSORB_SHARE of the victor's size) is taken in by the
-## victor; a bigger one becomes its vassal.
+## victor; a bigger one becomes its vassal, and keeps a truce with its overlord for
+## TRUCE_YEARS, so it doesn't rise again at once.
 const SURRENDER := 0.4
 const ABSORB_SIZE := 12
 const ABSORB_SHARE := 0.25
@@ -114,8 +117,9 @@ const FOUGHT_TOGETHER := 10.0
 # --- Vassals -----------------------------------------------------------------------------------
 
 ## Each season a vassal sends its overlord TRIBUTE_SHARE of its food beyond TRIBUTE_KEEPS
-## days a head, with bearers if its overlord is within TRIBUTE_RANGE tiles. It resents it:
-## TRIBUTE at first, then TRIBUTE_GROWTH a payment, down to MOST_TRIBUTE.
+## days a head (more or less with its realm's cohesion: Realms.hold), with bearers if its
+## overlord is within TRIBUTE_RANGE tiles. It resents it: TRIBUTE at first, then
+## TRIBUTE_GROWTH a payment, down to MOST_TRIBUTE.
 const TRIBUTE_SHARE := 0.2
 const TRIBUTE_KEEPS := 20.0
 const TRIBUTE_RANGE := 60
@@ -123,7 +127,10 @@ const TRIBUTE := -10.0
 const TRIBUTE_GROWTH := -2.0
 const MOST_TRIBUTE := -30.0
 ## A vassal that feels REBEL_AFFINITY or worse about its overlord, with REBEL_STRENGTH of its
-## strength, rises against it; but not in the years after it was taken (Armies.CONQUERED_YEARS).
+## strength, rises against it; but not in the years after it was taken (Armies.CONQUERED_YEARS),
+## nor if it couldn't hold out: with under SURRENDER of what its overlord's realm would have
+## without it, it would give in at once. Both are for a realm of middling cohesion:
+## Realms.rebel_affinity and rebel_strength.
 const REBEL_AFFINITY := -40.0
 const REBEL_STRENGTH := 0.7
 ## A town at war with an enemy more than twice as strong (HARD_PRESSED) puts itself under
@@ -448,6 +455,7 @@ static func fight(world: WorldData, a: int, d: int, raiders: PackedInt32Array, d
 	for friend in _friends(world, d):
 		if friend != a and relations.knows(friend, a):
 			relations.adjust(friend, a, Relations.Reason.ATTACKED_FRIENDS, ATTACKED_FRIENDS, MOST_ATTACKED_FRIENDS, 0.0, day)
+	Realms.common_foe(world, d, a, false, day)
 	relations.count_losses(a, d, raiders_lost, day)
 	relations.count_losses(d, a, defenders_lost, day)
 	# And the story.
@@ -550,6 +558,7 @@ static func _demand_tribute(world: WorldData, t: int, day: int) -> void:
 			best = o
 	if best < 0:
 		return
+	Realms.common_foe(world, best, t, true, day)
 	var theirs := Realms.strength(world, best)
 	if Leaders.submits(world, best, theirs, ours, relations.affinity(world, best, t, day)):
 		_become_vassal(world, best, t, day, "%s demanded tribute of %s, who submitted." % [
@@ -566,7 +575,10 @@ static func _demand_tribute(world: WorldData, t: int, day: int) -> void:
 ## (see AMBITION_CHANCE); the one they have the best odds against, nearest first. Their
 ## temperament decides (Leaders.ambition): how often they go to war, how much stronger than
 ## the enemy they want to be, and how little they must like them. A faith of war makes them
-## readier, one of peace less so.
+## readier, one of peace less so. A bold or proud ruler goes to war with a weakened realm
+## (under Realms.FRONTIER_COHESION) Realms.FRONTIER_WAR times as readily, and from as far as
+## Realms.FRONTIER_RANGE: with its capital or any of its vassals, weighed against the whole
+## realm, which comes to their defence.
 static func _border_war(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
@@ -579,32 +591,47 @@ static func _border_war(world: WorldData, t: int, day: int) -> void:
 		chance *= Faiths.WAR_RAIDS
 	elif Faiths.holds(world, t, Faiths.Tenet.PEACE):
 		chance *= Faiths.PEACE_RAIDS
-	if _chance(world, t, day, _Roll.BORDER) >= chance:
+	var frontier := Leaders.led_by(world, t, Leaders.Temper.BOLD) or Leaders.led_by(world, t, Leaders.Temper.PROUD)
+	var roll := _chance(world, t, day, _Roll.BORDER)
+	if roll >= chance * (Realms.FRONTIER_WAR if frontier else 1.0):
 		return
+	var weak_only := roll >= chance  # Only a weakened realm tempts them this month.
 	var reach := BORDER_RANGE if kingdom else AMBITION_RANGE
 	var ours := Realms.strength(world, t)
 	var best := -1
 	var best_score := 0.0
+	var best_weak := false
 	for o in relations.acquaintances(t):
-		if towns.culture[o] < 0 or towns.overlord[o] >= 0 or (kingdom and towns.vassal_count[o] == 0) \
-				or relations.at_war(t, o) or not _may_attack(world, t, o, day) \
+		if towns.culture[o] < 0 or relations.at_war(t, o) or not _may_attack(world, t, o, day) \
 				or relations.affinity(world, t, o, day) >= will.z:
 			continue
-		var distance := PathFinder.distance(world, towns.home[t], towns.home[o])
-		if distance > reach or Towns.across_water(world, t, o):
+		var capital := Realms.capital(towns, o)
+		var weak := frontier and capital != t and towns.realm_id[capital] >= 0 \
+				and Realms.cohesion(world, capital) < Realms.FRONTIER_COHESION and _may_attack(world, t, capital, day)
+		if (weak_only and not weak) or (not weak and (towns.overlord[o] >= 0 or (kingdom and towns.vassal_count[o] == 0))):
 			continue
-		var theirs := Realms.strength(world, o)
+		var distance := PathFinder.distance(world, towns.home[t], towns.home[o])
+		if distance > (maxi(reach, Realms.FRONTIER_RANGE) if weak else reach) or Towns.across_water(world, t, o):
+			continue
+		var theirs := Realms.strength(world, capital)
 		if ours < will.y * theirs:
 			continue
 		var score := ours / maxf(theirs, 0.1) / (1.0 + distance / 20.0)
 		if score > best_score:
 			best_score = score
 			best = o
+			best_weak = weak
 	if best < 0:
 		return
 	relations.start_war(t, best, day)
 	var ruler := Leaders.ruler_said(world, t)
-	if kingdom:
+	if best_weak and towns.overlord[best] >= 0:
+		world.chronicle.add(day, Chronicle.Kind.WAR, "%s went to war with %s, seeing %s weakened." % [ruler,
+				towns.town_name[best], Realms.realm_name(world, towns.overlord[best])], t)
+	elif best_weak:
+		world.chronicle.add(day, Chronicle.Kind.WAR, "%s went to war with %s, seeing it weakened." % [ruler,
+				Realms.realm_name(world, best)], t)
+	elif kingdom:
 		world.chronicle.add(day, Chronicle.Kind.WAR, "%s went to war with %s over the lands between them." % [ruler,
 				Realms.realm_name(world, best)], t)
 	else:
@@ -657,15 +684,17 @@ static func _wars(world: WorldData, t: int, day: int) -> void:
 
 
 ## The beaten side of war `k` gives in: a small one is taken in by the victor, a bigger
-## one becomes its vassal.
+## one becomes its vassal, with a truce.
 static func _give_in(world: WorldData, k: int, loser: int, victor: int, day: int) -> void:
 	var towns := world.towns
 	world.relations.end_war(k, day, 0)
 	if towns.size[loser] < ABSORB_SIZE or towns.size[loser] < ABSORB_SHARE * towns.size[victor]:
 		absorb(world, loser, victor, day)
-	else:
-		_become_vassal(world, loser, victor, day, "%s submitted to %s, and will pay them tribute." % [
-				towns.town_name[loser], towns.town_name[victor]])
+		return
+	_become_vassal(world, loser, victor, day, "%s submitted to %s, and will pay them tribute." % [
+			towns.town_name[loser], towns.town_name[victor]])
+	if towns.overlord[loser] >= 0:
+		world.relations.truces[Relations.key(loser, towns.overlord[loser])] = day + TRUCE_YEARS * WorldData.DAYS_PER_YEAR
 
 
 ## Town `t` is taken in by town `by`: its people, its stores, its tools and its herds join
@@ -686,30 +715,45 @@ static func absorb(world: WorldData, t: int, by: int, day: int) -> void:
 	towns.clay[by] += towns.clay[t]
 	towns.merge_tools(t, by)
 	towns.hand_over_herds(world, t, by)
-	world.chronicle.add(day, Chronicle.Kind.ABSORBED, "%s took in the last %d of %s, who could fight no more." % [
-			towns.town_name[by], joining.size(), _who(world, t)], by)
+	var text := "%s took in the last %d of %s, who could fight no more." % [towns.town_name[by], joining.size(),
+			_who(world, t)]
+	if towns.realm_id[t] >= 0:
+		Annals.tell(world, day, Chronicle.Kind.ABSORBED, text, by, towns.realm_id[t])  # A realm's capital.
+		world.history.fall(world, t, day, "was taken in by " + towns.town_name[by])
+	else:
+		world.chronicle.add(day, Chronicle.Kind.ABSORBED, text, by)
 	towns._end(world, t, day, false)
 
 
 ## Town `v` becomes the vassal of town `overlord` (or of its overlord, if it has one: a realm
-## is never deeper than a capital and its vassals): it will pay tribute, and resents it.
+## is never deeper than a capital and its vassals): it will pay tribute, and resents it. If
+## `v` ruled a realm, it falls (Realms.fall); if `overlord` didn't, one begins (History). The
+## annals tell of either, but for a kingdom's fall, which Realms.fall tells of.
 static func _become_vassal(world: WorldData, v: int, overlord: int, day: int, text: String) -> void:
 	var towns := world.towns
 	overlord = Realms.capital(towns, overlord)
 	if overlord == v:
 		return
+	var fallen := towns.realm_id[v] if towns.kingdom_since[v] < 0 else -1
 	Realms.fall(world, v, overlord, day)
 	towns.overlord[v] = overlord
 	# Its own vassals go free.
 	for o in towns.culture.size():
 		if towns.overlord[o] == v:
 			towns.overlord[o] = -1
+	var begun := -1
+	if towns.realm_id[overlord] < 0:
+		begun = world.history.begin(world, overlord, day)
 	world.relations.adjust(v, overlord, Relations.Reason.TRIBUTE, TRIBUTE, MOST_TRIBUTE, 0.0, day)
 	world.relations.drop(v, overlord, Relations.Reason.ALLIES)  # No longer equals.
 	var war := world.relations.war_between(v, overlord)
 	if war >= 0:
 		world.relations.end_war(war, day, 0)
-	if not text.is_empty():
+	if text.is_empty():
+		return
+	if fallen >= 0 or begun >= 0:
+		Annals.tell(world, day, Chronicle.Kind.VASSAL, text, v, fallen if fallen >= 0 else begun)
+	else:
 		world.chronicle.add(day, Chronicle.Kind.VASSAL, text, v)
 
 
@@ -768,7 +812,9 @@ static func _seek_protection(world: WorldData, t: int, day: int) -> void:
 # --- Vassals -----------------------------------------------------------------------------------
 
 ## A vassal sends its overlord tribute each season, or rises against it once it hates it
-## and feels strong enough.
+## and feels strong enough, as its realm's cohesion has it (Realms). Far from the throne, it
+## comes to resent its overlord (Realms.reach); and as its realm falls apart, it may break
+## away (Realms.break_away).
 static func _serve_overlord(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
@@ -778,18 +824,24 @@ static func _serve_overlord(world: WorldData, t: int, day: int) -> void:
 	if towns.culture[overlord] < 0:
 		towns.overlord[t] = -1
 		return
-	if relations.affinity(world, t, overlord, day) <= REBEL_AFFINITY and not relations.in_truce(t, overlord, day) \
-			and strength(world, t) >= (Leaders.PROUD_REBELS if Leaders.led_by(world, t, Leaders.Temper.PROUD)
-			else REBEL_STRENGTH) * strength(world, overlord):
+	Realms.reach(world, t, overlord, day)
+	if Realms.break_away(world, t, overlord, day):
+		return  # Its realm falling apart.
+	var held := Realms.cohesion(world, overlord)
+	var ours := strength(world, t)
+	if relations.affinity(world, t, overlord, day) <= Realms.rebel_affinity(held) and not relations.in_truce(t, overlord, day) \
+			and ours >= Realms.rebel_strength(held, Leaders.led_by(world, t, Leaders.Temper.PROUD)) * strength(world, overlord) \
+			and ours >= SURRENDER * (Realms.strength(world, overlord) - Realms.levy_share(world, overlord) * ours):
 		towns.overlord[t] = -1
 		relations.start_war(t, overlord, day)
-		world.chronicle.add(day, Chronicle.Kind.REBELLION, "%s rose against %s, and would pay them tribute no more." % [
-				towns.town_name[t], towns.town_name[overlord]], t)
+		Annals.tell(world, day, Chronicle.Kind.REBELLION, "%s rose against %s, and would pay them tribute no more." % [
+				towns.town_name[t], towns.town_name[overlord]], t, towns.realm_id[overlord])
+		Realms.rose(world, t, overlord, day)
 		_join_allies(world, t, overlord, day)
 		return
 	if (world.month() + t) % 3 != 1:
 		return  # Once a season.
-	var amount := TRIBUTE_SHARE * maxf(towns.food[t] - TRIBUTE_KEEPS * towns.size[t], 0.0)
+	var amount := TRIBUTE_SHARE * Realms.hold(world, overlord) * maxf(towns.food[t] - TRIBUTE_KEEPS * towns.size[t], 0.0)
 	if amount < 5.0:
 		return
 	towns.food[t] -= amount

@@ -73,6 +73,14 @@ func _run() -> void:
 	_check_solid_buildings()
 	_check_building_styles()
 	_check_ships()
+	_check_history()
+	_check_population()
+	_check_cohesion()
+	_check_throne()
+	_check_collapse()
+	_check_frontier()
+	_check_two_sieges()
+	_check_plagues()
 	_check_native()
 	_check_saves()
 
@@ -115,6 +123,7 @@ func _run() -> void:
 	_check_people_shown(world)
 	await _check_time_controls(world)
 	await _check_fast_forward(world)
+	await _check_history_shown(world)
 
 	var main_menu: Node = await _check_pause_menu(world)
 	if main_menu != null:
@@ -172,6 +181,31 @@ func _check_fast_forward(world: World) -> void:
 	data.towns.size[t] -= 1
 	_check(miscount.size() == 1 and miscount[0].contains("counts") and WorldChecks.problems(data).is_empty(),
 			"the world's bookkeeping checks find a miscount (%s)" % (miscount[0] if not miscount.is_empty() else "none"))
+
+
+## H opens the History panel, its chart showing the years sampled so far, and Esc closes it;
+## the chronicle's Annals tab lists the great events.
+func _check_history_shown(world: World) -> void:
+	var data := world.data
+	var panel: Control = world.get_node("%HistoryPanel")
+	var chart: HistoryChart = world.get_node("%HistoryChart")
+	await _press(&"toggle_history")
+	await get_tree().process_frame
+	var shown := panel.visible and chart.years() == data.history.samples() and data.history.samples() >= 2 \
+			and not (world.get_node("%HistorySummary") as Label).text.is_empty()
+	await _press(&"ui_cancel")
+	_check(shown and not panel.visible, "H opens the History panel, its chart showing %d years sampled, and Esc closes it" % [
+			data.history.samples()])
+	var tabs: TabBar = world.get_node("%ChronicleTabs")
+	(world.get_node("%ChronicleButton") as Button).button_pressed = true
+	tabs.current_tab = 1
+	await get_tree().process_frame
+	var text := (world.get_node("%ChronicleText") as Label).text
+	var listed := text == "No great events yet." if data.annals.size() == 0 \
+			else text.contains(data.annals.texts[data.annals.size() - 1])
+	tabs.current_tab = 0
+	(world.get_node("%ChronicleButton") as Button).button_pressed = false
+	_check(listed, "the chronicle's Annals tab lists the great events (%d)" % data.annals.size())
 
 
 ## The clock runs at normal speed from the start. Space stops and restarts it, 1, 2 and 3
@@ -2034,6 +2068,939 @@ func _check_conflict() -> void:
 		WorldSaves.delete(world.save_id)
 
 
+## Phase 9: realms numbered from their first vassal to their fall, their rulers' reigns, the
+## annals of their great events, the yearly samples of them, the History panel's chart, and
+## all of it saved; and a save from before it numbering its realms afresh.
+func _check_history() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var history := world.history
+	var annals := world.annals
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	towns.known[capital] |= 1 << Knowledge.Tech.CHIEFDOMS | 1 << Knowledge.Tech.KINGSHIP
+	Leaders.monthly(world, capital, day)
+	Leaders.monthly(world, capital, day)
+
+	# A town takes its first vassal: a realm begins, numbered, under its chief, and the annals
+	# tell of it.
+	world.relations.meet(bands[1], capital, day)
+	Diplomacy._become_vassal(world, bands[1], capital, day, "A test of tribute.")
+	var r := towns.realm_id[capital]
+	var ruler := towns.leader[capital]
+	_check(r == 0 and history.count() == 1 and history.realm_capital[r] == capital and History.realm_of(world, bands[1]) == r
+			and ruler >= 0 and history.realm_founder[r] == world.people.names[ruler] and history.reign_realm.size() == 1
+			and history.reign_ended[0] == -1 and history.reign_ruler[0] == world.people.names[ruler]
+			and history.reign_house[0] == towns.ruling_house[capital] and history.reign_title[0] == "chief"
+			and annals.size() == 1 and _annal(world, Chronicle.Kind.VASSAL, r, "A test of tribute.")
+			and _told(world, Chronicle.Kind.VASSAL, bands[1], "A test of tribute."),
+			"a town takes its first vassal: a realm begins, under its chief, and the annals tell of it")
+
+	# Its ruler dies: their reign ends, and the next ruler's begins, told in the annals too.
+	world.people.remove(world, ruler, People.Death.OLD_AGE)
+	var ended := history.reign_ended[0] == day and history.reign_end[0] == "died of old age"
+	day += WorldData.DAYS_PER_MONTH
+	Leaders.monthly(world, capital, day)
+	var heir := towns.leader[capital]
+	_check(ended and heir >= 0 and history.reign_realm.size() == 2 and history.reign_began[1] == day
+			and history.reign_ruler[1] == world.people.names[heir] and history.reign_house[1] == towns.ruling_house[capital]
+			and _annal(world, Chronicle.Kind.LEADER, r, world.people.names[heir])
+			and history.describe(world, r)[1].contains("died of old age"),
+			"a realm's ruler dies: their reign ends, and the next's begins (%s)" % " / ".join(history.describe(world, r)))
+
+	# With three vassals it's proclaimed a kingdom: the realm and its ruler's reign say so.
+	for v: int in [bands[2], bands[3]]:
+		world.relations.meet(v, capital, day)
+		Diplomacy._become_vassal(world, v, capital, day, "")
+	Realms.count_vassals(world)
+	Realms.monthly(world, capital, day)
+	_check(towns.kingdom_since[capital] == day and history.realm_kingdom[r] == day and history.count() == 1
+			and history.reign_title[1] == Realms.ruler_title(world, capital)
+			and history.name_of(r) == "the Kingdom of " + towns.town_name[capital]
+			and _annal(world, Chronicle.Kind.KINGDOM, r, "the Kingdom of " + towns.town_name[capital]),
+			"a realm proclaimed a kingdom says so, and its ruler is crowned %s" % history.reign_title[1])
+
+	# A yearly sample counts each realm's towns and people, and notes its height; a year on,
+	# the History panel's chart draws its band, and the world's people.
+	var people := 0
+	for t: int in Realms.towns_of(world, capital):
+		people += towns.size[t]
+	history.sample(world, day)
+	var span := history.sampled(history.samples() - 1)
+	var counted := span.y - span.x == 1 and history.sampled_realm[span.x] == r and history.sampled_towns[span.x] == 4 \
+			and history.sampled_people[span.x] == people and history.peak_people[r] == people \
+			and history.peak_towns[r] == 4 and history.world_people[history.samples() - 1] == world.people.count
+	history.sample(world, day + WorldData.DAYS_PER_YEAR)
+	var chart := HistoryChart.new()
+	add_child(chart)
+	chart.size = Vector2(900.0, 520.0)
+	chart.refresh(world)
+	var drawn := chart.years() == 2 and chart._indices.size() >= 18 and chart._line.size() == 2 \
+			and chart._marks.size() == 1
+	chart.queue_free()
+	_check(counted and drawn, "a yearly sample counts a realm's towns and people (%d), and the History panel's chart draws it" % [
+			people])
+
+	# Its capital submits to another town: the kingdom and the realm fall, with its ruler's
+	# reign, and the other's realm begins.
+	var lord := bands[4]
+	world.relations.meet(capital, lord, day)
+	Diplomacy._become_vassal(world, capital, lord, day, "A test of submission.")
+	_check(towns.realm_id[capital] == -1 and history.realm_fell[r] == day and history.realm_capital[r] == -1
+			and history.realm_fate[r] == "fell to " + towns.town_name[lord] and history.reign_ended[1] == day
+			and history.reign_end[1] == "saw the realm fall" and towns.realm_id[lord] == 1 and history.realm_capital[1] == lord
+			and towns.kingdom_since[capital] == -1 and _annal(world, Chronicle.Kind.KINGDOM, r, "fell to")
+			and _annal(world, Chronicle.Kind.VASSAL, 1, "A test of submission.") and WorldChecks.problems(world).is_empty(),
+			"a capital submits: its kingdom and realm fall, with its ruler's reign, and another realm begins (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# That realm's capital is taken in by another town: the realm ends, and the bookkeeping
+	# holds.
+	Diplomacy.absorb(world, lord, bands[5], day)
+	_check(history.realm_fell[1] == day and history.realm_fate[1] == "was taken in by " + towns.town_name[bands[5]]
+			and towns.realm_id[lord] == -1 and _annal(world, Chronicle.Kind.ABSORBED, 1, towns.town_name[bands[5]])
+			and WorldChecks.problems(world).is_empty(),
+			"a realm's capital taken in by another town ends the realm (%s)" % "; ".join(WorldChecks.problems(world)))
+
+	# All of it loads back exactly; a save from before it numbers its realms afresh as it
+	# loads, with no annals or samples.
+	Diplomacy._become_vassal(world, bands[6], bands[7], day, "")
+	towns.forgotten[bands[5]] = 1 << Knowledge.Tech.SAILS
+	world.name = "History"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	if back != null:
+		WorldSimulation.prepare(back)
+	var same := back != null and back.towns.realm_id == towns.realm_id and back.annals.texts == annals.texts \
+			and back.annals.realms == annals.realms and back.history.realm_fate == history.realm_fate \
+			and back.history.reign_end == history.reign_end and back.history.reign_house == history.reign_house \
+			and back.history.sampled_people == history.sampled_people and back.history.world_era == history.world_era \
+			and back.history.cohesion == history.cohesion and back.history.dynasty == history.dynasty \
+			and back.history.dynasty_rulers == history.dynasty_rulers and back.history.foreign_war == history.foreign_war \
+			and back.history.count() == 3 and back.towns.forgotten == towns.forgotten
+	var older_ok := false
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ,
+				FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 20
+		for layer: String in WorldSaves.TOWN_LAYERS_21:
+			parts[3].towns.erase(layer)
+		for layer: String in WorldSaves.PEOPLE_LAYERS_21:
+			parts[3].people.erase(layer)
+		parts[3].erase("annals")
+		parts[3].erase("history")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-20"), FileAccess.WRITE,
+				FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var twentieth := WorldSaves.load_world("version-20")
+		if twentieth != null:
+			WorldSimulation.prepare(twentieth)
+		older_ok = twentieth != null and twentieth.history.count() == 1 and twentieth.towns.realm_id[bands[7]] == 0 \
+				and twentieth.people.last_child.count(People.NO_CHILD) == twentieth.people.slot_count() \
+				and twentieth.history.realm_began[0] == world.day and twentieth.annals.size() == 0 \
+				and twentieth.history.samples() == 0 and WorldChecks.problems(twentieth).is_empty() \
+				and twentieth.towns.forgotten.count(0) == twentieth.towns.forgotten.size() \
+				and is_equal_approx(twentieth.history.cohesion[0], Realms.cohesion_level(twentieth, bands[7], twentieth.day))
+		WorldSaves.delete("version-20")
+		WorldSaves.delete(world.save_id)
+	_check(saved and same and older_ok, "realms, reigns, annals, samples and forgotten techs load back exactly; a save from before them numbers its realms afresh")
+
+
+## Phase 9: a mother nurses a child for two years before she has another (one in a
+## village); and everyday illness rises in a crowded town, less with clean camps.
+@warning_ignore("integer_division")
+func _check_population() -> void:
+	_check(is_equal_approx(Humans.crowding(100, false), 1.0) and is_equal_approx(Humans.crowding(200, false), 1.5)
+			and is_equal_approx(Humans.crowding(1000, false), Humans.MOST_CROWDED)
+			and is_equal_approx(Humans.crowding(200, true), 1.25),
+			"everyday illness rises in a crowded town, to at most %.1f times, and half as much with clean camps" % [
+			Humans.MOST_CROWDED])
+	var world := WorldGenerator.generate(_settings(77))
+	WorldSimulation.prepare(world)
+	var people := world.people
+	var towns := world.towns
+	var year := WorldData.DAYS_PER_YEAR
+	var t := -1
+	var mother := -1
+	for i in people.slot_count():
+		if people.town[i] >= 0 and not people.male[i] and world.day - people.born[i] >= Humans.MOTHER_YEARS * year:
+			mother = i
+			t = people.town[i]
+			people.born[i] = world.day - 20 * year  # A woman of twenty.
+			break
+	# Her monthly checks for fifteen years, in a band and then in a village, where she weans
+	# her children sooner.
+	for village: bool in [false, true]:
+		var nursing := WorldData.DAYS_PER_MONTH * (Humans.VILLAGE_NURSING_MONTHS if village else Humans.NURSING_MONTHS)
+		var births := PackedInt32Array()
+		var began := world.day
+		var months := 0
+		if mother >= 0 and people.town[mother] == t:
+			towns.settled[t] = 2 if village else 0
+			people.born[mother] = began - 20 * year
+			people.last_child[mother] = began - nursing + 2 * WorldData.DAYS_PER_MONTH
+			var day := began + posmod(mother - began, WorldData.DAYS_PER_MONTH)
+			for month in 180:
+				towns.food[t] = 100.0 * towns.size[t]
+				towns.ration[t] = 1.0
+				var last := people.last_child[mother]
+				people._monthly_checks(world, day)
+				if people.town[mother] != t:
+					break  # She died.
+				months += 1
+				if people.last_child[mother] != last:
+					births.append(day)
+				day += WorldData.DAYS_PER_MONTH
+			world.day = day
+		var spaced := births.size() >= 2
+		for k in range(1, births.size()):
+			spaced = spaced and births[k] - births[k - 1] >= nursing
+		_check(mother >= 0 and spaced and births[0] - began >= 2 * WorldData.DAYS_PER_MONTH,
+				"a mother %s nurses each child for %d months before she has another (%d children in %d years)" % [
+				"in a village" if village else "in a band", nursing / WorldData.DAYS_PER_MONTH, births.size(), months / 12])
+
+
+## Phase 9: a realm's cohesion, and what it changes (when its vassals rise, and the men and
+## tribute they send); the house on its throne; its glory; and its reach along the roads.
+@warning_ignore("integer_division")
+func _check_cohesion() -> void:
+	_check(is_equal_approx(Realms.rebel_affinity(50.0), Diplomacy.REBEL_AFFINITY)
+			and is_equal_approx(Realms.rebel_affinity(100.0), -70.0) and is_equal_approx(Realms.rebel_affinity(0.0), -10.0)
+			and is_equal_approx(Realms.rebel_strength(50.0, false), Diplomacy.REBEL_STRENGTH)
+			and is_equal_approx(Realms.rebel_strength(100.0, false), 1.4)
+			and is_equal_approx(Realms.rebel_strength(0.0, false), 0.2)
+			and is_equal_approx(Realms.rebel_strength(50.0, true), Leaders.PROUD_REBELS),
+			"vassals rise sooner the less their realm holds together: at -10, -40 and -70, with 0.2, 0.7 and 1.4 of "
+			+ "their overlord's strength, at cohesion 0, 50 and 100")
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var people := world.people
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	towns.known[capital] |= 1 << Knowledge.Tech.CHIEFDOMS
+	Leaders.monthly(world, capital, day)
+	Leaders.monthly(world, capital, day)
+	var by_distance := []
+	for t in bands:
+		if t != capital:
+			by_distance.append([PathFinder.distance(world, towns.home[capital], towns.home[t]), t])
+	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var v: int = by_distance[0][1]
+	var w: int = by_distance[1][1]
+	var far: int = by_distance[by_distance.size() - 1][1]
+
+	# A chief takes a first vassal: a new realm, holding together the better for it, under a
+	# house that has ruled it once.
+	relations.meet(v, capital, day)
+	Diplomacy._become_vassal(world, v, capital, day, "")
+	var r := towns.realm_id[capital]
+	var house := towns.ruling_house[capital]
+	var reasons := Realms.cohesion_reasons(world, capital, day)
+	_check(r >= 0 and house >= 0 and reasons.size() > 0 and reasons[0] == ["a new realm", Realms.NEW_HOUSE]
+			and is_equal_approx(history.cohesion[r], Realms.cohesion_level(world, capital, day))
+			and history.cohesion[r] > Realms.COHESION_LEVEL and history.dynasty[r] == house and history.dynasty_rulers[r] == 1
+			and Realms.cohesion_text(world, v, day).begins_with("Cohesion %d · a new realm +25" % roundi(history.cohesion[r])),
+			"a new realm holds together the better for it (%s)" % Realms.cohesion_text(world, v, day))
+
+	# Its throne passes twice within the house: the third of the house to rule it holds the
+	# realm together less. Then the throne's taken by someone of another house: a new house.
+	var heirs := 0
+	for i in people.members(capital):
+		if heirs < 2 and i != towns.leader[capital] and not people.is_child(i, day) and people.house[i] != house:
+			people.house[i] = house
+			heirs += 1
+	for k in 2:
+		people.remove(world, towns.leader[capital], People.Death.OLD_AGE)
+		day += WorldData.DAYS_PER_MONTH
+		Leaders.monthly(world, capital, day)
+	var third := history.dynasty[r] == house and history.dynasty_rulers[r] == 3 \
+			and ["an old house", Realms.OLD_HOUSE] in Realms.cohesion_reasons(world, capital, day)
+	for i in people.members(capital):
+		if people.house[i] == house and i != towns.leader[capital]:
+			people.house[i] = -1
+	var usurper := Leaders.overthrow(world, capital, day)
+	_check(heirs == 2 and third and usurper >= 0 and history.dynasty[r] == people.house[usurper]
+			and history.dynasty[r] != house and history.dynasty_rulers[r] == 1 and history.dynasty_since[r] == day
+			and ["a new house", Realms.NEW_HOUSE] in Realms.cohesion_reasons(world, capital, day),
+			"the third ruler of a house holds its realm together less, and a new house more (%s)" % [
+			Realms.cohesion_text(world, capital, day)])
+
+	# A battle won: glory, fading; and each month cohesion moves a little towards its level.
+	Realms.fought(world, v, true)
+	var glorious := is_equal_approx(history.glory[r], Realms.GLORY)
+	var before := history.cohesion[r]
+	Realms._cohere(world, capital, day)
+	_check(glorious and is_equal_approx(history.glory[r], Realms.GLORY * pow(0.5, 1.0 / (12.0 * Realms.GLORY_HALF_LIFE)))
+			and is_equal_approx(history.cohesion[r], before + (Realms.cohesion_level(world, capital, day) - before)
+			* Realms.COHESION_DRIFT) and ["victories", history.glory[r]] in Realms.cohesion_reasons(world, capital, day),
+			"a battle won brings a realm glory, fading, and its cohesion moves towards its level each month")
+
+	# Its vassals send their men, and their strength counts, as its cohesion holds them: none
+	# at 0, half at 50, and three quarters at most.
+	Realms.count_vassals(world)
+	var shares := PackedFloat32Array()
+	for c: float in [0.0, 50.0, 100.0]:
+		history.cohesion[r] = c
+		shares.append(Realms.levy_share(world, capital))
+	var full := is_equal_approx(Realms.strength(world, capital), Diplomacy.strength(world, capital)
+			+ 0.75 * Diplomacy.strength(world, v))
+	_check(shares == PackedFloat32Array([0.0, Realms.LEVY_SHARE, 0.75]) and full,
+			"a realm's levies go with its cohesion: %s of each vassal's men at cohesion 0, 50 and 100" % str(shares))
+
+	# A vassal sends tribute as its realm's cohesion holds it too: half as much again at 100.
+	while (world.month() + v) % 3 != 1:
+		world.day += WorldData.DAYS_PER_MONTH
+	day = world.day
+	towns.food[v] = 100.0 * towns.size[v]
+	var spare := towns.food[v] - Diplomacy.TRIBUTE_KEEPS * towns.size[v]
+	Diplomacy._serve_overlord(world, v, day)
+	_check(towns.overlord[v] == capital and is_equal_approx(100.0 * towns.size[v] - towns.food[v],
+			Diplomacy.TRIBUTE_SHARE * Realms.MOST_HOLD * spare),
+			"a vassal sends half as much tribute again to a realm at cohesion 100")
+
+	# Far from its throne, a vassal comes to resent its overlord, each month the more the
+	# further it is beyond the realm's reach.
+	relations.meet(w, capital, day)
+	Diplomacy._become_vassal(world, w, capital, day, "")
+	relations.meet(far, capital, day)
+	Diplomacy._become_vassal(world, far, capital, day, "")
+	var beyond := Realms.reach_distance(world, towns.home[far], towns.home[capital]) - Realms.REACH
+	Realms.reach(world, far, capital, day)
+	Realms.reach(world, w, capital, day)
+	_check(beyond > 0.0 and is_equal_approx(relations.value(far, capital, Relations.Reason.FAR_FROM_THRONE, day),
+			maxf(Realms.FAR * beyond / Realms.REACH_STEP, Realms.MOST_FAR))
+			and (PathFinder.distance(world, towns.home[w], towns.home[capital]) > Realms.REACH
+			or not relations.has(w, capital, Relations.Reason.FAR_FROM_THRONE)),
+			"a vassal %d tiles beyond its realm's reach resents being far from the throne" % roundi(beyond))
+
+	# Reach counts the roads as walking does: 60 steps along a row count 60, 40 along a dirt
+	# road and 30 along a stone one; and a slanting line as many steps as it has.
+	var width := world.size.x
+	var y := world.size.y / 2
+	var a := y * width + 20
+	var b := a + 60
+	var roads := world.roads.duplicate()
+	var counted := PackedFloat32Array([Realms.reach_distance(world, a, b)])
+	for kind: int in [Roads.Kind.DIRT, Roads.Kind.STONE]:
+		for x in range(21, 81):
+			world.roads[y * width + x] = kind
+		counted.append(Realms.reach_distance(world, a, b))
+	world.roads = roads.duplicate()
+	var slant := (y + 37) * width + 55
+	var plain_slant := Realms.reach_distance(world, a, slant)
+	for row in range(y, y + 38):
+		for x in range(15, 90):
+			world.roads[row * width + x] = Roads.Kind.STONE
+	var paved_slant := Realms.reach_distance(world, a, slant)
+	world.roads = roads
+	_check(counted == PackedFloat32Array([60.0, 40.0, 30.0])
+			and is_equal_approx(plain_slant, PathFinder.distance(world, a, slant))
+			and is_equal_approx(paved_slant, PathFinder.distance(world, a, slant) * 0.5),
+			"reach counts a step along a dirt road as 2/3 of one, and along a stone road as half (%s; %.1f and %.1f)" % [
+			str(counted), plain_slant, paved_slant])
+
+	# A vassal that hates its overlord, and is strong enough, rises in a realm of middling
+	# cohesion but not in one that holds together: and the realm's other vassals resent it.
+	_add_men(world, v, 60, 7)
+	relations.adjust(v, capital, Relations.Reason.RAIDED, -55.0 - relations.affinity(world, v, capital, day), -100.0,
+			0.0, day)
+	history.cohesion[r] = 100.0
+	Diplomacy._serve_overlord(world, v, day + 1)
+	var held := towns.overlord[v] == capital
+	history.cohesion[r] = 50.0
+	Diplomacy._serve_overlord(world, v, day + 1)
+	_check(held and towns.overlord[v] == -1 and relations.at_war(v, capital)
+			and is_equal_approx(relations.value(w, capital, Relations.Reason.OTHERS_ROSE, day + 1), Realms.OTHERS_ROSE)
+			and WorldChecks.problems(world).is_empty(),
+			"a vassal that hates its overlord rises in a realm at cohesion 50, not 100, and the others resent it (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+
+## Phase 9: wars for the throne. A ruler's death is contested, and a claimant rises with the
+## vassals that take their side; should their army take the capital, they take the throne,
+## and should the capital's take theirs, they're put to death. A realm left with no vassals
+## breaks apart, and its kingdom with it.
+func _check_throne() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var people := world.people
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	var by_distance := []
+	for t in bands:
+		if t != capital:
+			by_distance.append([PathFinder.distance(world, towns.home[capital], towns.home[t]), t])
+	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var vassals := PackedInt32Array()
+	for k in 4:
+		vassals.append(by_distance[k][1])
+	for t: int in [capital] + Array(vassals):
+		towns.known[t] |= 1 << Knowledge.Tech.CHIEFDOMS
+		Leaders.monthly(world, t, day)
+		Leaders.monthly(world, t, day)
+	for v in vassals:
+		relations.meet(v, capital, day)
+		Diplomacy._become_vassal(world, v, capital, day, "")
+	Realms.count_vassals(world)
+	var r := towns.realm_id[capital]
+	var house := towns.ruling_house[capital]
+	var ruler := towns.leader[capital]
+	var v1 := vassals[0]
+	var v2 := vassals[1]
+	var v3 := vassals[2]
+
+	# The chief dies with no heir: of the late chief's house, one who lives in a vassal, bold
+	# or proud, claims the throne; a vassal that hates the capital takes their side, and one
+	# that hates theirs stays loyal; and their side breaks away, at war with the capital.
+	day += WorldData.DAYS_PER_MONTH
+	_add_men(world, v1, 30, 11)
+	var claimant := -1
+	for i in people.members(v1):
+		var kind := Leaders.temper(world, i)
+		if i != towns.leader[v1] and not people.is_child(i, day) and kind in [Leaders.Temper.BOLD, Leaders.Temper.PROUD] \
+				and Towns._roll(world, i, day, Realms._Roll.CLAIM) < Realms.PRESS_CLAIM[kind]:
+			claimant = i
+			break
+	if claimant >= 0:
+		people.house[claimant] = house
+	for i in people.members(capital):
+		if i != ruler and people.house[i] == house:
+			people.house[i] = -1
+	relations.adjust(v2, capital, Relations.Reason.RAIDED, -60.0, -100.0, 0.0, day)
+	relations.adjust(v3, v1, Relations.Reason.RAIDED, -60.0, -100.0, 0.0, day)
+	towns.legitimacy[capital] = 60.0
+	var late := people.names[ruler]
+	people.remove(world, ruler, People.Death.OLD_AGE)
+	Leaders.monthly(world, capital, day)
+	var theirs := towns.realm_id[v1]
+	_check(claimant >= 0 and towns.overlord[v1] == -1 and theirs >= 0 and theirs != r and history.claim[theirs] == r
+			and relations.at_war(v1, capital) and towns.leader[v1] == claimant and towns.ruling_house[v1] == house
+			and towns.overlord[v2] == v1 and towns.overlord[v3] == capital
+			and _annal(world, Chronicle.Kind.THRONE, r, "On the death of %s, chief of %s, %s of %s claimed the throne" % [
+			late, towns.town_name[capital], people.names[claimant], Leaders.house_name(world, house)]),
+			"a chief dies with no heir: one of their house claims the throne, and a vassal that hates the capital rises with them")
+
+	# Their army takes the capital: they take the throne, their house rules it, and their
+	# towns pay tribute to it again; their realm is no more.
+	var deposed := towns.leader[capital]
+	var soldiers := Diplomacy._free_people(world, v1, true, 10)
+	world.armies.launch(world, v1, capital, Armies.Kind.CONQUEST, -1, soldiers, day)
+	world.armies._take(world, world.armies.count() - 1, "A test of taking the throne.", day)
+	var lost := false
+	for k in history.reign_realm.size():
+		if history.reign_realm[k] == r and history.reign_ruler[k] == people.names[deposed]:
+			lost = history.reign_end[k] == "lost the throne"
+	var k_now := history._reign(r)
+	_check(claimant >= 0 and people.town[claimant] == capital and towns.leader[capital] == claimant
+			and towns.ruling_house[capital] == house and towns.realm_id[capital] == r and towns.realm_id[v1] == -1
+			and history.realm_fell[theirs] == day and history.realm_fate[theirs].begins_with("won the throne of")
+			and towns.overlord[v1] == capital and towns.overlord[v2] == capital and lost and k_now >= 0
+			and history.reign_ruler[k_now] == people.names[claimant] and history.dynasty[r] == house
+			and history.dynasty_since[r] == day and _annal(world, Chronicle.Kind.THRONE, r, "took the throne of")
+			and _told(world, Chronicle.Kind.CONQUEST, capital, "A test of taking the throne.")
+			and WorldChecks.problems(world).is_empty(),
+			"a claimant whose army takes the capital takes the throne, and their house rules the realm (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# Another claims the throne, and their town alone rises: at war for it, their realm stands
+	# with no vassals. The capital's army takes their town, and they're put to death.
+	var pretender := towns.leader[v3]
+	for o in vassals:
+		if o != v3:
+			relations.adjust(o, v3, Relations.Reason.RAIDED, -60.0, -100.0, 0.0, day)
+	Realms._claim_throne(world, capital, v3, pretender, "", day)
+	var third := towns.realm_id[v3]
+	Realms.monthly(world, v3, day)
+	var stands := third >= 0 and towns.realm_id[v3] == third and history.claim[third] == r \
+			and Realms.towns_of(world, v3).size() == 1
+	var loyal := Diplomacy._free_people(world, capital, true, 10)
+	world.armies.launch(world, capital, v3, Armies.Kind.CONQUEST, -1, loyal, day)
+	world.armies._take(world, world.armies.count() - 1, "A test of putting down a claim.", day)
+	_check(stands and people.town[pretender] == -1 and history.realm_fell[third] == day
+			and (towns.overlord[v3] == capital or towns.culture[v3] < 0)
+			and _annal(world, Chronicle.Kind.THRONE, r, people.names[pretender] + ", who had claimed the throne")
+			and WorldChecks.problems(world).is_empty(),
+			"a claimant's realm stands at war with no vassals, and they're put to death when the capital takes their town")
+
+	# A kingdom whose vassals have all left it breaks apart at its capital's next turn.
+	towns.kingdom_since[capital] = day
+	history.proclaimed(world, capital, day)
+	for o in Realms.towns_of(world, capital):
+		if o != capital:
+			towns.overlord[o] = -1
+	Realms.count_vassals(world)
+	Realms.monthly(world, capital, day)
+	_check(towns.realm_id[capital] == -1 and history.realm_fell[r] == day and history.realm_fate[r] == "broke apart"
+			and towns.kingdom_since[capital] == -1 and _annal(world, Chronicle.Kind.KINGDOM, r, "broke apart")
+			and WorldChecks.problems(world).is_empty(),
+			"a kingdom whose vassals have all left it breaks apart (%s)" % "; ".join(WorldChecks.problems(world)))
+
+
+## Phase 9: collapse and dark ages. A realm whose cohesion has fallen under 20 falls apart,
+## its vassals that feel badly of it breaking away; roads far from any town go to ruin; a
+## town cut off from those who share its fragile techs forgets them, what needs them first,
+## and learns them again only from towns it's in touch with; and when most of the world's
+## people no longer live in towns of an era, the annals tell of a dark age.
+func _check_collapse() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	var by_distance := []
+	for t in bands:
+		if t != capital:
+			by_distance.append([PathFinder.distance(world, towns.home[capital], towns.home[t]), t])
+	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var vassals := PackedInt32Array()
+	for k in 3:
+		vassals.append(by_distance[k][1])
+		relations.meet(vassals[k], capital, day)
+		Diplomacy._become_vassal(world, vassals[k], capital, day, "")
+	var r := towns.realm_id[capital]
+
+	# Its cohesion fallen under 20, a vassal that feels badly of it breaks away, with no war,
+	# in a month its chance comes up, and the others resent it; at cohesion 50 it doesn't.
+	var v := vassals[0]
+	var month := day
+	while Towns._roll(world, 4000037 + v, month, Realms._Roll.BREAK_AWAY) >= Realms.BREAK_AWAY:
+		month += WorldData.DAYS_PER_MONTH
+	relations.adjust(v, capital, Relations.Reason.RAIDED, -20.0 - relations.affinity(world, v, capital, month), -100.0,
+			0.0, month)
+	history.cohesion[r] = 50.0
+	Diplomacy._serve_overlord(world, v, month)
+	var held := towns.overlord[v] == capital
+	history.cohesion[r] = 10.0
+	Diplomacy._serve_overlord(world, v, month)
+	_check(held and towns.overlord[v] == -1 and not relations.at_war(v, capital)
+			and _annal(world, Chronicle.Kind.REBELLION, r, "could hold its towns together no longer")
+			and is_equal_approx(relations.value(vassals[1], capital, Relations.Reason.OTHERS_ROSE, month), Realms.OTHERS_ROSE)
+			and WorldChecks.problems(world).is_empty(),
+			"a realm under cohesion 20 falls apart: a vassal that feels badly of it breaks away, and the others resent it")
+
+	# A vassal that hates its overlord and is a match for its capital doesn't rise while the rest
+	# of the realm would be too much for it, as it would give in at once; it does once it isn't.
+	var rebel := vassals[1]
+	var loyal := vassals[2]
+	history.cohesion[r] = Realms.COHESION_LEVEL
+	Realms.count_vassals(world)
+	relations.adjust(rebel, capital, Relations.Reason.RAIDED, -60.0 - relations.affinity(world, rebel, capital, month),
+			-100.0, 0.0, month)
+	for k in 40:
+		if Diplomacy.strength(world, rebel) >= Diplomacy.strength(world, capital):
+			break
+		_add_men(world, rebel, 5, 7100 + 5 * k)
+	var rest := func() -> float:
+		return Realms.strength(world, capital) - Realms.levy_share(world, capital) * Diplomacy.strength(world, rebel)
+	for k in 40:
+		if Diplomacy.strength(world, rebel) < Diplomacy.SURRENDER * rest.call():
+			break
+		_add_men(world, loyal, 10, 7400 + 10 * k)
+	var outmatched: bool = Diplomacy.strength(world, rebel) < Diplomacy.SURRENDER * rest.call()
+	Diplomacy._serve_overlord(world, rebel, month)
+	var stayed := towns.overlord[rebel] == capital
+	towns.overlord[loyal] = -1  # Its strong vassal gone.
+	Realms.count_vassals(world)
+	Diplomacy._serve_overlord(world, rebel, month)
+	_check(outmatched and stayed and towns.overlord[rebel] == -1 and relations.at_war(rebel, capital),
+			"a vassal that hates its overlord doesn't rise while it couldn't hold out against the realm, and does once it could")
+
+	# A road far from any town decays, stone to dirt and dirt to nothing, in the years its
+	# chance comes up; one near a town is kept up.
+	var far := -1
+	for i in range(0, world.terrain.size(), 997):
+		if not Roads.kept(world, i):
+			far = i
+			break
+	var near := towns.home[capital] + 3
+	world.roads[far] = Roads.Kind.STONE
+	world.roads[near] = Roads.Kind.STONE
+	var spared := not Roads.decay(world, far, 0.5) and world.roads[far] == Roads.Kind.STONE
+	var to_dirt := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.DIRT
+	var to_nothing := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.NONE
+	var kept := not Roads.decay(world, near, 0.0) and world.roads[near] == Roads.Kind.STONE
+	world.roads[near] = Roads.Kind.NONE
+	_check(far >= 0 and spared and to_dirt and to_nothing and kept,
+			"a road far from any town decays, stone to dirt and dirt to nothing; one near a town is kept up")
+
+	# Cut off, a town of fewer than 400 people forgets town planning, which needs masonry, in a
+	# year masonry's chance comes up, keeping half its lessons; and masonry itself in another.
+	var lone: int = by_distance[by_distance.size() - 1][1]
+	_teach(towns, lone, Knowledge.Tech.TOWN_PLANNING)
+	var planning := Knowledge.Tech.TOWN_PLANNING
+	var masonry := Knowledge.Tech.MASONRY
+	var year := day
+	while Towns._roll(world, 2000003 + lone, year, 100 + masonry) >= Knowledge.FORGET_CHANCE \
+			or Towns._roll(world, 2000003 + lone, year, 100 + planning) < Knowledge.FORGET_CHANCE:
+		year += WorldData.DAYS_PER_YEAR
+	towns._forget(world, lone, year)
+	var first := (not towns.knows(lone, planning) and towns.knows(lone, masonry)
+			and is_equal_approx(towns.lessons[lone * Knowledge.Tech.size() + planning],
+			Knowledge.LESSONS[planning] * Knowledge.KEPT_LESSONS)
+			and _told(world, Chronicle.Kind.LEARNED, lone, "forgot how to " + Knowledge.LEARNED[planning]))
+	year += WorldData.DAYS_PER_YEAR
+	while Towns._roll(world, 2000003 + lone, year, 100 + masonry) >= Knowledge.FORGET_CHANCE:
+		year += WorldData.DAYS_PER_YEAR
+	towns._forget(world, lone, year)
+	_check(towns.size[lone] < Knowledge.KEPT_BY and first and not towns.knows(lone, masonry)
+			and towns.knows(lone, Knowledge.Tech.PALISADES)
+			and is_equal_approx(towns.lessons[lone * Knowledge.Tech.size() + masonry],
+			Knowledge.LESSONS[masonry] * Knowledge.KEPT_LESSONS) and WorldChecks.problems(world).is_empty(),
+			"a town cut off forgets its fragile techs, what needs them first, keeping half their lessons (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# A town it knows that knows masonry doesn't teach it, until they trade.
+	var teacher: int = by_distance[by_distance.size() - 2][1]
+	var pupil: int = by_distance[by_distance.size() - 3][1]
+	_teach(towns, teacher, masonry)
+	for other in Knowledge.Tech.size():
+		if Knowledge.NEEDS[masonry] & (1 << other):
+			_teach(towns, pupil, other)
+	relations.meet(pupil, teacher, year)
+	var k := pupil * Knowledge.Tech.size() + masonry
+	var before := towns.lessons[k]
+	towns._learn_from_neighbours(world, pupil, year)
+	var untaught := is_equal_approx(towns.lessons[k], before)
+	relations.adjust(pupil, teacher, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, year)
+	towns._learn_from_neighbours(world, pupil, year)
+	_check(untaught and towns.lessons[k] > before,
+			"a fragile tech is taught only by towns in touch: a trading partner, not a town merely known")
+
+	# Having forgotten masonry, the town cut off isn't taught it again, even by a trading
+	# partner, while the two of them have fewer than 400 people, in a year nobody works it out
+	# again; once they'd have 400, it may learn it again (from its next first turn of the
+	# year), and is taught it. And in a year someone works out town planning again, it may
+	# learn that again too, however few they are.
+	relations.meet(lone, teacher, year)
+	relations.adjust(lone, teacher, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, year)
+	k = lone * Knowledge.Tech.size() + masonry
+	before = towns.lessons[k]
+	var marked := towns.forgotten[lone] & (1 << masonry) != 0 and towns.forgotten[lone] & (1 << planning) != 0
+	towns._learn_from_neighbours(world, lone, year)
+	var unlearned := is_equal_approx(towns.lessons[k], before)
+	var shown := Knowledge.NAMES[masonry] in towns.forgotten_names(lone) \
+			and towns.learning(lone).all(func(entry: Array) -> bool: return entry[0] != masonry)
+	var quiet := year
+	while Towns._roll(world, 2000003 + lone, quiet, 200 + masonry) < Knowledge.RELEARN_CHANCE \
+			or Towns._roll(world, 2000003 + lone, quiet, 200 + planning) < Knowledge.RELEARN_CHANCE:
+		quiet += WorldData.DAYS_PER_YEAR
+	relations.meet(lone, teacher, quiet)
+	relations.adjust(lone, teacher, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, quiet)
+	towns._forget(world, lone, quiet)
+	var still := towns.forgotten[lone] & (1 << masonry) != 0 and towns.forgotten[lone] & (1 << planning) != 0
+	var teacher_size := towns.size[teacher]
+	towns.size[teacher] = Knowledge.KEPT_BY
+	towns._forget(world, lone, quiet)
+	var again := towns.forgotten[lone] & (1 << masonry) == 0 and towns.forgotten[lone] & (1 << planning) != 0
+	towns._learn_from_neighbours(world, lone, quiet)
+	towns.size[teacher] = teacher_size
+	var lucky := quiet + WorldData.DAYS_PER_YEAR
+	while Towns._roll(world, 2000003 + lone, lucky, 200 + planning) >= Knowledge.RELEARN_CHANCE:
+		lucky += WorldData.DAYS_PER_YEAR
+	towns._forget(world, lone, lucky)
+	_check(towns.size[lone] + teacher_size < Knowledge.KEPT_BY and marked and unlearned and shown and still and again
+			and towns.lessons[k] > before and towns.forgotten[lone] & (1 << planning) == 0
+			and WorldChecks.problems(world).is_empty(),
+			"a forgotten tech isn't learned again until the town could keep it, or someone works it out again, and the panel says so (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# When most of the world's people no longer live in towns of the Medieval era, the annals
+	# tell of a dark age; and when most do again, of the era come again.
+	var hallmarks: Array[int] = [Knowledge.Tech.MASONRY, Knowledge.Tech.SIEGE_ENGINES, Knowledge.Tech.TOWN_PLANNING]
+	for t in bands:
+		if towns.culture[t] >= 0:
+			_teach(towns, t, Knowledge.Tech.IRON)
+			for tech in hallmarks:
+				_teach(towns, t, tech)
+	Eras.monthly(world, year)
+	var medieval := _annal(world, Chronicle.Kind.ERA, -1, "The Medieval era: most of the world's people now live in towns of it.")
+	for t in bands:
+		for tech in hallmarks:
+			towns.known[t] &= ~(1 << tech)
+	Eras.monthly(world, year)
+	var dark := _annal(world, Chronicle.Kind.ERA, -1, "A dark age: most of the world's people no longer live in towns of the Medieval era.")
+	for t in bands:
+		if towns.culture[t] >= 0:
+			for tech in hallmarks:
+				_teach(towns, t, tech)
+	Eras.monthly(world, year)
+	_check(medieval and dark and _annal(world, Chronicle.Kind.ERA, -1, "now live in towns of it again.")
+			and WorldChecks.problems(world).is_empty(),
+			"the annals tell of a dark age when most of the world's people no longer live in towns of an era, and of its return (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+
+## Phase 9: frontier peoples. A town raided by a town of another people's realm draws
+## together with the towns of its own people near it that it knows, and its realm has a
+## foreign foe; a raid by a town of no realm, or of a realm of its own people, doesn't, nor
+## does it reach towns far off. A demand for tribute by another people's chief, realm or
+## not, does. And a bold chief falls on a weakened realm of another people the readier, and
+## from further.
+func _check_frontier() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var bands := _live_bands(world)
+	var day := world.day
+	var t := bands[0]
+	var ours := towns.culture[t]
+	var theirs := (ours + 1) % world.cultures.count()
+	var used := PackedInt32Array([t])
+	var near := _nearest_band(world, t, used)
+	used.append(near)
+	var far := -1
+	for o in bands:
+		if PathFinder.distance(world, towns.home[t], towns.home[o]) > Realms.COMMON_FOE_RANGE:
+			far = o
+			break
+	used.append(far)
+	# Town t rules a vassal; f, of another people, rules one; g, of that people, rules none;
+	# and s, of t's people, rules one.
+	var tv := _nearest_band(world, t, used)
+	used.append(tv)
+	var firsts := PackedInt32Array()
+	var vassals := PackedInt32Array()
+	for k in 3:
+		var o := -1
+		for b in bands:
+			if not used.has(b):
+				o = b
+				break
+		used.append(o)
+		firsts.append(o)
+		if k < 2:
+			vassals.append(_nearest_band(world, o, used))  # A vassal near its overlord.
+			used.append(vassals[k])
+	var f := firsts[0]
+	var s := firsts[1]
+	var g := firsts[2]
+	var sv := vassals[1]
+	for o: int in [near, far, tv, s, sv]:
+		towns.culture[o] = ours
+	for o: int in [f, vassals[0], g]:
+		towns.culture[o] = theirs
+	for pair: Array in [[tv, t], [vassals[0], f], [sv, s]]:
+		relations.meet(pair[0], pair[1], day)
+		Diplomacy._become_vassal(world, pair[0], pair[1], day, "")
+	Realms.count_vassals(world)
+	for o: int in [near, far, f, g, s]:
+		relations.meet(t, o, day)
+	var r := towns.realm_id[t]
+
+	Realms.common_foe(world, t, g, false, day)
+	Realms.common_foe(world, t, s, false, day)
+	var unmoved := not relations.has(t, near, Relations.Reason.COMMON_FOE) and history.foreign_war[r] == History.NEVER
+	Diplomacy.fight(world, f, t, Diplomacy._free_people(world, f, true, 4), day)
+	_check(unmoved and is_equal_approx(relations.value(t, near, Relations.Reason.COMMON_FOE, day), Realms.COMMON_FOE)
+			and is_equal_approx(relations.value(near, t, Relations.Reason.COMMON_FOE, day), Realms.COMMON_FOE)
+			and not relations.has(t, far, Relations.Reason.COMMON_FOE) and history.foreign_war[r] == day
+			and Realms.cohesion_text(world, t, day).contains("a foreign foe +15") and WorldChecks.problems(world).is_empty(),
+			"raided by another people's realm, a town draws together with its people's towns near it, and its realm has a foreign foe; not by a town of no realm, nor its own people (%s)" % [
+			Realms.cohesion_text(world, t, day)])
+	var rs := towns.realm_id[s]
+	Realms.common_foe(world, sv, g, true, day)
+	_check(PathFinder.distance(world, towns.home[sv], towns.home[s]) <= Realms.COMMON_FOE_RANGE
+			and is_equal_approx(relations.value(sv, s, Relations.Reason.COMMON_FOE, day), Realms.COMMON_FOE)
+			and history.foreign_war[rs] == day,
+			"pressed for tribute by another people's chief, of a realm or not, a town draws together with its people too")
+
+	# A bold chief falls on a weakened realm, even of their own people, 41 to 60 tiles off, in
+	# a month their chance comes up only twice over; not on one that holds together.
+	world = WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	towns = world.towns
+	relations = world.relations
+	history = world.history
+	bands = _live_bands(world)
+	day = world.day
+	var bold := -1
+	var weak := -1
+	for a in bands:
+		for o in bands:
+			var distance := PathFinder.distance(world, towns.home[a], towns.home[o])
+			if distance > Diplomacy.AMBITION_RANGE and distance <= Realms.FRONTIER_RANGE and not Towns.across_water(world, a, o):
+				bold = a
+				weak = o
+				break
+		if bold >= 0:
+			break
+	var weak_vassal := _nearest_band(world, weak, PackedInt32Array([bold, weak]))
+	towns.culture[weak] = towns.culture[bold]
+	towns.culture[weak_vassal] = towns.culture[weak]
+	relations.meet(weak_vassal, weak, day)
+	Diplomacy._become_vassal(world, weak_vassal, weak, day, "")
+	Realms.count_vassals(world)
+	towns.known[bold] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+	towns.faith[bold] = -1
+	_add_men(world, bold, 30, 4100)
+	relations.meet(bold, weak, day)
+	for i in world.people.members(bold):
+		if not world.people.is_child(i, day) and Leaders.temper(world, i) == Leaders.Temper.BOLD:
+			Leaders._set_leader(world, bold, i, day)
+			break
+	var chance := Diplomacy.AMBITION_CHANCE * Leaders.ambition(world, bold).x
+	var month := day
+	var roll := Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	while roll < chance or roll >= chance * Realms.FRONTIER_WAR:
+		month += WorldData.DAYS_PER_MONTH
+		roll = Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	var rw := towns.realm_id[weak]
+	history.cohesion[rw] = Realms.COHESION_LEVEL
+	Diplomacy._border_war(world, bold, month)
+	var spared := relations.enemies(bold).is_empty()
+	history.cohesion[rw] = Realms.FRONTIER_COHESION - 5.0
+	Diplomacy._border_war(world, bold, month)
+	_check(Leaders.led_by(world, bold, Leaders.Temper.BOLD) and spared and relations.at_war(bold, weak)
+			and _told(world, Chronicle.Kind.WAR, bold, "weakened"),
+			"a bold chief falls on a weakened realm, even of their own people, the readier, and from further (%d tiles off); not on one that holds together" % [
+			PathFinder.distance(world, towns.home[bold], towns.home[weak])])
+
+	# And on a town of a weakened realm whose capital is out of reach; the realm comes to its
+	# defence.
+	world = WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	towns = world.towns
+	relations = world.relations
+	history = world.history
+	bands = _live_bands(world)
+	day = world.day
+	bold = -1
+	var town := -1
+	var seat := -1
+	for a in bands:
+		for o in bands:
+			var distance := PathFinder.distance(world, towns.home[a], towns.home[o])
+			if distance <= Diplomacy.AMBITION_RANGE or distance > Realms.FRONTIER_RANGE or Towns.across_water(world, a, o):
+				continue
+			for c in bands:
+				if c != o and PathFinder.distance(world, towns.home[a], towns.home[c]) > Realms.FRONTIER_RANGE:
+					bold = a
+					town = o
+					seat = c
+					break
+			if bold >= 0:
+				break
+		if bold >= 0:
+			break
+	relations.meet(town, seat, day)
+	Diplomacy._become_vassal(world, town, seat, day, "")
+	Realms.count_vassals(world)
+	towns.known[bold] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+	towns.faith[bold] = -1
+	_add_men(world, bold, 30, 4100)
+	relations.meet(bold, town, day)
+	relations.meet(bold, seat, day)
+	for i in world.people.members(bold):
+		if not world.people.is_child(i, day) and Leaders.temper(world, i) == Leaders.Temper.BOLD:
+			Leaders._set_leader(world, bold, i, day)
+			break
+	chance = Diplomacy.AMBITION_CHANCE * Leaders.ambition(world, bold).x
+	month = day
+	roll = Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	while roll < chance or roll >= chance * Realms.FRONTIER_WAR:
+		month += WorldData.DAYS_PER_MONTH
+		roll = Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	rw = towns.realm_id[seat]
+	history.cohesion[rw] = Realms.COHESION_LEVEL
+	Diplomacy._border_war(world, bold, month)
+	spared = relations.enemies(bold).is_empty()
+	history.cohesion[rw] = Realms.FRONTIER_COHESION - 5.0
+	Diplomacy._border_war(world, bold, month)
+	_check(bold >= 0 and Leaders.led_by(world, bold, Leaders.Temper.BOLD) and spared and relations.at_war(bold, town)
+			and relations.at_war(bold, seat)
+			and _told(world, Chronicle.Kind.WAR, bold, "seeing %s weakened" % Realms.realm_name(world, seat)),
+			"a bold chief falls on a town of a weakened realm whose capital is out of reach, and the realm defends it")
+
+
+## A town two armies besiege stays shut in until both have gone (a Phase 8 slip, found in
+## Phase 9's long runs, when the second army to go opened its gates while the first still
+## sat outside).
+func _check_two_sieges() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var armies := world.armies
+	var bands := _live_bands(world)
+	var day := world.day
+	var o := bands[0]
+	for t: int in [bands[1], bands[2]]:
+		_add_men(world, t, 10, 600 + 20 * t)
+		world.relations.start_war(t, o, day)
+		armies.launch(world, t, o, Armies.Kind.CONQUEST, -1, Diplomacy._free_people(world, t, true, 5), day)
+	for k in armies.count():
+		armies.phase[k] = Armies.Phase.SIEGE
+	towns.besieged[o] = 1
+	var both := armies.count() == 2 and WorldChecks.problems(world).is_empty()
+	armies.disband(world, 0)
+	var one := towns.besieged[o] == 1 and WorldChecks.problems(world).is_empty()
+	armies.disband(world, 0)
+	_check(both and one and towns.besieged[o] == 0 and WorldChecks.problems(world).is_empty(),
+			"a town two armies besiege stays shut in until both have gone (%s)" % ["; ".join(WorldChecks.problems(world))])
+
+
+## Phase 9: a sickness going round five towns at once is a great plague in the annals only
+## once it has killed a hundredth of the world's people lately: a mild fever going round
+## many towns in a wet summer isn't.
+func _check_plagues() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var bands := _live_bands(world)
+	var people := 0
+	for t in bands:
+		people += towns.size[t]
+	for k in History.PLAGUE_TOWNS:
+		towns.disease[bands[k]] = Diseases.Kind.FEVER
+	var day := world.day + 1  # Not the first of a year, when History takes its sample.
+	world.history.plague_dead[Diseases.Kind.FEVER] = History.PLAGUE_DEATHS * people * 0.5
+	world.history.monthly(world, day)
+	var mild := world.annals.size() == 0
+	world.history.plague_dead[Diseases.Kind.FEVER] = History.PLAGUE_DEATHS * people + 1.0
+	world.history.monthly(world, day + 1)
+	_check(mild and _annal(world, Chronicle.Kind.SICKNESS, -1, "A great plague: the marsh fever went round 5 towns"),
+			"a sickness going round five towns is a great plague only once it has killed a hundredth of the world's people")
+
+
+## Teaches town `t` a tech and everything it needs, so what it knows holds together.
+func _teach(towns: Towns, t: int, tech: int) -> void:
+	towns.known[t] |= 1 << tech
+	towns.forgotten[t] &= ~(1 << tech)
+	for other in Knowledge.Tech.size():
+		if Knowledge.NEEDS[tech] & (1 << other) and not towns.knows(t, other):
+			_teach(towns, t, other)
+
+
 ## Phase 8: walls and keeps, kingdoms, tribute demanded, and armies that march, fight,
 ## besiege and take towns, or come to relieve them.
 func _check_states() -> void:
@@ -2095,10 +3062,18 @@ func _check_states() -> void:
 			"walls worsen raiders' odds (%.2f, against %.2f in the open); stone walls and a keep are stronger, less so against siege craft" % [
 			odds_walled, odds_open])
 
-	# Breached walls count for nothing, until mended at half the work.
+	# Breached walls count for nothing, until mended at half the work; stone walls only by
+	# a town that knows masonry.
 	Walls.breach(world, w, Walls.STORM_BREACH, day)
 	towns._count_buildings(world, w)
 	var breached := towns.wall_level(w) == Walls.Level.NONE
+	var wood := towns.wood[w]
+	towns.wood[w] = 0.0  # So it only plans.
+	towns.known[w] &= ~(1 << Knowledge.Tech.MASONRY)
+	towns._plan_building(world, w, day)
+	var unmended := towns._planned[w] != WorldData.Structure.STONE_WALLS and towns.site_town.find(w) < 0
+	towns.known[w] |= 1 << Knowledge.Tech.MASONRY
+	towns.wood[w] = wood
 	towns.stone[w] = 500.0
 	towns.clay[w] = 100.0
 	towns._plan_building(world, w, day)
@@ -2107,8 +3082,8 @@ func _check_states() -> void:
 			towns.site_work[mending], Humans.BUILD_DAYS[WorldData.Structure.STONE_WALLS] * (1.0 - Humans.REPAIR_SHARE))
 	if mends:
 		towns.build(world, w, towns.site_tile[mending], Humans.BUILD_DAYS[WorldData.Structure.STONE_WALLS], day)
-	_check(breached and mends and towns.wall_level(w) == Walls.Level.STONE and not Walls.needs_mending(world, w),
-			"breached walls count for nothing until they're mended, at half the work")
+	_check(breached and unmended and mends and towns.wall_level(w) == Walls.Level.STONE and not Walls.needs_mending(world, w),
+			"breached walls count for nothing until they're mended, at half the work; stone ones by a town that knows masonry")
 	# A walled town keeps a watch on its walls.
 	var watch := Vector2i(Towns.Job.NONE, -1)
 	for d in 400:
@@ -4035,6 +5010,15 @@ func _live_bands(world: WorldData) -> PackedInt32Array:
 		if world.towns.culture[t] >= 0:
 			found.append(t)
 	return found
+
+
+## Whether the annals have an entry of `kind` about realm `r` that mentions `text`.
+func _annal(world: WorldData, kind: Chronicle.Kind, r: int, text: String) -> bool:
+	var annals := world.annals
+	for k in annals.size():
+		if annals.kinds[k] == kind and annals.realms[k] == r and annals.texts[k].contains(text):
+			return true
+	return false
 
 
 ## The band nearest town `t`'s camp, leaving out `except`, or -1.

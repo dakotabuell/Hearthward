@@ -38,9 +38,11 @@ tools/godot.sh --headless --script tools/fast_forward.gd -- --size medium --year
 [tools/fast_forward.gd](../tools/fast_forward.gd) runs a world on without a window. It's
 for seeing how a world develops over the years, and for finding bugs that only show in
 long runs.
-- Every few years it prints a line: the people, bands, villages, peoples, faiths, wars,
-  sickness, deaths by cause, and what a day cost. With `--chronicle` it prints the
-  chronicle as it's written.
+- Every few years it prints a line: the people, bands, villages, peoples, faiths, realms
+  (and the biggest), wars, sickness, deaths by cause, and what a day cost. With
+  `--chronicle` it prints the chronicle as it's written.
+- At the end it counts the annals by kind, and the realms by how they fell. With
+  `--annals` it prints the annals too.
 - Once a year it checks the world's bookkeeping
   ([world/world_checks.gd](../world/world_checks.gd)), and prints any problem with the day
   it was found. For example, a town counting more people than it has, someone in a town
@@ -58,6 +60,7 @@ long runs.
 | `--load NAME`  | Fast-forward a saved world instead, by its name or id               |
 | `--every N`    | Print a line every N years (10)                                     |
 | `--chronicle`  | Print the chronicle as it's written                                 |
+| `--annals`     | Print the annals at the end                                         |
 | `--no-check`   | Don't check the world's bookkeeping                                 |
 | `--save`       | Save the world at the end, to load it from the main menu and look around |
 

@@ -29,8 +29,8 @@ enum Phase { MARCH, SIEGE }
 
 ## A realm raises an army only if it can field this many.
 const MIN_FIGHTERS := 15
-## Its capital sends this share of its grown men; each vassal Realms.LEVY_SHARE of its own,
-## unless it resents its overlord at LEVY_AFFINITY or worse.
+## Its capital sends this share of its grown men; each vassal its realm's levies of its own
+## (Realms.levy_share), unless it resents its overlord at LEVY_AFFINITY or worse.
 const CAPITAL_SHARE := 0.7
 const LEVY_AFFINITY := -30.0
 ## How far from home an army marches (from the capital, and from each vassal that sends men).
@@ -211,13 +211,15 @@ static func _best_target(world: WorldData, t: int, realm_towns: PackedInt32Array
 
 
 ## About how strong in the field an army of these towns would be: CAPITAL_SHARE of the
-## capital's men and Realms.LEVY_SHARE of each vassal's, armed and fed as their towns are.
+## capital's men and the realm's levies (Realms.levy_share) of each vassal's, armed and fed
+## as their towns are.
 static func _field_strength(world: WorldData, realm_towns: PackedInt32Array) -> float:
 	var towns := world.towns
 	var total := 0.0
+	var levy := Realms.levy_share(world, realm_towns[0])
 	for k in realm_towns.size():
 		var r := realm_towns[k]
-		total += towns.men[r] * (CAPITAL_SHARE if k == 0 else Realms.LEVY_SHARE) * Diplomacy._arms(towns, r)
+		total += towns.men[r] * (CAPITAL_SHARE if k == 0 else levy) * Diplomacy._arms(towns, r)
 	return total * Leaders.leads(world, realm_towns[0])
 
 
@@ -229,6 +231,7 @@ static func _raise(world: WorldData, t: int, o: int, army_kind: Kind, besieger: 
 	var soldiers := PackedInt32Array()
 	var from := 0
 	var realm_towns := Realms.towns_of(world, t)
+	var levy := Realms.levy_share(world, t)
 	for k in realm_towns.size():
 		var r := realm_towns[k]
 		if r == o or towns.besieged[r] or Towns.across_water(world, r, o) \
@@ -236,8 +239,7 @@ static func _raise(world: WorldData, t: int, o: int, army_kind: Kind, besieger: 
 			continue
 		if k > 0 and relations.affinity(world, r, t, day) <= LEVY_AFFINITY:
 			continue  # It won't send men for an overlord it hates.
-		var men := Diplomacy._free_people(world, r, true, ceili(towns.men[r] * (CAPITAL_SHARE if k == 0
-				else Realms.LEVY_SHARE)))
+		var men := Diplomacy._free_people(world, r, true, ceili(towns.men[r] * (CAPITAL_SHARE if k == 0 else levy)))
 		if not men.is_empty():
 			soldiers.append_array(men)
 			from += 1
@@ -443,6 +445,8 @@ func _siege(world: WorldData, k: int, day: int) -> void:
 			disband(world, k)
 		return
 	if towns.food[o] < towns.size[o] and towns.ration[o] < SURRENDER_RATION:
+		Realms.fought(world, t, true)
+		Realms.fought(world, o, false)
 		_take(world, k, "%s, starving, surrendered to the army of %s." % [towns.town_name[o], towns.town_name[t]], day)
 		return
 	if Towns._roll(world, 1000003 + t, day, _Roll.SICKNESS) < CAMP_SICKNESS:
@@ -450,6 +454,8 @@ func _siege(world: WorldData, k: int, day: int) -> void:
 	if day - siege_since[k] >= SIEGE_DAYS:
 		world.chronicle.add(day, Chronicle.Kind.SIEGE, "The army of %s gave up its siege of %s." % [towns.town_name[t],
 				towns.town_name[o]], o)
+		Realms.fought(world, t, false)
+		Realms.fought(world, o, true)
 		disband(world, k)
 		return
 	_give_up_if_broken(world, k, day)
@@ -581,6 +587,8 @@ func _give_up_if_broken(world: WorldData, k: int, day: int) -> void:
 	if k < realm.size() and members[k].size() < BREAK_SHARE * mustered[k]:
 		world.chronicle.add(day, Chronicle.Kind.SIEGE, "The army of %s, too few to go on, gave up its siege of %s." % [
 				world.towns.town_name[realm[k]], world.towns.town_name[target[k]]], target[k])
+		Realms.fought(world, realm[k], false)
+		Realms.fought(world, target[k], true)
 		disband(world, k)
 
 
@@ -622,6 +630,8 @@ func _relieve(world: WorldData, k: int, siege: int, day: int) -> void:
 				towns.town_name[t], towns.town_name[o], towns.town_name[besieger], losses], o)
 		Leaders.fought(world, t, true)
 		Leaders.fought(world, besieger, false)
+		Realms.fought(world, t, true)
+		Realms.fought(world, besieger, false)
 		# Both go home: the besiegers first, as the higher index of the two may be either.
 		var first := maxi(k, siege)
 		disband(world, first)
@@ -631,6 +641,8 @@ func _relieve(world: WorldData, k: int, siege: int, day: int) -> void:
 				towns.town_name[besieger], towns.town_name[o], towns.town_name[t], losses], o)
 		Leaders.fought(world, t, false)
 		Leaders.fought(world, besieger, true)
+		Realms.fought(world, t, false)
+		Realms.fought(world, besieger, true)
 		disband(world, k)
 
 
@@ -671,6 +683,8 @@ func _clash_with_town(world: WorldData, k: int, walls: float, deadliness: float,
 				townsfolk_lost += 1
 	Leaders.fought(world, t, army_won)
 	Leaders.fought(world, o, not army_won)
+	Realms.fought(world, t, army_won)
+	Realms.fought(world, o, not army_won)
 	if townsfolk_lost > 0:
 		relations.adjust(o, t, Relations.Reason.KILLED, Diplomacy.KILLED * townsfolk_lost, Diplomacy.MOST_KILLED, 0.0, day)
 	if soldiers_lost > 0:
@@ -745,14 +759,23 @@ func _take(world: WorldData, k: int, how: String, day: int) -> void:
 	var t := realm[k]
 	var o := target[k]
 	var soldiers: PackedInt32Array = members[k]
-	towns.besieged[o] = 0
+	_lift_siege(world, k)
+	if Realms.takes_throne(world, t, o, how, day):
+		disband(world, k)
+		return  # A war for the throne won: the realm passes to the claimant.
+	Realms.claimant_taken(world, o, t, day)
 	var plunder := minf(towns.food[o] * Diplomacy.PLUNDER, soldiers.size() * Humans.LOAD)
 	towns.food[o] -= plunder
 	for i in soldiers:
 		people.carried[i] = plunder / soldiers.size()
 	towns.damage_camp(world, o, day)
-	world.chronicle.add(day, Chronicle.Kind.CONQUEST, how, o)
 	var capital := Realms.capital(towns, o)
+	if capital == o and towns.realm_id[o] >= 0:
+		# A realm's capital: the realm falls.
+		Annals.tell(world, day, Chronicle.Kind.CONQUEST, how, o)
+		world.history.fall(world, o, day, "was conquered by " + Realms.realm_name(world, Realms.capital(towns, t)))
+	else:
+		world.chronicle.add(day, Chronicle.Kind.CONQUEST, how, o)
 	var vassals := PackedInt32Array()
 	if capital == o:
 		vassals = Realms.towns_of(world, o).slice(1)
@@ -768,7 +791,7 @@ func _take(world: WorldData, k: int, how: String, day: int) -> void:
 	for v in vassals:
 		if towns.culture[v] >= 0 and v != t:
 			Diplomacy._become_vassal(world, v, t, day, "")
-	world.chronicle.add(day, Chronicle.Kind.CONQUEST, "The towns that paid tribute to %s now pay it to %s." % [
+	Annals.tell(world, day, Chronicle.Kind.CONQUEST, "The towns that paid tribute to %s now pay it to %s." % [
 			towns.town_name[o], towns.town_name[t]], t)
 
 
@@ -831,9 +854,20 @@ func town_text(world: WorldData, t: int) -> String:
 	return "\n".join(lines)
 
 
+## Army `k` lifts its siege, if it's laying one: its target opens its gates, unless another
+## army besieges it too.
+func _lift_siege(world: WorldData, k: int) -> void:
+	var o := target[k]
+	if phase[k] != Phase.SIEGE or kind[k] != Kind.CONQUEST or o >= world.towns.besieged.size():
+		return
+	for j in realm.size():
+		if j != k and target[j] == o and phase[j] == Phase.SIEGE and kind[j] == Kind.CONQUEST:
+			return  # Still besieged.
+	world.towns.besieged[o] = 0
+
+
 func _remove(world: WorldData, k: int) -> void:
-	if phase[k] == Phase.SIEGE and kind[k] == Kind.CONQUEST and target[k] < world.towns.besieged.size():
-		world.towns.besieged[target[k]] = 0
+	_lift_siege(world, k)
 	for i: int in engines[k]:
 		if world.structure[i] == WorldData.Structure.RAM or world.structure[i] == WorldData.Structure.CATAPULT:
 			world.structure[i] = WorldData.Structure.NONE  # Broken up for firewood.

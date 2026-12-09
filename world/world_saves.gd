@@ -29,7 +29,10 @@ const EXTENSION := "save"
 ## festival, and this month's asks for work and shifts at its inns. Version 18 added arms of
 ## quality: each town's skill at making each kind of arms, the quality of its stock of each,
 ## and those its makers are known for. Version 19 added each town's charcoal, tallow and
-## lamp oil, and version 20 ships: where each is, its crew, and its way out to sea. Saves from
+## lamp oil, and version 20 ships: where each is, its crew, and its way out to sea. Version 21
+## added the rise and fall of realms: the number of the realm each town is the capital of and
+## the techs it has forgotten, the day each woman last had a child, the annals, and the
+## history of the realms (each realm, its reigns, and the yearly samples). Saves from
 ## before version 3 start the simulation afresh, saves from before version 5 get new
 ## animals, saves from version 5 get wolves, saves from before version 7 get bands of
 ## people, the bands of version 7 saves know nothing new yet, those of version 8 saves are
@@ -41,13 +44,15 @@ const EXTENSION := "save"
 ## have no walls, kingdoms or armies, those saved before version 16 no roads, with every
 ## town in two rings round its fire, those saved before version 17 have nobody out of work
 ## or restless, those saved before version 18 have plain arms, made with plain skill, those
-## saved before version 19 no charcoal, tallow or lamp oil, and those saved before version
-## 20 no ships.
+## saved before version 19 no charcoal, tallow or lamp oil, those saved before version 20 no
+## ships, and those saved before version 21 no annals or history: their realms are numbered
+## afresh as they load (History.prepare), with nothing forgotten and nobody nursing. (The
+## first version 21 saves have nothing forgotten either.)
 ##
 ## Each town's lessons and tools are saved as one value per tech and per kind of tool, so a
 ## save from before some were added holds fewer: they're spread out to the current count as
 ## it loads (see _per_town).
-const FORMAT_VERSION := 20
+const FORMAT_VERSION := 21
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -137,6 +142,42 @@ const SHIP_LAYERS := {
 	"busy": TYPE_PACKED_INT32_ARRAY, "catch": TYPE_PACKED_FLOAT32_ARRAY, "launched": TYPE_PACKED_INT32_ARRAY,
 	"facing_left": TYPE_PACKED_BYTE_ARRAY, "leg": TYPE_PACKED_INT32_ARRAY, "route_sizes": TYPE_PACKED_INT32_ARRAY,
 	"crew_sizes": TYPE_PACKED_INT32_ARRAY,
+}
+## The towns' layers added in version 21; the annals'; and the history's: its realms, their
+## reigns, the yearly samples of the world and of the realms in each (HISTORY_SAMPLED_LAYERS,
+## as long as the samples say), and the sicknesses told of as great plagues (an int).
+const TOWN_LAYERS_21 := {"realm_id": TYPE_PACKED_INT32_ARRAY, "forgotten": TYPE_PACKED_INT64_ARRAY}
+const PEOPLE_LAYERS_21 := {"last_child": TYPE_PACKED_INT32_ARRAY}
+const ANNAL_LAYERS := {
+	"days": TYPE_PACKED_INT32_ARRAY, "kinds": TYPE_PACKED_BYTE_ARRAY, "texts": TYPE_PACKED_STRING_ARRAY,
+	"realms": TYPE_PACKED_INT32_ARRAY,
+}
+const REALM_LAYERS := {
+	"realm_name": TYPE_PACKED_STRING_ARRAY, "realm_culture": TYPE_PACKED_INT32_ARRAY,
+	"realm_capital": TYPE_PACKED_INT32_ARRAY, "realm_seat": TYPE_PACKED_INT32_ARRAY,
+	"realm_began": TYPE_PACKED_INT32_ARRAY, "realm_kingdom": TYPE_PACKED_INT32_ARRAY,
+	"realm_fell": TYPE_PACKED_INT32_ARRAY, "realm_founder": TYPE_PACKED_STRING_ARRAY,
+	"realm_fate": TYPE_PACKED_STRING_ARRAY, "peak_people": TYPE_PACKED_INT32_ARRAY,
+	"peak_towns": TYPE_PACKED_INT32_ARRAY, "peak_day": TYPE_PACKED_INT32_ARRAY,
+	"cohesion": TYPE_PACKED_FLOAT32_ARRAY, "glory": TYPE_PACKED_FLOAT32_ARRAY, "last_war": TYPE_PACKED_INT32_ARRAY,
+	"foreign_war": TYPE_PACKED_INT32_ARRAY, "dynasty": TYPE_PACKED_INT32_ARRAY,
+	"dynasty_since": TYPE_PACKED_INT32_ARRAY, "dynasty_rulers": TYPE_PACKED_INT32_ARRAY,
+	"claim": TYPE_PACKED_INT32_ARRAY,
+}
+const REIGN_LAYERS := {
+	"reign_realm": TYPE_PACKED_INT32_ARRAY, "reign_ruler": TYPE_PACKED_STRING_ARRAY,
+	"reign_house": TYPE_PACKED_INT32_ARRAY, "reign_title": TYPE_PACKED_STRING_ARRAY,
+	"reign_began": TYPE_PACKED_INT32_ARRAY, "reign_ended": TYPE_PACKED_INT32_ARRAY,
+	"reign_end": TYPE_PACKED_STRING_ARRAY,
+}
+const HISTORY_SAMPLE_LAYERS := {
+	"sample_day": TYPE_PACKED_INT32_ARRAY, "world_people": TYPE_PACKED_INT32_ARRAY,
+	"world_towns": TYPE_PACKED_INT32_ARRAY, "world_era": TYPE_PACKED_FLOAT32_ARRAY,
+	"sample_first": TYPE_PACKED_INT32_ARRAY,
+}
+const HISTORY_SAMPLED_LAYERS := {
+	"sampled_realm": TYPE_PACKED_INT32_ARRAY, "sampled_towns": TYPE_PACKED_INT32_ARRAY,
+	"sampled_people": TYPE_PACKED_INT32_ARRAY,
 }
 ## The towns' layer added in version 15, and the armies'.
 const TOWN_LAYERS_15 := {"kingdom_since": TYPE_PACKED_INT32_ARRAY}
@@ -445,6 +486,18 @@ static func load_world(id: String) -> WorldData:
 		for crew_size: int in saved.crew_sizes:
 			ships.crew.append(saved.crew_people.slice(first, first + crew_size))
 			first += crew_size
+	if version >= 21:
+		for layer: String in TOWN_LAYERS_21:
+			if society.towns.has(layer):
+				world.towns.set(layer, society.towns[layer])
+		for layer: String in PEOPLE_LAYERS_21:
+			world.people.set(layer, society.people[layer])
+		for layer: String in ANNAL_LAYERS:
+			world.annals.set(layer, society.annals[layer])
+		for layer: String in REALM_LAYERS.keys() + REIGN_LAYERS.keys() + HISTORY_SAMPLE_LAYERS.keys() \
+				+ HISTORY_SAMPLED_LAYERS.keys():
+			world.history.set(layer, society.history[layer])
+		world.history.plagues = society.history.plagues
 	world.cultures.seeds = society.cultures
 	for k in society.known_pairs.size():
 		world.relations.known[society.known_pairs[k]] = society.known_days[k]
@@ -466,12 +519,12 @@ static func _society(world: WorldData) -> Dictionary:
 	var society := {"people": {}, "towns": {}, "sites": {}, "modifiers": {}, "chronicle": {}, "wars": {}, "parties": {},
 			"faiths": {}}
 	for layer: String in PEOPLE_LAYERS.keys() + PEOPLE_LAYERS_10.keys() + PEOPLE_LAYERS_12.keys() \
-			+ PEOPLE_LAYERS_13.keys() + PEOPLE_LAYERS_14.keys():
+			+ PEOPLE_LAYERS_13.keys() + PEOPLE_LAYERS_14.keys() + PEOPLE_LAYERS_21.keys():
 		society.people[layer] = world.people.get(layer)
 	for layer: String in TOWN_LAYERS.keys() + TOWN_LAYERS_8.keys() + TOWN_LAYERS_9.keys() + TOWN_LAYERS_10.keys() \
 			+ TOWN_LAYERS_12.keys() + TOWN_LAYERS_13.keys() + TOWN_LAYERS_14.keys() + TOWN_LAYERS_15.keys() \
 			+ TOWN_LAYERS_16.keys() + TOWN_LAYERS_17.keys() + TOWN_LAYERS_18.keys() + ARMS_LAYERS \
-			+ TOWN_LAYERS_19.keys():
+			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys():
 		society.towns[layer] = world.towns.get(layer)
 	society.towns["metals"] = world.towns.metals
 	society.towns["metal_items"] = world.towns.metal_items
@@ -564,6 +617,13 @@ static func _society(world: WorldData) -> Dictionary:
 		society.modifiers[layer] = world.relations.get(layer)
 	for layer: String in CHRONICLE_LAYERS:
 		society.chronicle[layer] = world.chronicle.get(layer)
+	society["annals"] = {}
+	for layer: String in ANNAL_LAYERS:
+		society.annals[layer] = world.annals.get(layer)
+	society["history"] = {"plagues": world.history.plagues}
+	for layer: String in REALM_LAYERS.keys() + REIGN_LAYERS.keys() + HISTORY_SAMPLE_LAYERS.keys() \
+			+ HISTORY_SAMPLED_LAYERS.keys():
+		society.history[layer] = world.history.get(layer)
 	return society
 
 
@@ -654,6 +714,16 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 				return false
 	if version >= 20 and not _valid_ships(society, slots, town_slots, tiles):
 		return false
+	if version >= 21 and not _valid_history(society, town_slots):
+		return false
+	if version >= 21:
+		for layer: String in TOWN_LAYERS_21:
+			if not _is_array(towns.get(layer), TOWN_LAYERS_21[layer], town_slots) \
+					and not (layer == "forgotten" and not towns.has(layer)):  # Not in the first saves.
+				return false
+		for layer: String in PEOPLE_LAYERS_21:
+			if not _is_array(people.get(layer), PEOPLE_LAYERS_21[layer], slots):
+				return false
 	var peoples: int = society.cultures.size()
 	for t in town_slots:
 		if towns.culture[t] >= peoples or towns.culture[t] < -1 \
@@ -837,6 +907,69 @@ static func _valid_ships(society: Dictionary, slots: int, town_slots: int, tiles
 			return false
 	for i: int in ships.crew_people:
 		if i < 0 or i >= slots:
+			return false
+	return true
+
+
+## Whether a save's annals and history hold together (version 21 on): every layer there and
+## the same length; each realm of a people there is, and a capital there could be, whose
+## realm number is its own, with its cohesion and glory in range, a house there is on its
+## throne, and a claim (if any) to a realm there has been; each annal, reign and yearly sample of a realm there has been, each reign of a
+## house there is; and each year's samples in order.
+static func _valid_history(society: Dictionary, town_slots: int) -> bool:
+	if not _is_array(society.towns.get("realm_id"), TYPE_PACKED_INT32_ARRAY, town_slots) \
+			or not society.get("annals") is Dictionary or not society.get("history") is Dictionary:
+		return false
+	var annals: Dictionary = society.annals
+	var history: Dictionary = society.history
+	if not history.get("plagues") is int:
+		return false
+	var groups := [[annals, ANNAL_LAYERS, "days"], [history, REALM_LAYERS, "realm_name"],
+			[history, REIGN_LAYERS, "reign_realm"], [history, HISTORY_SAMPLE_LAYERS, "sample_day"],
+			[history, HISTORY_SAMPLED_LAYERS, "sampled_realm"]]
+	for group: Array in groups:
+		var part: Dictionary = group[0]
+		var layers: Dictionary = group[1]
+		var first_layer: Variant = part.get(group[2])
+		if not (first_layer is PackedInt32Array or first_layer is PackedStringArray):
+			return false
+		var count: int = first_layer.size()
+		for layer: String in layers:
+			if not _is_array(part.get(layer), layers[layer], count):
+				return false
+	var realms: int = history.realm_name.size()
+	var peoples: int = society.cultures.size()
+	var houses: int = society.get("houses", PackedStringArray()).size()
+	for r in realms:
+		var capital: int = history.realm_capital[r]
+		if history.realm_culture[r] < 0 or history.realm_culture[r] >= peoples or capital < -1 or capital >= town_slots \
+				or history.realm_seat[r] < 0 or history.realm_seat[r] >= town_slots \
+				or (capital >= 0 and society.towns.realm_id[capital] != r):
+			return false
+		if not (history.cohesion[r] >= 0.0 and history.cohesion[r] <= 100.0) \
+				or not absf(history.glory[r]) <= Realms.MOST_GLORY or history.dynasty[r] < -1 \
+				or history.dynasty[r] >= houses or history.dynasty_rulers[r] < 0 or history.claim[r] < -1 \
+				or history.claim[r] >= realms:
+			return false
+	for t in town_slots:
+		var r: int = society.towns.realm_id[t]
+		if r < -1 or r >= realms or (r >= 0 and history.realm_capital[r] != t):
+			return false
+	for k in annals.days.size():
+		if annals.kinds[k] >= Chronicle.Kind.size() or annals.realms[k] < -1 or annals.realms[k] >= realms:
+			return false
+	for k in history.reign_realm.size():
+		if history.reign_realm[k] < 0 or history.reign_realm[k] >= realms or history.reign_house[k] < -1 \
+				or history.reign_house[k] >= houses:
+			return false
+	var sampled: int = history.sampled_realm.size()
+	var first := 0
+	for k in history.sample_day.size():
+		if history.sample_first[k] < first or history.sample_first[k] > sampled:
+			return false
+		first = history.sample_first[k]
+	for r: int in history.sampled_realm:
+		if r < 0 or r >= realms:
 			return false
 	return true
 

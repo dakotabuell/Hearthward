@@ -16,6 +16,13 @@ const ACCESS := (1 << WorldData.Terrain.GRASS | 1 << WorldData.Terrain.HILLS | 1
 const BOAT_ACCESS := ACCESS | 1 << WorldData.Terrain.DEEP_WATER
 
 
+## How much more everyday illness a town of `people` sees, crowded (see CROWDED), with clean
+## camps or not.
+static func crowding(people: int, clean: bool) -> float:
+	var rise := minf(maxf(people - CROWDED, 0.0) / 100.0 * CROWDING, MOST_CROWDED - 1.0)
+	return 1.0 + (rise * 0.5 if clean else rise)
+
+
 static func can_walk(ground: int) -> bool:
 	return (ACCESS >> ground) & 1 == 1
 
@@ -35,10 +42,23 @@ const MONTHLY_RISK := 0.0012
 const BABY_YEARS := 2
 const HUNGER_RISK := 0.15
 ## Women have children from MOTHER_YEARS to LAST_CHILD_YEARS, with BIRTH_CHANCE each month
-## while their band is fed (see Towns.is_fed): about one child every three years.
+## while their band is fed (see Towns.is_fed), but none while nursing, for NURSING_MONTHS
+## after the last: about one child every four or five years, five or six in all. In a
+## village, mothers wean their children sooner, on porridge, and nurse for only
+## VILLAGE_NURSING_MONTHS: about one child every three or four years. Each birth risks the
+## mother's life: CHILDBIRTH_RISK (docs/humans-plan.md, Phase 9).
 const MOTHER_YEARS := 16
 const LAST_CHILD_YEARS := 40
 const BIRTH_CHANCE := 0.035
+const NURSING_MONTHS := 24
+const VILLAGE_NURSING_MONTHS := 12
+const CHILDBIRTH_RISK := 0.01
+## Crowding: everyday illness (MONTHLY_RISK) rises in a town of more than CROWDED people, by
+## CROWDING for each hundred more, to at most MOST_CROWDED times; clean camps (a village that
+## knows sanitation) halve the rise.
+const CROWDED := 100
+const CROWDING := 0.5
+const MOST_CROWDED := 2.5
 ## Share of the young born male.
 const MALE_SHARE := 0.5
 
