@@ -219,6 +219,8 @@ static func _start_day(world: WorldData) -> void:
 		world.seasonal_count = world.seasonal_tiles.size()
 		Eras.monthly(world, world.day)
 		world.history.monthly(world, world.day)
+		if world.day % WorldData.DAYS_PER_YEAR == 0 and world.day > 0:
+			Leanings.yearly(world, world.day)  # Peoples' ways drift with what befell them.
 
 
 ## The yearly turns of the tiles from `from` to `to` of the way through today's share: trees

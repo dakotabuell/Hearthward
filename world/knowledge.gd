@@ -262,7 +262,7 @@ const LESSONS: Array[float] = [
 const HERBS_ILLNESS := 0.85
 const CLEAN_ILLNESS := 0.85
 ## Techs it takes many hands to keep (docs/humans-plan.md, Phase 9): a town keeps one only
-## while the towns it's in touch with (Towns.in_touch: its realm, its trading partners and
+## while the towns it's in touch with (Ties.in_touch: its realm, its trading partners and
 ## its allies) that know it have KEPT_BY people or more. Below that it forgets it with
 ## FORGET_CHANCE a year (and first any tech that needs it), keeping KEPT_LESSONS of its
 ## lessons, so it learns it again sooner, but not until it could keep it, or until someone
@@ -275,9 +275,13 @@ const FORGET_CHANCE := 0.1
 const KEPT_LESSONS := 0.5
 const RELEARN_CHANCE := 0.04
 ## Share of a tech's lessons a town learns each month from each town it knows that knows
-## it: SAME_PEOPLE from its own people, STRANGERS from others.
+## it: SAME_PEOPLE from its own people or a trading partner (along the ties between them:
+## NEIGHBOURS_TEACH, in Ties.Tie's order, the best of them), and at least STRANGERS from
+## any other, more or less with its leanings (Leanings.Choice.STRANGERS: more for a faith of
+## openness or a people open to strangers), though never more than from its own.
 const SAME_PEOPLE := 0.08
 const STRANGERS := 0.03
+const NEIGHBOURS_TEACH: Array[float] = [SAME_PEOPLE, SAME_PEOPLE, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 # --- What they do ------------------------------------------------------------------------------
 

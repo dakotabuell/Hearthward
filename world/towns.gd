@@ -83,6 +83,9 @@ const CENTRAL_BUILDINGS: Array[int] = [WorldData.Structure.SHRINE, WorldData.Str
 		WorldData.Structure.STONE_TEMPLE, WorldData.Structure.WELL, WorldData.Structure.KEEP]
 ## The dwellings, oldest first: each shelters as many people.
 const DWELLINGS: Array[int] = [WorldData.Structure.HUT, WorldData.Structure.HOUSE, WorldData.Structure.STONE_HOUSE]
+## A town that leans this devout or more (Leanings.Lean.PIOUS: a pious leader, a zealous
+## faith or a devout people) builds its sacred buildings before the rest (_plan_building).
+const SACRED_FIRST := 0.3
 ## Grown-ups sent to the same place keep apart for this many days.
 const CLAIM_DAYS := 6
 ## The furthest _tiles_within looks up from its table of offsets (_disk).
@@ -2699,6 +2702,7 @@ func _consider_moving(world: WorldData, t: int, day: int) -> void:
 func _famine(world: WorldData, t: int, day: int) -> void:
 	if ration[t] >= Humans.FAMINE_RATION:
 		return
+	Leanings.feel(world, t, Leanings.Felt.HARDSHIP, Leanings.FAMINE_FELT)
 	_ask_kin(world, t, day, true)
 	if _told_lately(world, Chronicle.Kind.FAMINE, t, day):
 		return
@@ -2752,16 +2756,14 @@ func _ask_kin(world: WorldData, t: int, day: int, allies := false) -> void:
 			giver = o
 	if giver < 0:
 		return
-	var share := 0.5
-	if Leaders.led_by(world, giver, Leaders.Temper.GENEROUS):
-		share = Leaders.GENEROUS_SHARE
-	elif Faiths.holds(world, giver, Faiths.Tenet.KINSHIP):
-		share = Faiths.KINSHIP_SHARE
+	var share := minf(Humans.SHARE * Leanings.ready(world, giver, Leanings.Choice.SHARE), Humans.MOST_SHARE)
 	var given := minf(needed, spare * share)
 	if given < 5.0 * size[t]:
 		return
 	food[giver] -= given
 	food[t] += given
+	if culture[giver] == culture[t]:
+		Leanings.feel(world, giver, Leanings.Felt.SHARED)
 	if not _told_lately(world, Chronicle.Kind.SHARED, t, day):
 		world.chronicle.add(day, Chronicle.Kind.SHARED, "%s shared %d days of food with %s, who were going hungry." % [
 				town_name[giver], roundi(given), town_name[t]], t)
@@ -2859,6 +2861,7 @@ func _split(world: WorldData, t: int, day: int, quarrel := false) -> void:
 	if quarrel:
 		world.relations.adjust(t, new, Relations.Reason.QUARREL, Relations.QUARREL, Relations.QUARREL, 0.0, day)
 		Faiths.quarrelled(world, t, new, day)
+		Leanings.feel(world, t, Leanings.Felt.QUARREL)
 	_pitch_camp(world, t)
 	_pitch_camp(world, new)
 	world.chronicle.add(day, Chronicle.Kind.SPLIT, "%s%d of %s left to make camp %s, and called themselves %s." % [
@@ -2941,6 +2944,8 @@ func _learn(world: WorldData, t: int, tech: int, day: int, teacher: int) -> void
 		_find_places(world, t)  # Now it looks for ground to sow.
 	if tech == Knowledge.Tech.SPIRITS:
 		Faiths.learned(world, t, teacher, day)  # It takes up its teacher's faith, or begins one.
+	if teacher >= 0 and culture[teacher] != culture[t]:
+		Leanings.feel(world, t, Leanings.Felt.TAUGHT)  # Strangers taught them.
 	if Items.of_tech(tech) != Items.NONE:
 		_choose_tool(t)
 		return  # A tool: the chronicle tells of the first one made.
@@ -2955,18 +2960,23 @@ func _learn(world: WorldData, t: int, tech: int, day: int, teacher: int) -> void
 ## it's in touch with, and not one it has forgotten, for now (_forget).
 func _learn_from_neighbours(world: WorldData, t: int, day: int) -> void:
 	var others := world.relations.acquaintances(t)
+	var ties := Ties.buffer()
+	var strangers := -1.0  # What it learns from strangers, by its leanings, once it's needed.
 	for o in others:
 		if o >= culture.size() or culture[o] < 0:
 			continue
 		var unknown := known[o] & ~known[t] & ~forgotten[t]
-		if unknown & Knowledge.FRAGILE and not in_touch(world, t, o, day):
-			unknown &= ~Knowledge.FRAGILE
 		if unknown == 0:
 			continue
-		var share := Knowledge.SAME_PEOPLE if culture[o] == culture[t] \
-				or world.relations.has(t, o, Relations.Reason.TRADED) \
-				else Knowledge.STRANGERS * (Faiths.OPEN_LEARNING if Faiths.holds(world, t, Faiths.Tenet.OPENNESS) else 1.0)
-		share *= learn_rate[t]
+		Ties.fill(world, t, o, day, ties)
+		if unknown & Knowledge.FRAGILE and not Ties.in_touch(ties):
+			unknown &= ~Knowledge.FRAGILE
+			if unknown == 0:
+				continue
+		if strangers < 0.0:
+			strangers = minf(Knowledge.STRANGERS * Leanings.ready(world, t, Leanings.Choice.STRANGERS),
+					Knowledge.SAME_PEOPLE)
+		var share := maxf(Ties.conductance(ties, Knowledge.NEIGHBOURS_TEACH, Ties.Combine.MOST), strangers) * learn_rate[t]
 		for tech in Knowledge.Tech.size():
 			if unknown & (1 << tech) and Knowledge.can_learn(known[t], tech):
 				var k := t * Knowledge.Tech.size() + tech
@@ -2976,11 +2986,9 @@ func _learn_from_neighbours(world: WorldData, t: int, day: int) -> void:
 
 
 ## Whether towns `t` and `o` are in touch, as the fragile techs need (Knowledge.FRAGILE): of
-## the same realm, trading partners or allies.
+## the same realm, trading partners or allies (Ties.in_touch).
 func in_touch(world: WorldData, t: int, o: int, day: int) -> bool:
-	var capital := Realms.capital(self, t)
-	return (capital == Realms.capital(self, o) and realm_id[capital] >= 0) or world.relations.are_allies(t, o) \
-			or world.relations.value(t, o, Relations.Reason.TRADED, day) >= 1.0
+	return Ties.in_touch(Ties.of(world, t, o, day))
 
 
 ## Once a year a town may forget a fragile tech it knows (Knowledge.FRAGILE), if the towns
@@ -3043,8 +3051,9 @@ func _forget(world: WorldData, t: int, day: int) -> void:
 ## dries food, a storage pit for every PIT_HOLDS people once it knows how, barns, a pen once
 ## it keeps animals, a smelter, mills, its walls and keep (see _walls_wanted), its sacred
 ## buildings, its old dwellings and temple rebuilt in the style of its age, and a village's
-## ditches: the first of these there's room for. It starts building once it has the
-## materials, and until then sends people to fetch them.
+## ditches: the first of these there's room for (a devout town's sacred buildings come
+## before its inns: SACRED_FIRST). It starts building once it has the materials, and until
+## then sends people to fetch them.
 func _plan_building(world: WorldData, t: int, day: int) -> void:
 	for k in site_tile.size():
 		if site_town[k] == t:
@@ -3073,8 +3082,8 @@ func _plan_building(world: WorldData, t: int, day: int) -> void:
 			wanted.append(WorldData.Structure.WELL)  # Water first.
 		if walls != WorldData.Structure.NONE and (at_war[t] or _huts[t] * 2 >= _shelters_needed(t)):
 			wanted.append(walls)  # At war, or with half its people housed, walls come next.
-		if sacred != WorldData.Structure.NONE and Leaders.led_by(world, t, Leaders.Temper.PIOUS):
-			wanted.append(sacred)  # A pious leader sees to the faith before the rest.
+		if sacred != WorldData.Structure.NONE and Leanings.of(world, t, Leanings.Lean.PIOUS) >= SACRED_FIRST:
+			wanted.append(sacred)  # A devout town sees to its faith before the rest.
 		var inns := _inns[t] < inns_wanted(t)
 		if inns and (unrest[t] >= Unrest.GRUMBLING or _huts[t] * 2 >= _shelters_needed(t)):
 			wanted.append(WorldData.Structure.INN)  # Grumbling, or with half its people housed.

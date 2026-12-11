@@ -20,8 +20,9 @@ extends RefCounted
 ##   there, and its people may catch the host town's and bring it home. So may the soldiers
 ##   of an army that takes a town (mingle).
 ## - The swelling sickness is carried on besides, each month, from a town where it's going
-##   round to the towns it deals with: those it trades with, its overlord and its vassals
-##   (PLAGUE_CARRIED). So it travels the trade routes and the realms, a great plague.
+##   round to the towns it deals with, along the ties between them (Ties): those it trades
+##   with, its overlord and its vassals, and those near it (PLAGUE_TIES). So it travels the
+##   trade routes and the realms, a great plague.
 ## - An outbreak ends when nobody in the town is sick.
 ##
 ## The data lives in People (sick, sick_until, immune) and Towns (disease, outbreak_began,
@@ -66,14 +67,17 @@ const PLAGUE_TOWN := 100
 const PLAGUE_TRADED := 2.5
 const PLAGUE_PARTNERS := 10
 ## While the swelling sickness goes round a town, each month it's carried to each town the
-## town deals with that has no sickness going round, with a chance of PLAGUE_CARRIED: by
-## traders to the towns it has traded with lately (PLAGUE_TRADED), and by tribute bearers to
-## its overlord and its vassals. Those fleeing it carry it to the other towns it knows within
-## PLAGUE_FLED tiles, with PLAGUE_FLEEING of that chance. That's once PLAGUE_SICK of its
-## people are sick; with fewer, the chance is less.
+## town knows that has no sickness going round, along each tie between them with a chance
+## of its own (PLAGUE_TIES, in Ties.Tie's order; each may carry it: Ties.Combine.ANY):
+## PLAGUE_CARRIED by traders to the towns it has traded with lately (in full at
+## Ties.TRADE_FULL), and by tribute bearers to its overlord and its vassals; and PLAGUE_FLEEING
+## of that by those fleeing it to the towns within Ties.NEAR tiles. That's once PLAGUE_SICK of
+## its people are sick; with fewer, the chance is less. The chronicle tells of the tie that
+## carried it most likely.
 const PLAGUE_CARRIED := 0.4
-const PLAGUE_FLED := 20
 const PLAGUE_FLEEING := 0.5
+const PLAGUE_TIES: Array[float] = [0.0, PLAGUE_CARRIED, PLAGUE_CARRIED, PLAGUE_CARRIED, 0.0, 0.0,
+		PLAGUE_CARRIED * PLAGUE_FLEEING]
 const PLAGUE_SICK := 0.03
 ## Clean camps (Knowledge): the flux breaks out CLEAN_FLUX times as often, and spreads
 ## CLEAN_SPREAD times as fast.
@@ -151,6 +155,7 @@ static func infect(world: WorldData, i: int, t: int, kind: int, day: int) -> boo
 		towns.disease[t] = kind
 		towns.outbreak_began[t] = day
 		towns.outbreak_dead[t] = 0
+		Leanings.feel(world, t, Leanings.Felt.HARDSHIP)
 	if people.task[i] != People.Task.REST and people.task[i] != People.Task.ABOARD \
 			and not Towns.is_party_job(people.job[i]):
 		people.task[i] = People.Task.RETURN  # Home, to lie by the fire (or once their ship is in).
@@ -324,20 +329,28 @@ static func _break_out(world: WorldData, t: int, kind: int, day: int) -> void:
 static func _carry_plague(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
-	var chance := PLAGUE_CARRIED * minf(towns.sick_count[t] / (PLAGUE_SICK * maxi(towns.size[t], 1)), 1.0)
+	var sick := minf(towns.sick_count[t] / (PLAGUE_SICK * maxi(towns.size[t], 1)), 1.0)
 	var name := NAMES[Kind.PLAGUE]
+	var most := 0.0  # The most any town could catch it, tied every way.
+	for rate in PLAGUE_TIES:
+		most += rate
+	var ties := Ties.buffer()
 	for o in relations.acquaintances(t):
 		var roll := Towns._roll(world, 5000011 + t, day, 400 + o)
-		if towns.culture[o] < 0 or towns.disease[o] >= 0 or roll >= chance:
+		if towns.culture[o] < 0 or towns.disease[o] >= 0 or roll >= sick * most:
 			continue
-		var text := ""
-		if towns.overlord[o] == t or towns.overlord[t] == o:
-			text = "Tribute bearers brought %s to %s from %s." % [name, towns.town_name[o], towns.town_name[t]]
-		elif relations.value(t, o, Relations.Reason.TRADED, day) >= PLAGUE_TRADED:
-			text = "Traders brought %s to %s from %s." % [name, towns.town_name[o], towns.town_name[t]]
-		elif roll < chance * PLAGUE_FLEEING and PathFinder.distance(world, towns.home[t], towns.home[o]) <= PLAGUE_FLED:
-			text = "Those fleeing %s in %s brought it to %s." % [name, towns.town_name[t], towns.town_name[o]]
-		if not text.is_empty() and _first_cases(world, o, Kind.PLAGUE, day) > 0:
+		Ties.fill(world, t, o, day, ties)
+		if roll >= sick * Ties.conductance(ties, PLAGUE_TIES, Ties.Combine.ANY):
+			continue
+		var text: String
+		match Ties.strongest(ties, PLAGUE_TIES):
+			Ties.Tie.LORD, Ties.Tie.VASSAL:
+				text = "Tribute bearers brought %s to %s from %s." % [name, towns.town_name[o], towns.town_name[t]]
+			Ties.Tie.TRADE:
+				text = "Traders brought %s to %s from %s." % [name, towns.town_name[o], towns.town_name[t]]
+			_:
+				text = "Those fleeing %s in %s brought it to %s." % [name, towns.town_name[t], towns.town_name[o]]
+		if _first_cases(world, o, Kind.PLAGUE, day) > 0:
 			world.chronicle.add(day, Chronicle.Kind.SICKNESS, text, o)
 
 

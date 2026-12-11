@@ -153,9 +153,13 @@ const CONTACT_RANGE := 30
 ## NEIGHBOURS[1] tiles from the last one's, so they meet as they spread.
 const NEIGHBOURS := [40, 60]
 ## A hungry band gets food from the best-off band of its own people within SHARING_RANGE
-## tiles, which gives what it has beyond KEEPS days of food a head (half of it at most).
+## tiles, which gives what it has beyond KEEPS days of food a head: SHARE of it at most, more
+## or less with its leanings (Leanings.Choice.SHARE: more for a generous leader, a faith of
+## kinship or a close-knit people), up to MOST_SHARE.
 const SHARING_RANGE := 40
 const KEEPS := 40.0
+const SHARE := 0.5
+const MOST_SHARE := 0.9
 ## A town whose people have had less than this share of their meals lately is in famine
 ## (Towns._famine): its allies share with it too.
 const FAMINE_RATION := 0.45

@@ -293,6 +293,8 @@ func remove(world: WorldData, i: int, cause: Death) -> void:
 	elif is_man(i, world.day):
 		world.towns.men[town[i]] -= 1
 	deaths[cause] += 1
+	if cause == Death.KILLED:
+		Leanings.feel(world, town[i], Leanings.Felt.KILLED)  # Their people's dead weigh on its ways.
 	count -= 1
 	town[i] = -1
 	_free.append(i)

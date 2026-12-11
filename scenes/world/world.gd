@@ -481,6 +481,9 @@ func _show_band() -> void:
 	var leader := Leaders.describe(data, t)
 	if not leader.is_empty():
 		lines.append("Led by %s · legitimacy %d%%" % [leader, roundi(towns.legitimacy[t])])
+	var ways := Leanings.describe(data, t)
+	if not ways.is_empty():
+		lines.append(ways)
 	var realm := Realms.describe(data, t)
 	if not realm.is_empty():
 		lines.append(realm)

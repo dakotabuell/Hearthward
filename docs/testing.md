@@ -61,7 +61,7 @@ long runs.
 | `--every N`    | Print a line every N years (10)                                     |
 | `--chronicle`  | Print the chronicle as it's written                                 |
 | `--annals`     | Print the annals at the end                                         |
-| `--peoples`    | Add each people's numbers to each line                              |
+| `--peoples`    | Add each people's numbers and the world's networks to each line, and print each people's ways at the end |
 | `--no-check`   | Don't check the world's bookkeeping                                 |
 | `--save`       | Save the world at the end, to load it from the main menu and look around |
 

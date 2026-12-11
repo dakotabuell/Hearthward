@@ -8,9 +8,10 @@ extends RefCounted
 ## one faith or none (Towns.faith).
 ##
 ## Faiths spread: each month a town may take up the faith that pulls hardest on it, from
-## the towns it knows (more from kin, trading partners, allies and its overlord, and from
-## zealous faiths and pious leaders), if that pull outweighs its own faith's hold (its
-## neighbours of the same faith, its shaman, shrine and temple). A band that splits in a
+## the towns it knows (more along the ties between them: kin, trade, alliance and its
+## overlord; and from devout towns, with a zealous faith, a pious leader or a devout people),
+## if that pull outweighs its own faith's hold (its neighbours of the same faith, its shaman,
+## shrine and temple, and more for a devout town). A band that splits in a
 ## quarrel may break away into a faith of its own, and the two pull little on each other's
 ## towns after. Towns of the same faith like each other
 ## more, and a zealous faith's towns dislike all others. At midsummer and after the harvest,
@@ -31,33 +32,33 @@ const SPIRIT_TENETS: Array[int] = [Tenet.KINSHIP, Tenet.HUNT, Tenet.WAR, Tenet.H
 ## Tenets that can't go together, as pairs of bits.
 const OPPOSED := [1 << Tenet.WAR | 1 << Tenet.PEACE, 1 << Tenet.ZEAL | 1 << Tenet.OPENNESS]
 
-## What tenets do: raids as often as usual for war and peace; hunts, reaping and fishing
-## for the hunt, the harvest and the waters; how much of what it can spare a town gives
-## kin, with kinship; learning from strangers, with openness.
-const WAR_RAIDS := 1.5
-const PEACE_RAIDS := 0.5
+## What tenets do: hunts, reaping and fishing as often again as usual for the hunt, the
+## harvest and the waters. War, peace, kinship, zeal and openness move a town's leanings
+## (Leanings.TENETS): to war or from it, to share with its kin, to devotion (so its faith pulls
+## harder), and to learning from strangers.
 const BLESSED := 1.15
-const KINSHIP_SHARE := 0.7
-const OPEN_LEARNING := 1.5
 ## How towns feel about each other's faiths: the same (both ways), and a zealous town about
 ## any other.
 const SAME_FAITH := 20.0
 const UNBELIEVERS := -15.0
 ## A town's hold on its faith: itself, its shaman, shrine and temple, and the towns of its
-## faith it knows (by the same weights as the pull of other faiths).
+## faith it knows (by the same weights as the pull of other faiths); more or less with its
+## leanings (Leanings.Choice.HOLD).
 const HOLD_SELF := 3.0
 const HOLD_SHAMAN := 1.0
 const HOLD_SHRINE := 2.0
 const HOLD_TEMPLE := 4.0
-## The pull of a town it knows: 1, times each that applies: kin (of its people), trading
-## partners, its overlord, allies, a shrine or temple there, a zealous faith, a pious leader.
+## The pull of a town it knows: 1, times each that applies, along the ties between them
+## (PULL_TIES, in Ties.Tie's order, combined as Ties.Combine.PRODUCT): kin (of its people),
+## trading partners (in full at Ties.TRADE_FULL), its overlord and allies; and a shrine or
+## temple there; and more or less with the other town's leanings (Leanings.Choice.PULL), as
+## a zealous faith, a pious leader and a devout people make it.
 const PULL_KIN := 2.0
 const PULL_TRADE := 1.5
 const PULL_OVERLORD := 3.0
 const PULL_ALLY := 1.5
+const PULL_TIES: Array[float] = [PULL_KIN, PULL_TRADE, PULL_OVERLORD, 1.0, 1.0, PULL_ALLY, 1.0]
 const PULL_SHRINE := 1.5
-const PULL_ZEAL := 1.5
-const PULL_PIOUS := 1.5
 ## The most a town is likely to turn to another faith in a month, when it pulls far harder
 ## than its own holds.
 const CONVERT := 0.15
@@ -217,18 +218,12 @@ static func monthly(world: WorldData, t: int, day: int) -> void:
 	var hold := HOLD_SELF + (HOLD_SHAMAN if towns.shaman[t] >= 0 else 0.0) + (HOLD_SHRINE if towns.has_shrine(t)
 			else 0.0) + (HOLD_TEMPLE if towns.has_temple(t) else 0.0)
 	var pulls := {}
+	var ties := Ties.buffer()
 	for o in relations.acquaintances(t):
 		if o >= towns.culture.size() or towns.culture[o] < 0 or towns.faith[o] < 0:
 			continue
-		var weight := 1.0
-		if towns.culture[o] == towns.culture[t]:
-			weight *= PULL_KIN
-		if relations.has(t, o, Relations.Reason.TRADED):
-			weight *= PULL_TRADE
-		if towns.overlord[t] == o:
-			weight *= PULL_OVERLORD
-		if relations.are_allies(t, o):
-			weight *= PULL_ALLY
+		Ties.fill(world, t, o, day, ties)
+		var weight := Ties.conductance(ties, PULL_TIES, Ties.Combine.PRODUCT)
 		if towns.has_shrine(o) or towns.has_temple(o):
 			weight *= PULL_SHRINE
 		var theirs := towns.faith[o]
@@ -237,20 +232,19 @@ static func monthly(world: WorldData, t: int, day: int) -> void:
 			continue
 		if faiths.parent[theirs] == own or faiths.parent[own] == theirs:
 			weight *= SCHISM_PULL
-		if holds(world, o, Tenet.ZEAL):
-			weight *= PULL_ZEAL
-		if Leaders.led_by(world, o, Leaders.Temper.PIOUS):
-			weight *= PULL_PIOUS
-		pulls[theirs] = pulls.get(theirs, 0.0) + weight
+		pulls[theirs] = pulls.get(theirs, 0.0) + weight * Leanings.ready(world, o, Leanings.Choice.PULL)
 	var best := -1
 	var pull := 0.0
 	for f: int in pulls:
 		if pulls[f] > pull:
 			pull = pulls[f]
 			best = f
+	if best < 0:
+		return
+	hold *= Leanings.ready(world, t, Leanings.Choice.HOLD)
 	if shaken:
 		hold *= SHAKEN
-	if best < 0 or pull <= hold:
+	if pull <= hold:
 		return
 	if Towns._roll(world, 3000017 + t, day, 2) >= CONVERT * (pull - hold) / (pull + hold):
 		return

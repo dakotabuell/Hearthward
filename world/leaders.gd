@@ -9,10 +9,10 @@ extends RefCounted
 ## heir finds a new chief, who founds a new house; or, if its rule is weak, it splits over
 ## who should lead.
 ##
-## A leader's temperament comes from who they are, and shapes their town's choices (see
-## Diplomacy and Towns). A town's legitimacy, how far its people accept its rule, drifts
-## each month towards a level its rule, faith and fortunes set. Low legitimacy lets hunger
-## split a town, and makes a chief's death a crisis.
+## A leader's temperament comes from who they are, and shapes their town's choices, with its
+## people's ways and its faith (Leanings.TEMPERS). A town's legitimacy, how far its people
+## accept its rule, drifts each month towards a level its rule, faith and fortunes set. Low
+## legitimacy lets hunger split a town, and makes a chief's death a crisis.
 ##
 ## The data lives in Towns (leader, legitimacy, ruling_house, shaman and the rest), People
 ## (house) and WorldData (houses); this class works on it.
@@ -46,44 +46,21 @@ const LOST := 5.0
 const CRISIS := 40.0
 ## Raiders and defenders led by a chief fight this much harder.
 const CHIEF_LEADS := 1.1
-## Raids, as often as usual: under a council (which tempers its leader), a bold leader and
-## a cautious one.
-const COUNCIL_RAIDS := 0.8
-const BOLD_RAIDS := 1.5
-const CAUTIOUS_RAIDS := 0.5
-## A bold leader goes to war this much sooner (in affinity), and a cautious one makes peace
-## this many times as readily.
-const BOLD_WAR := 10.0
-const CAUTIOUS_PEACE := 2.0
 ## War is the ruler's to make. Of their own will, for land and power (Diplomacy._border_war),
-## a chief or king goes to war by temperament (in Temper's order: bold, cautious, generous,
-## pious, proud, wise): AMBITION times as often as most; only against a town they're WAR_ODDS
-## times as strong as; and only one they like less than COVETS (kin start at Relations.KIN):
-## the bold covet even their kin's land, the proud fight where there's bad blood, the
-## generous never turn on their own, and the cautious and the wise wait for the odds to be
+## a chief or king goes to war as often as their leanings make them (Leanings.Choice.WAR);
+## only against a town they're WAR_ODDS times as strong as, more or less with their leanings
+## (ODDS), between LEAST_ODDS and MOST_ODDS; and only one they like less than COVETS, more
+## for a warlike ruler (a shift in affinity: COVETS), up to MOST_COVETS (kin start at
+## Relations.KIN). So the bold covet even their kin's land, the proud fight where there's
+## bad blood, the generous never turn on their own, and the cautious wait for the odds to be
 ## well in their favour. Councils and elders don't go to war of their own will.
-const AMBITION: Array[float] = [2.0, 0.25, 0.5, 0.8, 1.5, 1.0]
-const WAR_ODDS: Array[float] = [1.0, 2.0, 1.5, 1.2, 1.2, 1.5]
-const COVETS: Array[float] = [70.0, 0.0, 0.0, 10.0, 40.0, 10.0]
-## Asked for tribute (Diplomacy._demand_tribute), a ruler submits, by temperament, if their
-## realm is weaker than SUBMITS_WEAKER of the demander's, or they like the demander at least
-## SUBMITS_LIKING; otherwise they refuse, and it's war. The bold refuse unless it's hopeless,
-## the cautious give in early, the generous to friends; the proud never submit (and
-## Diplomacy has them never seek protection either).
-const SUBMITS_WEAKER: Array[float] = [0.15, 0.5, 0.3, 0.3, 0.0, 0.4]
-const SUBMITS_LIKING: Array[float] = [70.0, 15.0, 20.0, 30.0, INF, 30.0]
-## Over a wrong done them (Diplomacy._declare_war), a ruler goes to war GRUDGE sooner (in
-## affinity) by temperament, and a council COUNCIL_GRUDGE later: it must agree.
-const GRUDGE: Array[float] = [BOLD_WAR, -15.0, -5.0, 0.0, 5.0, 0.0]
-const COUNCIL_GRUDGE := -10.0
-## A generous leader gives this share of what their town can spare to kin in need (others
-## give half).
-const GENEROUS_SHARE := 0.7
+const WAR_ODDS := 1.4
+const LEAST_ODDS := 1.0
+const MOST_ODDS := 2.5
+const COVETS := 10.0
+const MOST_COVETS := 90.0
 ## A wise leader's town learns this much faster.
 const WISE_LESSONS := 1.15
-## A proud leader rebels against an overlord once this strong (in share of the overlord's
-## strength; others wait for Diplomacy.REBEL_STRENGTH), and never submits for protection.
-const PROUD_REBELS := 0.5
 ## A chief who's a man marries the woman of his town nearest this age (of those who can
 ## still have children, and of no house if he can).
 const WIFE_YEARS := 20.0
@@ -107,16 +84,6 @@ static func temper(world: WorldData, i: int) -> int:
 static func led_by(world: WorldData, t: int, kind: Temper) -> bool:
 	var i := world.towns.leader[t]
 	return i >= 0 and _is(world, t, i, world.towns.leader_born[t]) and temper(world, i) == kind
-
-
-## How often a town raids, compared with the usual: its leader's temperament, and its rule.
-static func raid_share(world: WorldData, t: int) -> float:
-	var share := COUNCIL_RAIDS if rule(world.towns, t) == Rule.COUNCIL else 1.0
-	if led_by(world, t, Temper.BOLD):
-		share *= BOLD_RAIDS
-	elif led_by(world, t, Temper.CAUTIOUS):
-		share *= CAUTIOUS_RAIDS
-	return share
 
 
 ## How much harder a town's people fight: a tenth harder led by a chief.
@@ -164,39 +131,36 @@ static func overthrow(world: WorldData, t: int, day: int) -> int:
 	return next
 
 
-## A ruler's will to go to war of their own accord (see AMBITION), as Vector3(how often, the
-## odds they want, the affinity under which they'd fight): a chief's or a king's, by their
-## temperament. Zero for a council, elders, or a town with no one to lead it yet.
+## A ruler's will to go to war of their own accord (see WAR_ODDS), as Vector3(how often,
+## against the usual; the odds they want; the affinity under which they'd fight): a chief's
+## or a king's, by their leanings (Leanings). Zero for a council, elders, or a town with no one
+## to lead it yet.
 static func ambition(world: WorldData, t: int) -> Vector3:
 	var towns := world.towns
-	var i := towns.leader[t]
-	if rule(towns, t) != Rule.CHIEF or not _is(world, t, i, towns.leader_born[t]):
+	if rule(towns, t) != Rule.CHIEF or not _is(world, t, towns.leader[t], towns.leader_born[t]):
 		return Vector3.ZERO
-	var kind := temper(world, i)
-	return Vector3(AMBITION[kind], WAR_ODDS[kind], COVETS[kind])
+	var lean := Leanings.vector(world, t)
+	return Vector3(exp(Leanings.weigh(lean, Leanings.Choice.WAR)),
+			clampf(WAR_ODDS * exp(Leanings.weigh(lean, Leanings.Choice.ODDS)), LEAST_ODDS, MOST_ODDS),
+			clampf(COVETS + Leanings.weigh(lean, Leanings.Choice.COVETS), 0.0, MOST_COVETS))
 
 
-## Whether a town's rulers submit to a demand for tribute (see SUBMITS_WEAKER), with their
-## realm `theirs` as strong against the demander's `ours`, liking them `liking`. Under a
-## council or elders, or with no one to lead them, by Diplomacy's SUBMIT_SHARE and
-## SUBMIT_AFFINITY.
+## Whether a town's rulers submit to a demand for tribute, with their realm `theirs` as
+## strong against the demander's `ours`, liking them `liking`: if they're weaker than
+## Diplomacy.SUBMIT_SHARE of the demander, or like them at least Diplomacy.SUBMIT_AFFINITY,
+## each more or less with their leanings (Leanings.Choice.SUBMIT and SUBMIT_LIKING). So the
+## bold refuse unless it's hopeless, the cautious give in early, and the proud never do;
+## otherwise they refuse, and it's war.
 static func submits(world: WorldData, t: int, theirs: float, ours: float, liking: float) -> bool:
-	var towns := world.towns
-	var i := towns.leader[t]
-	if rule(towns, t) != Rule.CHIEF or not _is(world, t, i, towns.leader_born[t]):
-		return theirs < Diplomacy.SUBMIT_SHARE * ours or liking >= Diplomacy.SUBMIT_AFFINITY
-	var kind := temper(world, i)
-	return theirs < SUBMITS_WEAKER[kind] * ours or liking >= SUBMITS_LIKING[kind]
+	var lean := Leanings.vector(world, t)
+	return theirs < Diplomacy.SUBMIT_SHARE * exp(Leanings.weigh(lean, Leanings.Choice.SUBMIT)) * ours \
+			or liking >= Diplomacy.SUBMIT_AFFINITY * exp(Leanings.weigh(lean, Leanings.Choice.SUBMIT_LIKING))
 
 
-## How much sooner (in affinity) a town's rulers go to war over a wrong (see GRUDGE).
+## How much sooner (in affinity) a town's rulers go to war over a wrong, by their leanings
+## (Leanings.Choice.GRUDGE): sooner for the warlike, later for a council, which must agree.
 static func grudge(world: WorldData, t: int) -> float:
-	var towns := world.towns
-	var i := towns.leader[t]
-	var sooner := COUNCIL_GRUDGE if rule(towns, t) == Rule.COUNCIL else 0.0
-	if _is(world, t, i, towns.leader_born[t]):
-		sooner += GRUDGE[temper(world, i)]
-	return sooner
+	return Leanings.shift(world, t, Leanings.Choice.GRUDGE)
 
 
 ## Who decides for a town, as the chronicle names them: "Tamo, the bold chief of Ostra",

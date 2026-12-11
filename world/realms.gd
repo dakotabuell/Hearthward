@@ -33,8 +33,8 @@ extends RefCounted
 ## that don't feel well of their overlord breaking away (break_away).
 ##
 ## Frontier peoples (Phase 9): a people raided by a realm of another people, or pressed for
-## tribute by one, draws together (common_foe); and the bold and proud rulers near a
-## weakened realm, of its people or another, fall on it and its towns (FRONTIER_COHESION).
+## tribute by one, draws together (common_foe); and the warlike rulers near a weakened realm,
+## of its people or another, fall on it and its towns (FRONTIER_COHESION).
 
 const KINGDOM_VASSALS := 3
 ## A king's rule is this much more accepted (Leaders' legitimacy).
@@ -113,14 +113,18 @@ const MOST_FAR := -30.0
 ## passes to a new house, or the capital's legitimacy is under CONTESTED_LEGITIMACY, or the
 ## realm's cohesion under CONTESTED_COHESION, and there's a claimant: a grown member of the
 ## late ruler's house in one of its vassals, whose claim counts BLOOD_CLAIM times its town's
-## strength; or a bold or proud ruler of a vassal at least CLAIMANT_STRENGTH times as strong
-## as the capital. The strongest claim's claimant presses it with PRESS_CLAIM, by their
-## temperament (in Leaders.Temper's order: bold, cautious, generous, pious, proud, wise).
+## strength; or the ruler of a vassal at least CLAIMANT_STRENGTH times as strong as the
+## capital, if they're readier than CLAIMANT_READY to press a claim. The strongest claim's
+## claimant presses it with PRESS_CLAIM, more or less with their own leanings
+## (Leanings.Choice.CLAIM, of_person: their people's ways, their temperament and their
+## faith), up to MOST_PRESS. So the bold and the proud claim thrones, the cautious seldom.
 const CONTESTED_LEGITIMACY := 50.0
 const CONTESTED_COHESION := 40.0
 const BLOOD_CLAIM := 1.5
 const CLAIMANT_STRENGTH := 0.5
-const PRESS_CLAIM: Array[float] = [0.9, 0.2, 0.3, 0.5, 0.9, 0.4]
+const CLAIMANT_READY := 0.8
+const PRESS_CLAIM := 0.45
+const MOST_PRESS := 0.95
 ## Each of the realm's other vassals takes the claimant's side if it leans their way by more
 ## than SIDE_LEAN: by how much better it feels about the claimant's town than the capital,
 ## SIDE_KIN if its rulers are of the claimant's house, SIDE_FAITH if it shares one side's
@@ -141,12 +145,15 @@ const SIDE_LOYAL := 0.5
 ## (Relations.Reason.COMMON_FOE), and its realm has a foreign foe (FOREIGN_WAR).
 const COMMON_FOE := 10.0
 const COMMON_FOE_RANGE := 40
-## A realm under FRONTIER_COHESION tempts the bold and proud rulers near it, of its people
-## or another: they go to war with it, or with any of its towns, FRONTIER_WAR times as
-## readily, from as far as FRONTIER_RANGE (Diplomacy._border_war).
+## A realm under FRONTIER_COHESION tempts the warlike rulers near it (FRONTIER_MARTIAL or
+## more: Leanings.Lean.MARTIAL), of its people or another: they go to war with it, or with
+## any of its towns, FRONTIER_WAR times as readily, from as far as FRONTIER_RANGE
+## (Diplomacy._border_war). A bold or proud ruler is warlike enough, unless their people are
+## peaceable; others only if their people or their faith make them so.
 const FRONTIER_COHESION := 30.0
 const FRONTIER_WAR := 2.0
 const FRONTIER_RANGE := 60
+const FRONTIER_MARTIAL := 0.3
 
 enum _Roll { CLAIM = 100, BREAK_AWAY }
 
@@ -236,6 +243,7 @@ static func monthly(world: WorldData, t: int, day: int) -> void:
 		return  # Waiting for a chief.
 	towns.kingdom_since[t] = day
 	world.history.proclaimed(world, t, day)
+	Leanings.feel(world, t, Leanings.Felt.BOWED)
 	Annals.tell(world, day, Chronicle.Kind.KINGDOM, "%s was crowned %s of %s, ruling %d towns of the %s: the Kingdom of %s." % [
 			world.people.names[ruler], ruler_title(world, t), towns.town_name[t], towns.vassal_count[t] + 1,
 			world.cultures.people_name(towns.culture[t]), towns.town_name[t]], t)
@@ -261,11 +269,11 @@ static func rebel_affinity(c: float) -> float:
 
 
 ## The share of its overlord's strength a vassal needs to rise against it, in a realm of
-## cohesion `c`; less for a proud one (Leaders.PROUD_REBELS).
-static func rebel_strength(c: float, proud: bool) -> float:
+## cohesion `c`, times `wants` (its leanings: Leanings.Choice.REBEL; less for a proud one).
+static func rebel_strength(c: float, wants := 1.0) -> float:
 	var share := lerpf(Diplomacy.REBEL_STRENGTH, HELD_REBELS, (c - COHESION_LEVEL) / (100.0 - COHESION_LEVEL)) \
 			if c >= COHESION_LEVEL else lerpf(LOOSE_REBELS, Diplomacy.REBEL_STRENGTH, c / COHESION_LEVEL)
-	return share * Leaders.PROUD_REBELS / Diplomacy.REBEL_STRENGTH if proud else share
+	return share * wants
 
 
 ## What sets the cohesion of the realm whose capital is town `t`, as [reason, value] pairs.
@@ -381,6 +389,7 @@ static func break_away(world: WorldData, v: int, overlord: int, day: int) -> boo
 	Annals.tell(world, day, Chronicle.Kind.REBELLION, "%s broke away from %s, which could hold its towns together no longer." % [
 			towns.town_name[v], realm_name(world, overlord)], v, towns.realm_id[overlord])
 	rose(world, v, overlord, day)
+	Leanings.feel(world, v, Leanings.Felt.DEFIED)
 	return true
 
 
@@ -500,14 +509,19 @@ static func contest(world: WorldData, t: int, house: int, late: String, new_hous
 			who = towns.leader[v]
 			claim = strength
 			if not Leaders._is(world, v, who, towns.leader_born[v]) or strength < CLAIMANT_STRENGTH * capital_strength \
-					or not Leaders.temper(world, who) in [Leaders.Temper.BOLD, Leaders.Temper.PROUD]:
+					or press(world, who) < CLAIMANT_READY:
 				continue
 		if claim > best:
 			best = claim
 			claimant = who
 			base = v
-	if claimant >= 0 and Towns._roll(world, claimant, day, _Roll.CLAIM) < PRESS_CLAIM[Leaders.temper(world, claimant)]:
+	if claimant >= 0 and Towns._roll(world, claimant, day, _Roll.CLAIM) < press(world, claimant):
 		_claim_throne(world, t, base, claimant, late, day)
+
+
+## The chance person `i` presses a claim to a throne (see PRESS_CLAIM).
+static func press(world: WorldData, i: int) -> float:
+	return minf(PRESS_CLAIM * exp(Leanings.weigh(Leanings.of_person(world, i), Leanings.Choice.CLAIM)), MOST_PRESS)
 
 
 ## `claimant`, of vassal `v`, claims the throne of the realm whose capital is town `t`: they
@@ -534,6 +548,7 @@ static func _claim_throne(world: WorldData, t: int, v: int, claimant: int, late:
 		Diplomacy._become_vassal(world, o, v, day, "")
 	world.relations.start_war(v, t, day)
 	rose(world, v, t, day)
+	Leanings.feel(world, v, Leanings.Felt.DEFIED)
 	var who := world.people.names[claimant] + (" of " + Leaders.house_name(world, towns.ruling_house[v])
 			if towns.ruling_house[v] >= 0 else "")
 	var text := "%s claimed the throne of %s, and %s rose with them." % [who, realm_name(world, t), Towns._list(names)]

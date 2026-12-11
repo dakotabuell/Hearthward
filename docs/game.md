@@ -347,13 +347,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | The plough              | Farming                          | Cattle, hoes           | Ploughs: with an ox, sow six fields a turn        |
 
     "Living together" teaches a town a lesson a month for every ten of its people. A band
-    also learns what the bands it knows know: in about a year from its own people
-    or its trading partners, and about three times as slowly from strangers. An age is a
-    label for what a band knows. Bands start in the Old Stone Age. One that knows three
-    of nets, bows, drying, storage pits, baskets, huts, grinding stones, fish traps,
-    fishing rods and rafts is in the Middle Stone Age. One that knows plots and two of hoes,
-    sickles, pottery, irrigation, grinding stones, hens, cattle and the plough is in the
-    New Stone Age.
+    also learns what the bands it knows know: in about a year from its own people or its
+    trading partners, and about three times as slowly from strangers (faster for a people
+    open to strangers or a faith of openness, though never faster than from its own, and
+    slower for an insular one). An age is a label for what a band knows. Bands start in the
+    Old Stone Age. One that knows three of nets, bows, drying, storage pits, baskets, huts,
+    grinding stones, fish traps, fishing rods and rafts is in the Middle Stone Age. One that
+    knows plots and two of hoes, sickles, pottery, irrigation, grinding stones, hens, cattle
+    and the plough is in the New Stone Age.
   - **Homesteads and building.** A band of 12 or more that knows huts and how to keep
     food (drying or storage pits) settles down as a homestead, if there's enough food and
     wood around its camp. A homestead stays put unless it starves, and builds one thing at a time
@@ -431,12 +432,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       man takes a wife into his, and her children carry it on. When a chief dies, the
       eldest of the house in the town takes over. With no heir, a new chief founds a new
       house, or, if the town's rule is weak, it splits over it.
-    - Each leader has a temperament, which shows in what their town does. A bold one
-      raids more and goes to war sooner, a cautious one raids less and makes peace sooner,
-      a generous one shares more, a pious one builds for the faith first, a proud one never
-      submits, and a wise one's town learns faster.
-    - A council raids less. A chief leads their fighters, who fight a tenth harder, and
-      chiefs and shamans don't do the everyday work.
+    - Each leader has a temperament, which leans what their town does, along with its
+      people's ways and its faith (**Ways**, below). A bold one raids more and goes to war
+      sooner, a cautious one raids less and makes peace sooner, a generous one shares
+      more, a pious one builds for the faith first, a proud one never submits, and a wise
+      one's town learns faster.
+    - A council, which must agree, raids less and goes to war later. A chief leads their
+      fighters, who fight a tenth harder, and chiefs and shamans don't do the everyday
+      work.
     - **Legitimacy** (0–100) is how far a town accepts its rule. A shaman, a shrine or
       temple and a chief's years raise it; hunger and paying tribute lower it, and raids
       won or lost move it. A hungry band with weak rule is likelier to split in a quarrel.
@@ -448,7 +451,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     or openness), which nudge what its towns do.
     - Towns of one faith like each other more (+20), and zealous ones dislike the rest.
     - Faiths spread: a town may turn to the faith that pulls on it harder than its own
-      holds it, by kin, trade, overlords and allies, shrines and temples.
+      holds it, by kin, trade, overlords and allies, shrines and temples, and the devotion
+      of the towns on each side (a zealous faith, a pious leader, a devout people).
     - A band that splits in a quarrel may break away into a new faith, and the two pull
       little on each other's towns after.
     - A town that knows shamans has a shaman (a priest, with temples), who heals its
@@ -457,6 +461,46 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - **Festivals.** At midsummer and after the harvest, a town with standing stones, a
       shrine or a temple hosts the towns of its faith nearby. They feast and come to like
       each other more, and now and then a guest marries into the host's town.
+  - **Ways** ([leanings.gd](../world/leanings.gd)). Each people has ways of its own: six
+    leanings, each one way or the other. It can be warlike or peaceable, mercantile or
+    self-sufficient, devout or worldly, open to strangers or insular, close-knit or
+    loose-knit, and hierarchical or egalitarian. Each people is born strong in one, leaning
+    in another and mild in the rest, from the world's seed.
+    - A town's leanings add up its people's ways, its leader's temperament, its faith's
+      tenets (war, peace, kinship, zeal and openness) and its rule. They make everything it
+      chooses more or less likely:
+      - raids, wars and armies;
+      - demanding tribute, and bowing to a demand;
+      - making peace, rising against an overlord, and seeking a protector;
+      - claiming a throne;
+      - trading and sharing food with kin;
+      - holding to its faith and drawing others to it;
+      - learning from strangers;
+      - and building its shrine first.
+
+      So a warlike people's chiefs go to war of their own will more often, and fall on
+      their neighbours though they like them better. A mercantile people trades more and
+      covets riches. A devout people's faith pulls harder and holds firmer. An open
+      people learns faster from strangers. A close-knit people shares more and seldom
+      turns on its own, and a loose-knit one's chiefs are readier to. A hierarchical
+      people bows sooner and rises later.
+    - What befalls a people moves its ways a little each year, compared with what befalls
+      the world's other peoples. Each of these moves it:
+      - Winning fights and wars makes it more warlike, and its dead in battle more
+        peaceable.
+      - Raids by other peoples make it insular, and a little more warlike.
+      - Trade makes it mercantile, and learning from strangers open.
+      - Famine and sickness make it devout.
+      - Sharing with its kin makes it close-knit, and quarrels loose-knit.
+      - Rising up and refusing tribute make it egalitarian, and bowing to tribute or to a
+        king hierarchical.
+
+      Each year it drifts a twentieth of the way back to how it was born, and never more
+      than 0.6 from it. The annals tell when a people grows into a way or out of one ("The
+      Kavari grew warlike.").
+    - The band panel names its people's ways, and where its own leanings go further, why
+      ("Ways: the Kavari are warlike and close-knit · Ostra, with its bold chief and its
+      faith of war: very warlike, egalitarian").
   - **Weather.** Each spring a few weather systems settle over the map for the year, each
     a soft-edged patch: about 2.5 a year, so any one place has a bad year about one year
     in six. They come from the seed and the year, so a world always has the same weather.
@@ -489,9 +533,9 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - **The swelling sickness**, a great plague, breaks out very rarely, in a town of 100
       or more that trades with others: the more towns it trades with, the likelier. It
       kills about a third of those who catch it, the strong almost as readily as the
-      weak, and no shaman or herb can help. While it goes round a town, traders carry it on to the
-      towns it trades with, tribute bearers to its overlord and its vassals, and those
-      fleeing it to the towns near it. So it travels the trade routes and the realms,
+      weak, and no shaman or herb can help. While it goes round a town, traders carry it
+      on to the towns it trades with, tribute bearers to its overlord and its vassals, and
+      those fleeing it to the towns near it, each way it could go adding to the chance. So it travels the trade routes and the realms,
       and can take a quarter of a people within a year or two; peoples that don't know
       each other are spared each other's plagues.
     - Survivors of the coughing sickness, the spotted fever and the swelling sickness are
@@ -562,7 +606,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | Attacked our friends             | Allies, overlord | -10 a raid, down to -30      |
     | Tribute we pay                   | The vassal       | -10, growing to -30          |
 
-  - **Trade.** About once a season a band sends a trader or two with some of what it has
+  - **Trade.** About once a season (more often for a mercantile people, less for a
+    self-sufficient one) a band sends a trader or two with some of what it has
     most to spare (food, wood, stone or clay) to a neighbour it gets on with. They bring
     back as much worth of what it lacks. Trading partners grow friendlier and learn from
     each other as fast as kin do.
@@ -578,25 +623,27 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     rise against it for five years. Weary sides make peace and keep a truce for five
     years.
   - **Alliances and vassals.** Friends who share an enemy ally against it. A band hard
-    pressed in a war may put itself under a stronger friend's protection as its vassal.
+    pressed in a war may put itself under a stronger friend's protection as its vassal,
+    unless its ruler is too proud (a proud one, or a bold one of an egalitarian people).
     Vassals send tribute bearers with food each season, and rise up once they hate their
     overlord and feel strong enough, but only if they could hold out against its realm.
   - **Realms and kingdoms** ([realms.gd](../world/realms.gd)). A town with no overlord rules
     a realm: itself and its vassals.
     - A chief whose realm is twice as strong as an independent neighbour's demands
-      tribute of it. The neighbour's ruler submits or refuses by temperament (the bold
-      unless it's hopeless, the cautious early, the generous to friends, the proud
-      never), and a refusal is war.
+      tribute of it. The neighbour's ruler submits or refuses by their leanings (the bold
+      unless it's hopeless, the cautious early, the proud never; a hierarchical people
+      sooner, an egalitarian one later), and a refusal is war.
     - A capital ruled by a chief that knows kingship and rules three or more towns
       proclaims a **kingdom** ("the Kingdom of Ostra"), and its chief is crowned king or
       queen. A kingdom ends when its capital submits to another realm or is conquered, or
       when it breaks apart (below).
     - War is the ruler's to make. Of their own will, for land and power, a chief goes to
       war with a weaker neighbour within 40 tiles, and a king with a weaker rival realm
-      within 60, as their temperament has it: the bold often, even against their own kin,
-      the proud where there's bad blood, the wise and the cautious only with the odds well
-      in their favour, the generous never against kin. Over a wrong done them, rulers go to
-      war sooner or later by temperament, and councils, which must agree, later still. The
+      within 60, as their leanings have it: the bold often, even against their own kin,
+      the proud where there's bad blood, the cautious only with the odds well in their
+      favour, the generous never against kin, and the chiefs of a warlike people or a faith
+      of war more often than most. Over a wrong done them, rulers go to war sooner or later
+      by their leanings, and councils, which must agree, later still. The
       chronicle names who decided ("Shotor, the bold chief of Yaiyenur, went to war with
       Ostra of the Kavari for the land between them").
     - **Wars of want and riches.** Rulers go to war of their own will up to three times as
@@ -604,10 +651,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       hungry or idle; an ore it needs for its metal and has none of within reach; or wood,
       when it's felling its last trees. They go to war two and a half times as readily
       with a town that has found gold or silver, and up to four times with one that also
-      holds a great treasure. For ore, wood or riches they go as far as 60 tiles. The
-      chronicle says what drew them ("Shotor, the bold chief of Yaiyenur, went to war with
-      Ostra of the Kavari for its gold"; "Short of tin, Shotor, the bold chief of Yaiyenur,
-      went to war with Ostra of the Kavari for the tin near it").
+      holds a great treasure, more for a mercantile ruler. For ore, wood or riches they go
+      as far as 60 tiles. A loose-knit people's rulers turn on their own kin the more
+      readily, and a close-knit people's less. The chronicle says what drew them
+      ("Shotor, the bold chief of Yaiyenur, went to war with Ostra of the Kavari for its
+      gold"; "Short of tin, Shotor, the bold chief of Yaiyenur, went to war with Ostra of
+      the Kavari for the tin near it"; and, for a ruler loose-knit enough to be known
+      for it, "Heedless of kinship, Shotor, the bold chief of Yaiyenur, went to war with
+      Anai").
     - The map shows each realm's land, tinted and outlined in its colour: the land within
       4 to 12 tiles of its towns (B shows or hides the borders).
     - **Cohesion.** Each realm holds together more or less well, from 0 to 100. Its
@@ -634,9 +685,10 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - **Wars for the throne.** When a realm's ruler dies, the succession may be contested:
       if the throne passes to a new house (there's no grown heir), the capital's
       legitimacy is under 50, or the realm's cohesion is under 40. Then a claimant may
-      rise, if they choose to by temperament:
+      rise, if they choose to by their leanings:
       - the eldest grown member of the late ruler's house living in a vassal town;
-      - or a bold or proud vassal ruler at least half as strong as the capital.
+      - or a vassal ruler ready to claim it (a bold or proud one, as a rule) at least half
+        as strong as the capital.
 
       The other vassals take sides by how they feel about each side, by kin and by faith.
       The claimant's side breaks away and goes to war for the throne ("On the death of
@@ -654,7 +706,7 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - **Frontier peoples.** A town raided by a realm of another people, or pressed for
       tribute by another people's chief, draws together with the towns of its own people
       it knows nearby ("a common foe"), and its realm gains a foreign foe's cohesion. A
-      bold or proud ruler, of any people, goes to war with a realm whose cohesion has
+      warlike ruler, of any people, goes to war with a realm whose cohesion has
       fallen under 30, or with any of its towns, twice as readily, and from as far as 60
       tiles ("Shotor, the bold chief of Yaiyenur, went to war with Anai, seeing the
       Kingdom of Ostra weakened"). The realm comes to its town's defence.

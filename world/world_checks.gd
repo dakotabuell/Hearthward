@@ -25,6 +25,8 @@ extends RefCounted
 ##   overlord is a realm's capital; a realm stands while its capital does; and its cohesion
 ##   and glory are in bounds, the house on its throne is one there is, and any throne it
 ##   claims is a realm's there has been.
+## - Each people has its ways (Cultures): drift within Leanings.MOST_DRIFT, and what it has
+##   felt this year, none of it less than nothing.
 
 ## The most problems listed: past this, the rest are counted.
 const MOST := 20
@@ -214,6 +216,22 @@ static func problems(world: WorldData) -> PackedStringArray:
 			extra += _add(found, "realm %d (%s) has cohesion %s, glory %s and house %d (%d rulers)" % [r,
 					history.realm_name[r], str(history.cohesion[r]), str(history.glory[r]), history.dynasty[r],
 					history.dynasty_rulers[r]])
+	var cultures := world.cultures
+	var peoples := cultures.count()
+	if cultures.drift.size() != peoples * Leanings.COUNT or cultures.felt.size() != peoples * Leanings.Felt.size() \
+			or cultures.noted.size() != peoples:
+		extra += _add(found, "the ways of %d peoples are kept for %d, %d and %d" % [peoples, cultures.drift.size(),
+				cultures.felt.size(), cultures.noted.size()])
+	else:
+		for p in peoples:
+			for k in Leanings.COUNT:
+				if not absf(cultures.drift[p * Leanings.COUNT + k]) <= Leanings.MOST_DRIFT + 0.001:
+					extra += _add(found, "the %s have drifted %s from being %s" % [cultures.people_name(p),
+							str(cultures.drift[p * Leanings.COUNT + k]), Leanings.NAMES[k]])
+			for k in Leanings.Felt.size():
+				if not cultures.felt[p * Leanings.Felt.size() + k] >= 0.0:
+					extra += _add(found, "the %s have felt %s of %s" % [cultures.people_name(p),
+							str(cultures.felt[p * Leanings.Felt.size() + k]), Leanings.Felt.keys()[k]])
 	var wildlife := world.wildlife
 	for group in wildlife.herd_owner.size():
 		var owner := wildlife.herd_owner[group]

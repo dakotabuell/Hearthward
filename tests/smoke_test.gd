@@ -84,6 +84,7 @@ func _run() -> void:
 	_check_great_plague()
 	_check_gold_and_silver()
 	_check_want_and_riches()
+	_check_leanings()
 	_check_native()
 	_check_saves()
 
@@ -2026,7 +2027,8 @@ func _check_conflict() -> void:
 	# A band with food to spare trades with a friendly neighbour that lacks it.
 	var trader := -1
 	for t in _live_bands(world):
-		if not used.has(t) and (world.month() + t) % 3 == 0 and _nearest_band(world, t, used + PackedInt32Array([t])) >= 0:
+		if not used.has(t) and Diplomacy._chance(world, t, world.day, Diplomacy._Roll.TRADE) < Diplomacy.TRADE_CHANCE \
+				* Leanings.ready(world, t, Leanings.Choice.TRADE) and _nearest_band(world, t, used + PackedInt32Array([t])) >= 0:
 			trader = t
 			break
 	var partner := _nearest_band(world, trader, used + PackedInt32Array([trader]))
@@ -2297,10 +2299,10 @@ func _check_population() -> void:
 func _check_cohesion() -> void:
 	_check(is_equal_approx(Realms.rebel_affinity(50.0), Diplomacy.REBEL_AFFINITY)
 			and is_equal_approx(Realms.rebel_affinity(100.0), -70.0) and is_equal_approx(Realms.rebel_affinity(0.0), -10.0)
-			and is_equal_approx(Realms.rebel_strength(50.0, false), Diplomacy.REBEL_STRENGTH)
-			and is_equal_approx(Realms.rebel_strength(100.0, false), 1.4)
-			and is_equal_approx(Realms.rebel_strength(0.0, false), 0.2)
-			and is_equal_approx(Realms.rebel_strength(50.0, true), Leaders.PROUD_REBELS),
+			and is_equal_approx(Realms.rebel_strength(50.0), Diplomacy.REBEL_STRENGTH)
+			and is_equal_approx(Realms.rebel_strength(100.0), 1.4)
+			and is_equal_approx(Realms.rebel_strength(0.0), 0.2)
+			and is_equal_approx(Realms.rebel_strength(50.0, 0.5), 0.35),
 			"vassals rise sooner the less their realm holds together: at -10, -40 and -70, with 0.2, 0.7 and 1.4 of "
 			+ "their overlord's strength, at cohesion 0, 50 and 100")
 	var settings := _settings(1234)
@@ -2499,9 +2501,8 @@ func _check_throne() -> void:
 	_add_men(world, v1, 30, 11)
 	var claimant := -1
 	for i in people.members(v1):
-		var kind := Leaders.temper(world, i)
-		if i != towns.leader[v1] and not people.is_child(i, day) and kind in [Leaders.Temper.BOLD, Leaders.Temper.PROUD] \
-				and Towns._roll(world, i, day, Realms._Roll.CLAIM) < Realms.PRESS_CLAIM[kind]:
+		if i != towns.leader[v1] and not people.is_child(i, day) and Realms.press(world, i) >= Realms.CLAIMANT_READY \
+				and Towns._roll(world, i, day, Realms._Roll.CLAIM) < Realms.press(world, i):
 			claimant = i
 			break
 	if claimant >= 0:
@@ -2884,6 +2885,7 @@ func _check_frontier() -> void:
 	Realms.count_vassals(world)
 	towns.known[bold] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
 	towns.faith[bold] = -1
+	_plain_ways(world, bold)
 	_add_men(world, bold, 30, 4100)
 	relations.meet(bold, weak, day)
 	for i in world.people.members(bold):
@@ -2939,6 +2941,7 @@ func _check_frontier() -> void:
 	Realms.count_vassals(world)
 	towns.known[bold] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
 	towns.faith[bold] = -1
+	_plain_ways(world, bold)
 	_add_men(world, bold, 30, 4100)
 	relations.meet(bold, town, day)
 	relations.meet(bold, seat, day)
@@ -3059,7 +3062,7 @@ func _check_great_plague() -> void:
 	for a in bands:
 		for b in bands:
 			if a != b and not used.has(a) and not used.has(b) \
-					and PathFinder.distance(world, towns.home[a], towns.home[b]) <= Diseases.PLAGUE_FLED:
+					and PathFinder.distance(world, towns.home[a], towns.home[b]) <= Ties.NEAR:
 				c = a
 				near = b
 				break
@@ -3070,7 +3073,7 @@ func _check_great_plague() -> void:
 	for b in bands:
 		if used.has(b) or b == c or b == near:
 			continue
-		if stranger < 0 and PathFinder.distance(world, towns.home[c], towns.home[b]) > Diseases.PLAGUE_FLED + 5:
+		if stranger < 0 and PathFinder.distance(world, towns.home[c], towns.home[b]) > Ties.NEAR + 5:
 			stranger = b
 		elif others.size() < 2:
 			others.append(b)
@@ -3276,6 +3279,7 @@ func _check_want_and_riches() -> void:
 				continue
 		towns.known[t] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
 		towns.faith[t] = -1
+		_plain_ways(world, t)
 		_add_men(world, t, 30, 7700)
 		relations.meet(t, o, day)
 		for i in world.people.members(t):
@@ -3301,7 +3305,7 @@ func _check_want_and_riches() -> void:
 				towns.found[o] = Towns.FOUND_GOLD
 				tempt = 1.0 + Diplomacy.RICHES
 			"land":
-				towns.ration[t] = Diplomacy.WANT_RATION - 0.3  # Hungry: any land will do.
+				towns.ration[t] = Drives.WANT_RATION - 0.3  # Hungry: any land will do.
 				tempt = 1.0 + Diplomacy.WANT
 			"tin":
 				# It works bronze, with copper to spare but no tin within reach; its neighbour has some.
@@ -3336,6 +3340,238 @@ func _check_want_and_riches() -> void:
 				"a bold chief goes to war the more readily %s, and the chronicle says why (%d tiles off)" % [{
 				"gold": "with a town that has found gold", "land": "when their people go hungry",
 				"tin": "with a town that has the ore theirs lacks, even beyond plain ambition's reach"}[motive], distance])
+
+
+## Phase 9c: weighted choices. A town's leanings add up its people's ways, its ruler's
+## temperament, its faith's tenets and its rule, and each choice weighs them, the old
+## temperaments coming out about as they were; the ties between towns, along which faith,
+## knowledge and the plague travel, and the pieces of the world they make; what draws a ruler
+## to war; and each people's ways, born from its seed, drifting with what befalls it, told
+## in the annals and on the panel, and kept by saves.
+func _check_leanings() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var cultures := world.cultures
+	var day := world.day
+	var bands := _live_bands(world)
+
+	# Each people is born with ways of its own, from its seed: one strong, one lesser, the
+	# rest mild; the same every time.
+	var born := cultures.count() >= 2
+	for p in cultures.count():
+		var ways := Leanings.born(cultures.seeds[p])
+		var strong := 0
+		var lesser := 0
+		for k in Leanings.COUNT:
+			var v := absf(ways[k])
+			if v >= Leanings.BORN_STRONG.x - 0.001:
+				strong += 1
+			elif v >= Leanings.BORN_LESSER.x - 0.001:
+				lesser += 1
+			elif v > Leanings.BORN_MILD + 0.001:
+				born = false
+			born = born and cultures.way(p, k) == ways[k] and v <= Leanings.BORN_STRONG.y + 0.001
+		born = born and strong == 1 and lesser == 1 and ways == Leanings.born(cultures.seeds[p])
+	_check(born, "each people is born with ways of its own from its seed: one strong, one lesser, the rest mild")
+
+	# A town's leanings add up: its people's ways, its ruler's temperament, its faith and its
+	# rule; one leaning alone (of), and each choice (ready, shift), come to the same to the
+	# last digit.
+	var t := bands[0]
+	var p := towns.culture[t]
+	towns.known[t] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+	_add_men(world, t, 30, 9100)
+	var led := _lead_with(world, t, Leaders.Temper.BOLD)
+	var f := world.faiths.found(world, t, day)
+	world.faiths.tenets[f] = 1 << Faiths.Tenet.WAR
+	towns.faith[t] = f
+	var lean := Leanings.vector(world, t)
+	var ways := cultures.ways_of(p)
+	var exact := true
+	for k in Leanings.COUNT:
+		exact = exact and Leanings.of(world, t, k) == lean[k]
+	for choice in Leanings.Choice.size():
+		exact = exact and Leanings.shift(world, t, choice) == Leanings.weigh(lean, choice) \
+				and Leanings.ready(world, t, choice) == exp(Leanings.weigh(lean, choice))
+	_check(led and exact and is_equal_approx(lean[Leanings.Lean.MARTIAL], ways[Leanings.Lean.MARTIAL] + 0.7 + 0.6)
+			and is_equal_approx(lean[Leanings.Lean.HIERARCHY], ways[Leanings.Lean.HIERARCHY] - 0.7)
+			and is_equal_approx(lean[Leanings.Lean.PIOUS], ways[Leanings.Lean.PIOUS]),
+			"a town's leanings add up its people's ways, its ruler's temperament, its faith and its rule, the same however weighed")
+
+	# With plain ways and no faith, the temperaments lean their towns about as they always
+	# did: a bold chief raids half as often again, wars of their own will twice as often,
+	# covets towns they like at 70, and would press a claim to a throne; a cautious one raids
+	# under half as often, makes peace twice as readily and seldom claims a throne; a proud
+	# one never seeks protection, and rises against an overlord with half its strength; a
+	# council raids less.
+	_plain_ways(world, t)
+	towns.faith[t] = -1
+	var will := Leaders.ambition(world, t)
+	var bold := [Leanings.ready(world, t, Leanings.Choice.RAID), will, Realms.press(world, towns.leader[t])]
+	_lead_with(world, t, Leaders.Temper.CAUTIOUS)
+	var cautious := [Leanings.ready(world, t, Leanings.Choice.RAID), Leaders.ambition(world, t).x,
+			Leanings.ready(world, t, Leanings.Choice.PEACE), Realms.press(world, towns.leader[t])]
+	_lead_with(world, t, Leaders.Temper.PROUD)
+	var proud := [Leanings.of(world, t, Leanings.Lean.HIERARCHY),
+			Realms.rebel_strength(Realms.COHESION_LEVEL, Leanings.ready(world, t, Leanings.Choice.REBEL))]
+	towns.known[t] &= ~(1 << Knowledge.Tech.CHIEFDOMS)
+	_lead_with(world, t, Leaders.Temper.WISE)
+	var council := Leanings.ready(world, t, Leanings.Choice.RAID)
+	_check(absf(bold[0] - 1.5) < 0.05 and absf(will.x - 2.0) < 0.05 and will.y >= 1.0 and will.y < 1.15
+			and absf(will.z - 70.0) < 1.0 and bold[2] >= Realms.CLAIMANT_READY
+			and absf(cautious[0] - 0.45) < 0.05 and absf(cautious[1] - 0.25) < 0.01 and absf(cautious[2] - 2.0) < 0.05
+			and cautious[3] < 0.2 and proud[0] <= Diplomacy.TOO_PROUD and absf(proud[1] - 0.5) < 0.01
+			and absf(council - 0.75) < 0.05,
+			"the temperaments lean a town as they did: bold raids %.2f, wars %.2f; cautious raids %.2f, peace %.2f; proud rises at %.2f; a council raids %.2f" % [
+			bold[0], will.x, cautious[0], cautious[2], proud[1], council])
+
+	# And a people's ways lean all its towns: a warlike people's chiefs are readier for war,
+	# a mercantile people's towns trade more, and a devout people's faith pulls harder.
+	towns.known[t] |= 1 << Knowledge.Tech.CHIEFDOMS
+	_lead_with(world, t, Leaders.Temper.WISE)
+	var plain := [Leaders.ambition(world, t).x, Leanings.ready(world, t, Leanings.Choice.TRADE),
+			Leanings.ready(world, t, Leanings.Choice.PULL)]
+	cultures.set_born(p, PackedFloat32Array([0.6, 0.6, 0.6, 0.0, 0.0, 0.0]))
+	_check(is_equal_approx(Leaders.ambition(world, t).x, plain[0] * exp(0.6))
+			and is_equal_approx(Leanings.ready(world, t, Leanings.Choice.TRADE), plain[1] * exp(0.6))
+			and is_equal_approx(Leanings.ready(world, t, Leanings.Choice.PULL), plain[2] * exp(0.6))
+			and Leanings.describe(world, t).contains("warlike") and Leanings.describe(world, t).contains("mercantile"),
+			"a people's ways lean all its towns, and the panel names them (%s)" % Leanings.describe(world, t))
+
+	# What draws a ruler to war pulls on them, the pulls multiplying; the strongest is the
+	# reason the chronicle gives, if any pulls at all, and one told only when it stands out
+	# (a mildly loose-knit ruler's war on kin) only then.
+	var motives := Motives.new()
+	motives.pull(0, 2.0)
+	motives.pull(1, 3.0)
+	motives.pull(2, 0.5)
+	var pulled := [motives.total(), motives.strongest()]
+	motives.clear()
+	motives.pull(4, 0.9)
+	pulled.append(motives.strongest())
+	motives.clear()
+	motives.pull(1, 1.1)
+	motives.pull(5, 1.2, 1.5)
+	pulled.append(motives.strongest())
+	motives.pull(5, 1.6, 1.5)
+	_check(is_equal_approx(pulled[0], 3.0) and pulled[1] == 1 and pulled[2] == -1 and pulled[3] == 1
+			and motives.strongest() == 5,
+			"what draws a ruler to war multiplies, and the strongest pull the chronicle may tell is the reason given")
+
+	# The ties between two towns, and how what spreads along them adds them up: each tie a
+	# route that may carry it (the plague), the best of them (knowledge), or each multiplying
+	# it (a faith's pull).
+	var ties := PackedFloat32Array([1.0, 0.5, 0.0, 0.0, 0.0, 1.0, 1.0])
+	var rates: Array[float] = [0.5, 0.4, 0.4, 0.4, 0.0, 0.0, 0.2]
+	var pulls: Array[float] = [2.0, 1.5, 3.0, 1.0, 1.0, 1.5, 1.0]
+	_check(is_equal_approx(Ties.conductance(ties, rates, Ties.Combine.ANY), 1.0 - 0.5 * 0.8 * 0.8)
+			and is_equal_approx(Ties.conductance(ties, rates, Ties.Combine.MOST), 0.5)
+			and is_equal_approx(Ties.conductance(ties, pulls, Ties.Combine.PRODUCT), 2.0 * 1.25 * 1.5)
+			and Ties.strongest(ties, rates) == Ties.Tie.KIN and Ties.strongest(ties, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]) == -1,
+			"what spreads along the ties adds them up as routes, by the best, or multiplying")
+	var lord := bands[1]
+	var vassal := _nearest_band(world, lord, PackedInt32Array([t, lord]))
+	var far := -1
+	for o in bands:
+		if o != t and o != lord and o != vassal and PathFinder.distance(world, towns.home[lord], towns.home[o]) > Ties.NEAR:
+			far = o
+			break
+	relations.meet(lord, vassal, day)
+	relations.meet(lord, far, day)
+	Diplomacy._become_vassal(world, vassal, lord, day, "")
+	relations.adjust(lord, far, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, day)
+	var up := Ties.of(world, vassal, lord, day)
+	var down := Ties.of(world, lord, vassal, day)
+	var trade := Ties.of(world, far, lord, day)
+	var pieces := Ties.networks(world, [0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0], Ties.Combine.MOST, Ties.IN_TOUCH)
+	var apart := 0
+	for o in bands:
+		if pieces[o] == o:
+			apart += 1
+	_check(up[Ties.Tie.LORD] == 1.0 and up[Ties.Tie.VASSAL] == 0.0 and down[Ties.Tie.VASSAL] == 1.0
+			and up[Ties.Tie.KIN] == (1.0 if towns.culture[lord] == towns.culture[vassal] else 0.0)
+			and trade[Ties.Tie.TRADE] == 1.0 and trade[Ties.Tie.NEAR] == 0.0 and Ties.in_touch(up) and Ties.in_touch(trade)
+			and pieces[lord] == mini(lord, mini(vassal, far)) and pieces[vassal] == pieces[lord] and pieces[far] == pieces[lord]
+			and pieces[t] == t and apart == bands.size() - 2,
+			"towns are tied by kin, trade, tribute and nearness, and trade and tribute join them into pieces of the world (%d)" % apart)
+
+	# What befalls a people moves its ways: one that wins more than most grows warlike, and
+	# the rest less so; each year they drift back towards what they were born with, never
+	# further than MOST_DRIFT; the annals tell of it. (The people with fewest towns wins, so
+	# it wins more than most: against a world's share, a people of most of its towns can't.)
+	var x := -1
+	var fewest := 0
+	for o in bands:
+		var count := 0
+		for b in bands:
+			count += 1 if towns.culture[b] == towns.culture[o] else 0
+		if x < 0 or count < fewest:
+			x = o
+			fewest = count
+	var px := towns.culture[x]
+	for o in cultures.count():
+		cultures.set_born(o, PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
+	cultures.set_born(px, PackedFloat32Array([0.3, 0.0, 0.0, 0.0, 0.0, 0.0]))
+	var year := day
+	for n in 30:
+		year += WorldData.DAYS_PER_YEAR
+		Leanings.feel(world, x, Leanings.Felt.WON, 5.0)
+		Leanings.yearly(world, year)
+	var other := -1
+	for o in bands:
+		if towns.culture[o] != px:
+			other = towns.culture[o]
+			break
+	var won := cultures.drift[px * Leanings.COUNT + Leanings.Lean.MARTIAL]
+	var lost := cultures.drift[other * Leanings.COUNT + Leanings.Lean.MARTIAL] if other >= 0 else 0.0
+	var told := _told(world, Chronicle.Kind.WAYS, -1, "The %s grew warlike." % cultures.people_name(px))
+	year += WorldData.DAYS_PER_YEAR
+	Leanings.yearly(world, year)
+	var relaxed := cultures.drift[px * Leanings.COUNT + Leanings.Lean.MARTIAL]
+	var bounded := true
+	for v in cultures.drift:
+		bounded = bounded and absf(v) <= Leanings.MOST_DRIFT
+	_check(won > 0.1 and won <= Leanings.MOST_DRIFT and lost < -0.1 and told and bounded
+			and is_equal_approx(relaxed, won * (1.0 - Leanings.RELAX)) and WorldChecks.problems(world).is_empty(),
+			"a people that wins more than most grows warlike (%.2f), the rest less so (%.2f); the annals tell of it, and it fades" % [
+			won, lost])
+
+	# It all survives a save; the peoples of a world saved before ways have those they were
+	# born with, and nothing more.
+	Leanings.feel(world, x, Leanings.Felt.TRADED, 2.0)
+	world.name = "Ways"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.cultures.drift == cultures.drift and back.cultures.felt == cultures.felt
+			and back.cultures.noted == cultures.noted,
+			"peoples' ways, and what befell them this year, load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 22
+		parts[3].erase("ways")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-22"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-22")
+		if older != null:
+			WorldSimulation.prepare(older)
+		var unmoved := older != null and older.cultures.drift.count(0.0) == older.cultures.drift.size() \
+				and older.cultures.felt.count(0.0) == older.cultures.felt.size() and older.cultures.count() == cultures.count()
+		if older != null:
+			for o in older.cultures.count():
+				var ways_born := Leanings.born(older.cultures.seeds[o])
+				for k in Leanings.COUNT:
+					unmoved = unmoved and older.cultures.way(o, k) == ways_born[k]
+				unmoved = unmoved and older.cultures.noted[o] == Leanings.noted_ways(older.cultures, o, 0)
+		_check(unmoved and WorldChecks.problems(older).is_empty() if older != null else false,
+				"a world saved before peoples' ways loads with the ways each was born with, unmoved")
+		WorldSaves.delete("version-22")
+		WorldSaves.delete(world.save_id)
 
 
 ## A town two armies besiege stays shut in until both have gone (a Phase 8 slip, found in
@@ -4422,6 +4658,7 @@ func _check_eras() -> void:
 		var a := _live_bands(world)[0]
 		var b := _nearest_band(world, a, PackedInt32Array([a]))
 		towns.known[a] |= 1 << Knowledge.Tech.COUNCILS | (0 if ruler == "council" else 1 << Knowledge.Tech.CHIEFDOMS)
+		_plain_ways(world, a)
 		_add_men(world, a, 30, 4000)
 		world.relations.meet(a, b, world.day)
 		var temper := Leaders.Temper.CAUTIOUS if ruler == "cautious" else Leaders.Temper.BOLD
@@ -5442,6 +5679,25 @@ func _run_while(world: WorldData, going: Callable, days: int) -> void:
 
 
 ## Whether the chronicle has an entry of `kind` about town `t` that mentions `text`.
+## Gives town `t`'s people no ways of their own (Leanings), born or since, so its ruler's
+## temperament alone leans it.
+func _plain_ways(world: WorldData, t: int) -> void:
+	var p := world.towns.culture[t]
+	world.cultures.set_born(p, PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
+	for k in Leanings.COUNT:
+		world.cultures.drift[p * Leanings.COUNT + k] = 0.0
+
+
+## Makes the first grown-up of town `t` of temperament `temper` its leader; returns whether
+## there was one.
+func _lead_with(world: WorldData, t: int, temper: int) -> bool:
+	for i in world.people.members(t):
+		if not world.people.is_child(i, world.day) and Leaders.temper(world, i) == temper:
+			Leaders._set_leader(world, t, i, world.day)
+			return true
+	return false
+
+
 func _told(world: WorldData, kind: Chronicle.Kind, t: int, text: String) -> bool:
 	for k in world.chronicle.size():
 		if world.chronicle.kinds[k] == kind and world.chronicle.towns[k] == t and world.chronicle.texts[k].contains(text):

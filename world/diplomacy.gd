@@ -8,10 +8,12 @@ extends RefCounted
 ## - go to war over a feud, or ally with a friend against a shared enemy;
 ## - as a strong chief, demand tribute of a much weaker neighbour, which submits or fights;
 ## - as a kingdom, go to war with a rival realm nearby over the land between them, or as a
-##   bold or proud ruler with a weakened realm (Realms.FRONTIER_COHESION);
+##   warlike ruler with a weakened realm (Realms.FRONTIER_COHESION);
 ## - as a realm's capital at war, raise an army (Armies);
 ## - raid an enemy, a hated neighbour, or, when hungry, any neighbour it doesn't like;
 ## - send traders to a friendly neighbour.
+## How readily it does each is its own: its leanings (Leanings), from its people's ways, its
+## ruler's temperament, its faith and its form of rule.
 ## Walls (Walls) make a town's defenders fight harder, and a realm (Realms) weighs war with
 ## its vassals' strength behind it. A town raided by another people's realm, or pressed for
 ## tribute by another people, draws its own people together (Realms.common_foe).
@@ -69,7 +71,8 @@ const GRUDGE := -25.0
 const HUNGRY_GRUDGE := 0.0
 const RAID_ODDS := 0.3
 const WAR_ODDS := 0.25
-## The chance a month that it does, at war, hungry, or with a grudge.
+## The chance a month that it does, at war, hungry (Drives.hungry), or with a grudge, more
+## or less with its leanings (Leanings.Choice.RAID).
 const WAR_RAID := 0.4
 const HUNGRY_RAID := 0.2
 const GRUDGE_RAID := 0.04
@@ -106,7 +109,8 @@ const SURRENDER := 0.4
 const ABSORB_SIZE := 12
 const ABSORB_SHARE := 0.25
 ## After PEACE_MONTHS of war, sides that are weary (no raid for WEARY_DAYS, or WEARY_LOSSES
-## dead each) make peace with PEACE_CHANCE a month, and keep a truce for TRUCE_YEARS.
+## dead each) make peace with PEACE_CHANCE a month, more or less with the leanings of the
+## side readier for it (Leanings.Choice.PEACE), and keep a truce for TRUCE_YEARS.
 const PEACE_MONTHS := 12
 const WEARY_DAYS := 180
 const WEARY_LOSSES := 3
@@ -131,13 +135,17 @@ const MOST_TRIBUTE := -30.0
 ## strength, rises against it; but not in the years after it was taken (Armies.CONQUERED_YEARS),
 ## nor if it couldn't hold out: with under SURRENDER of what its overlord's realm would have
 ## without it, it would give in at once. Both are for a realm of middling cohesion:
-## Realms.rebel_affinity and rebel_strength.
+## Realms.rebel_affinity and rebel_strength; and the strength it wants is more or less with
+## its leanings (Leanings.Choice.REBEL): a proud ruler wants less.
 const REBEL_AFFINITY := -40.0
 const REBEL_STRENGTH := 0.7
 ## A town at war with an enemy more than twice as strong (HARD_PRESSED) puts itself under
-## the protection of a stronger town it feels PROTECTOR_AFFINITY about.
+## the protection of a stronger town it feels PROTECTOR_AFFINITY about, unless its rulers
+## lean TOO_PROUD or further from hierarchy (Leanings.Lean.HIERARCHY): a proud ruler, or a
+## bold one of an egalitarian people, fights on alone.
 const HARD_PRESSED := 0.5
 const PROTECTOR_AFFINITY := 20.0
+const TOO_PROUD := -1.0
 
 # --- Alliances ---------------------------------------------------------------------------------
 
@@ -150,9 +158,11 @@ const SHARED_ENEMY := -20.0
 
 # --- Trade -------------------------------------------------------------------------------------
 
-## About once a season a town with something to spare sends traders to a neighbour within
-## TRADE_RANGE tiles that each feels TRADE_AFFINITY about the other. They take OFFER_SHARE
+## With TRADE_CHANCE a month (about once a season), more or less with its leanings
+## (Leanings.Choice.TRADE), a town with something to spare sends traders to a neighbour
+## within TRADE_RANGE tiles that each feels TRADE_AFFINITY about the other. They take OFFER_SHARE
 ## of what it can spare (beyond SPARE times what it needs) and bring back as much worth.
+const TRADE_CHANCE := 1.0 / 3.0
 const TRADE_RANGE := 40
 const TRADE_AFFINITY := 0.0
 const OFFER_SHARE := 0.25
@@ -164,10 +174,11 @@ const MOST_TRADED := 20.0
 
 ## A chief whose realm is DEMAND_STRENGTH times as strong as a neighbour's (within
 ## DEMAND_RANGE, on the same land) may demand that it pay tribute: DEMAND_CHANCE a month,
-## more or less with the chief's temperament. The neighbour submits, becoming a vassal, if
-## it's under SUBMIT_SHARE of the demander's strength or feels SUBMIT_AFFINITY about it,
-## unless its leader is proud; otherwise it refuses, and the demander goes to war. So
-## chiefdoms grow into realms, and realms into kingdoms (Realms).
+## more or less with the chief's leanings (Leanings.Choice.DEMAND). The neighbour submits,
+## becoming a vassal, if it's under SUBMIT_SHARE of the demander's strength or feels
+## SUBMIT_AFFINITY about it, each more or less with its leanings (Leaders.submits);
+## otherwise it refuses, and the demander goes to war. So chiefdoms grow into realms, and
+## realms into kingdoms (Realms).
 const DEMAND_STRENGTH := 2.0
 const DEMAND_RANGE := 40
 const DEMAND_CHANCE := 0.08
@@ -177,32 +188,40 @@ const SUBMIT_AFFINITY := 30.0
 ## A kingdom whose realm is RIVAL_STRENGTH as strong as a rival realm's (a capital with
 ## vassals, within BORDER_RANGE, on the same land), that it feels less than RIVAL_AFFINITY
 ## about, may go to war with it over the land between them: BORDER_WAR_CHANCE a month, more
-## or less with its ruler's temperament.
+## or less with its ruler's leanings (Leaders.ambition).
 const RIVAL_STRENGTH := 1.2
 const BORDER_RANGE := 60
 const RIVAL_AFFINITY := 10.0
 const BORDER_WAR_CHANCE := 0.02
 ## An independent chief goes to war of their own will, for land, as kings do, with
-## AMBITION_CHANCE a month (by their temperament: Leaders.ambition), against any independent
+## AMBITION_CHANCE a month (by their leanings: Leaders.ambition), against any independent
 ## town within AMBITION_RANGE, realm or not: from the first chiefs, in the Ancient era, these
 ## are the wars the first states rise from.
 const AMBITION_CHANCE := 0.006
 const AMBITION_RANGE := 40
-## Want and riches (Phase 9b). A ruler goes to war of their own will (as above) up to WANT
-## times as readily more with a town that has what theirs lacks:
-## - land, its people going hungry or out of work (land_hunger): any town, within the usual
+## What draws them (Phase 9b; _Motive). A ruler goes to war of their own will (as above) up
+## to WANT times as readily more with a town that has what theirs lacks:
+## - land, its people going hungry or out of work (Drives.land): any town, within the usual
 ##   reach;
 ## - the ore it lacks for its best metal (Towns.ore_lacked): a town with that ore near it;
 ## - wood, when it's short of it (Towns.short_of_wood): a town with woods to spare.
-## And RICHES times as readily more with a town that has found gold or silver it can still
-## dig, and up to RICHES more again for its treasure (all of it at Leaders.RICH_TREASURE).
+## And RICHES times its riches (Drives.riches: up to 2) as readily more with a town that has
+## gold or silver to dig or treasure, more for a mercantile ruler (Leanings.Choice.RICHES).
 ## For ore, wood or riches, they go as far as Realms.FRONTIER_RANGE, and to war with a town
-## of any realm, weighed against the whole realm. The chronicle tells what drew them most.
+## of any realm, weighed against the whole realm. A town of their own people draws them as
+## their leanings have it (Leanings.Choice.KIN_WAR): less if they're close-knit, more if
+## loose-knit. The chronicle tells what drew them most, and kinship only if their town is
+## loose-knit enough to be known for it (KIN_TOLD).
 const WANT := 2.0
-const WANT_RATION := 0.9
 const RICHES := 1.5
+## How much a town of their own people draws a ruler at a loose-knit leaning of
+## Leanings.NOTED.
+const KIN_TOLD := exp(Leanings.NOTED)
+## What draws a ruler to war with a town (Motives): a weakened realm, the land, an ore it
+## lacks, woods, riches, or kin they care little for.
+enum _Motive { WEAK, LAND, ORE, WOODS, RICHES, KIN }
 
-enum _Roll { RAID = 60, PEACE, FIGHT, FALL, DEMAND, BORDER }
+enum _Roll { RAID = 60, PEACE, FIGHT, FALL, DEMAND, BORDER, TRADE }
 
 
 ## A town's dealings for the month (see the class description).
@@ -370,7 +389,7 @@ static func _raid(world: WorldData, t: int, day: int) -> void:
 	var relations := world.relations
 	if world.parties.is_out(t, Parties.Kind.RAID) or towns.men[t] < MIN_RAIDERS:
 		return
-	var hungry := towns.ration[t] < 0.85 or towns.food[t] < 15.0 * towns.size[t]
+	var hungry := Drives.hungry(world, t)
 	var best := -1
 	var best_score := 0.0
 	var best_war := false
@@ -394,13 +413,8 @@ static func _raid(world: WorldData, t: int, day: int) -> void:
 			best_war = war
 	if best < 0:
 		return
-	var chance := WAR_RAID if best_war else (HUNGRY_RAID if hungry else GRUDGE_RAID)
-	# Its leader's temperament, its council and its faith make it raid more or less.
-	chance *= Leaders.raid_share(world, t)
-	if Faiths.holds(world, t, Faiths.Tenet.WAR):
-		chance *= Faiths.WAR_RAIDS
-	elif Faiths.holds(world, t, Faiths.Tenet.PEACE):
-		chance *= Faiths.PEACE_RAIDS
+	var chance := (WAR_RAID if best_war else (HUNGRY_RAID if hungry else GRUDGE_RAID)) \
+			* Leanings.ready(world, t, Leanings.Choice.RAID)
 	if _chance(world, t, day, _Roll.RAID) >= chance:
 		return
 	var raiders := _free_people(world, t, true, _raiders(world, t, best))
@@ -460,9 +474,12 @@ static func fight(world: WorldData, a: int, d: int, raiders: PackedInt32Array, d
 			people.carried[i] = plunder / survivors.size()
 		if not survivors.is_empty():
 			loot = towns.take_treasure(d, a, PLUNDER)  # And its gold and silver.
-	# How it sits with each town's people.
+	# How it sits with each town's people, and with their ways (Leanings).
 	Leaders.fought(world, a, won)
 	Leaders.fought(world, d, not won)
+	Leanings.feel(world, a if won else d, Leanings.Felt.WON)
+	if towns.culture[a] != towns.culture[d]:
+		Leanings.feel(world, d, Leanings.Felt.RAIDED)
 	# The grudges it leaves.
 	relations.adjust(d, a, Relations.Reason.RAIDED, RAIDED, MOST_RAIDED, 0.0, day)
 	if defenders_lost > 0:
@@ -530,7 +547,7 @@ static func _friends(world: WorldData, t: int) -> PackedInt32Array:
 # --- War and peace -----------------------------------------------------------------------------
 
 ## Its rulers go to war over a feud: with a town it feels WAR_AFFINITY or worse about (sooner
-## or later by their temperament, and later for a council, which must agree: see
+## or later by their leanings, and later for a council, which must agree: see
 ## Leaders.grudge), that has wronged it, if it isn't too weak. At most one a month. Allies
 ## join in.
 static func _declare_war(world: WorldData, t: int, day: int) -> void:
@@ -552,13 +569,13 @@ static func _declare_war(world: WorldData, t: int, day: int) -> void:
 
 
 ## A strong chief demands tribute of a much weaker neighbour (see DEMAND_STRENGTH): the
-## weakest near one, whose rulers submit or refuse, by their temperament (Leaders.submits),
-## and are made war on.
+## weakest near one, whose rulers submit or refuse, by their leanings (Leaders.submits), and
+## are made war on.
 static func _demand_tribute(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
 	if towns.overlord[t] >= 0 or towns.at_war[t] or Leaders.rule(towns, t) != Leaders.Rule.CHIEF \
-			or _chance(world, t, day, _Roll.DEMAND) >= DEMAND_CHANCE * Leaders.raid_share(world, t):
+			or _chance(world, t, day, _Roll.DEMAND) >= DEMAND_CHANCE * Leanings.ready(world, t, Leanings.Choice.DEMAND):
 		return
 	var ours := Realms.strength(world, t)
 	var best := -1
@@ -583,7 +600,9 @@ static func _demand_tribute(world: WorldData, t: int, day: int) -> void:
 	if Leaders.submits(world, best, theirs, ours, relations.affinity(world, best, t, day)):
 		_become_vassal(world, best, t, day, "%s demanded tribute of %s, who submitted." % [
 				Leaders.ruler_said(world, t), _who(world, best)])
+		Leanings.feel(world, best, Leanings.Felt.BOWED)
 		return
+	Leanings.feel(world, best, Leanings.Felt.DEFIED)
 	relations.start_war(t, best, day)
 	world.chronicle.add(day, Chronicle.Kind.WAR, "%s refused to pay tribute to %s, who went to war with them." % [
 			Leaders.ruler_said(world, best), Leaders.ruler_of(world, t)], t)
@@ -593,13 +612,14 @@ static func _demand_tribute(world: WorldData, t: int, day: int) -> void:
 ## A ruler's war of their own will, for land and power: a king's against a rival realm nearby
 ## (see RIVAL_STRENGTH), or an independent chief's against any independent town near enough
 ## (see AMBITION_CHANCE); the one they have the best odds against, nearest first, and the
-## one that tempts them most. Their temperament decides (Leaders.ambition): how often they go
-## to war, how much stronger than the enemy they want to be, and how little they must like
-## them. A faith of war makes them readier, one of peace less so. A bold or proud ruler goes
-## to war with a weakened realm (under Realms.FRONTIER_COHESION) Realms.FRONTIER_WAR times as
-## readily, and from as far as Realms.FRONTIER_RANGE: with its capital or any of its vassals,
-## weighed against the whole realm, which comes to their defence. And any ruler goes to war
-## the more readily for what their town lacks and for another's riches (see WANT and RICHES).
+## one that tempts them most. Their leanings decide (Leaders.ambition): how often they go to
+## war, how much stronger than the enemy they want to be, and how little they must like
+## them. A warlike ruler (Realms.FRONTIER_MARTIAL) goes to war with a weakened realm (under
+## Realms.FRONTIER_COHESION) Realms.FRONTIER_WAR times as readily, and from as far as
+## Realms.FRONTIER_RANGE: with its capital or any of its vassals, weighed against the whole
+## realm, which comes to their defence. And any ruler goes to war the more readily for what
+## their town lacks and for another's riches (see WANT and RICHES). What draws them to each
+## town pulls on them (Motives), and the strongest pull is the reason the chronicle gives.
 static func _border_war(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
@@ -608,24 +628,25 @@ static func _border_war(world: WorldData, t: int, day: int) -> void:
 	if towns.overlord[t] >= 0 or towns.at_war[t] or will.x <= 0.0:
 		return
 	var chance := (BORDER_WAR_CHANCE if kingdom else AMBITION_CHANCE) * will.x
-	if Faiths.holds(world, t, Faiths.Tenet.WAR):
-		chance *= Faiths.WAR_RAIDS
-	elif Faiths.holds(world, t, Faiths.Tenet.PEACE):
-		chance *= Faiths.PEACE_RAIDS
-	var frontier := Leaders.led_by(world, t, Leaders.Temper.BOLD) or Leaders.led_by(world, t, Leaders.Temper.PROUD)
+	var lean := Leanings.vector(world, t)
+	var frontier := lean[Leanings.Lean.MARTIAL] >= Realms.FRONTIER_MARTIAL
+	var greed := exp(Leanings.weigh(lean, Leanings.Choice.RICHES))
+	var kin := exp(Leanings.weigh(lean, Leanings.Choice.KIN_WAR))
 	# What their town lacks: land, for its hungry or idle; the ore for its metal; wood.
-	var land := land_hunger(world, t)
+	var land := Drives.land(world, t)
 	var ore := towns.ore_lacked(world, t)
 	var wood := towns.short_of_wood(t)
 	var wanting := maxf(land, 1.0 if ore != WorldData.Ore.NONE or wood else 0.0)
 	var roll := _chance(world, t, day, _Roll.BORDER)
-	if roll >= chance * (Realms.FRONTIER_WAR if frontier else 1.0) * (1.0 + WANT * wanting) * (1.0 + 2.0 * RICHES):
+	if roll >= chance * (Realms.FRONTIER_WAR if frontier else 1.0) * (1.0 + WANT * wanting) \
+			* (1.0 + 2.0 * RICHES * greed) * maxf(kin, 1.0):
 		return  # Nothing could tempt them this month.
 	var reach := BORDER_RANGE if kingdom else AMBITION_RANGE
 	var ours := Realms.strength(world, t)
+	var motives := Motives.new()
 	var best := -1
 	var best_score := 0.0
-	var best_why := ""
+	var best_why := -1
 	for o in relations.acquaintances(t):
 		if towns.culture[o] < 0 or relations.at_war(t, o) or not _may_attack(world, t, o, day) \
 				or relations.affinity(world, t, o, day) >= will.z:
@@ -636,21 +657,28 @@ static func _border_war(world: WorldData, t: int, day: int) -> void:
 		var capital := Realms.capital(towns, o)
 		var weak := frontier and capital != t and towns.realm_id[capital] >= 0 \
 				and Realms.cohesion(world, capital) < Realms.FRONTIER_COHESION and _may_attack(world, t, capital, day)
-		# What draws them to it: the land, or what it has that theirs lacks; its riches.
+		# What draws them to it: its realm weakened; the land, or what it has that theirs
+		# lacks; its riches; and whether it's of their own people.
+		motives.clear()
+		if weak:
+			motives.pull(_Motive.WEAK, Realms.FRONTIER_WAR)
 		var wants := land
-		var why := "land" if land > 0.0 else ""
+		var why := _Motive.LAND
 		var far := false  # Whether it's worth going further than for land.
 		if ore != WorldData.Ore.NONE and towns.ore_kinds_near(world, o) & (1 << ore):
 			wants = 1.0
-			why = WorldData.ORE_NAMES[ore]
+			why = _Motive.ORE
 			far = true
 		elif wood and towns.has_woods(o):
 			wants = 1.0
-			why = "woods"
+			why = _Motive.WOODS
 			far = true
-		var found := towns.riches_near(world, o)
-		var riches := (1.0 if found != 0 else 0.0) + minf(towns.treasure(o) / Leaders.RICH_TREASURE, 1.0)
-		var tempt := (Realms.FRONTIER_WAR if weak else 1.0) * (1.0 + WANT * wants) * (1.0 + RICHES * riches)
+		motives.pull(why, 1.0 + WANT * wants)
+		var riches := Drives.riches(world, o)
+		motives.pull(_Motive.RICHES, 1.0 + RICHES * riches * greed)
+		if towns.culture[o] == towns.culture[t]:
+			motives.pull(_Motive.KIN, kin, KIN_TOLD)
+		var tempt := motives.total()
 		if roll >= chance * tempt:
 			continue
 		var drawn := wants > 0.0 or riches > 0.0
@@ -665,18 +693,7 @@ static func _border_war(world: WorldData, t: int, day: int) -> void:
 		if score > best_score:
 			best_score = score
 			best = o
-			# The chronicle tells what drew them most.
-			var pulls := [Realms.FRONTIER_WAR if weak else 1.0, 1.0 + WANT * wants, 1.0 + RICHES * riches]
-			var most: int = pulls.find(pulls.max())
-			if pulls.max() <= 1.0:
-				best_why = ""
-			elif most == 0:
-				best_why = "weak"
-			elif most == 1:
-				best_why = why
-			else:
-				best_why = ("gold and silver" if found == Towns.FOUND_GOLD | Towns.FOUND_SILVER else "gold"
-						if found == Towns.FOUND_GOLD else "silver") if found != 0 else "treasure"
+			best_why = motives.strongest()  # The chronicle tells what drew them most.
 	if best < 0:
 		return
 	relations.start_war(t, best, day)
@@ -685,38 +702,33 @@ static func _border_war(world: WorldData, t: int, day: int) -> void:
 	var after := named + "," if named.contains(", ") else named  # Within a sentence, after what drew them.
 	var text: String
 	match best_why:
-		"weak":
+		_Motive.WEAK:
 			if towns.overlord[best] >= 0:
 				text = "%s went to war with %s, seeing %s weakened." % [ruler, towns.town_name[best],
 						Realms.realm_name(world, towns.overlord[best])]
 			else:
 				text = "%s went to war with %s, seeing it weakened." % [ruler, Realms.realm_name(world, best)]
-		"land":
+		_Motive.LAND:
 			text = "Hungry for land, %s went to war with %s." % [after, _who(world, best)]
-		"woods":
+		_Motive.ORE:
+			var metal := WorldData.ORE_NAMES[ore]
+			text = "Short of %s, %s went to war with %s for the %s near it." % [metal, after, _who(world, best), metal]
+		_Motive.WOODS:
 			text = "Short of wood, %s went to war with %s for its woods." % [after, _who(world, best)]
-		"gold", "silver", "gold and silver", "treasure":
-			text = "%s went to war with %s for its %s." % [ruler, _who(world, best), best_why]
-		"":
+		_Motive.RICHES:
+			var found := towns.riches_near(world, best)
+			var riches := ("gold and silver" if found == Towns.FOUND_GOLD | Towns.FOUND_SILVER else "gold"
+					if found == Towns.FOUND_GOLD else "silver") if found != 0 else "treasure"
+			text = "%s went to war with %s for its %s." % [ruler, _who(world, best), riches]
+		_Motive.KIN:
+			text = "Heedless of kinship, %s went to war with %s." % [after, _who(world, best)]
+		_:
 			if kingdom:
 				text = "%s went to war with %s over the lands between them." % [ruler, Realms.realm_name(world, best)]
 			else:
 				text = "%s went to war with %s for the land between them." % [ruler, _who(world, best)]
-		_:  # An ore it lacks.
-			text = "Short of %s, %s went to war with %s for the %s near it." % [best_why, after, _who(world, best),
-					best_why]
 	world.chronicle.add(day, Chronicle.Kind.WAR, text, t)
 	_join_allies(world, t, best, day)
-
-
-## How hungry a town is for land, from 0 to 1 (WANT): its people hungry (ration under
-## WANT_RATION, to the full 0.3 under it), or out of work (Towns.out_of_work over
-## Unrest.TOLERATED, to the full at Unrest.WORST), whichever is more.
-static func land_hunger(world: WorldData, t: int) -> float:
-	var towns := world.towns
-	var hunger := clampf((WANT_RATION - towns.ration[t]) / 0.3, 0.0, 1.0)
-	var idle := clampf((towns.out_of_work[t] - Unrest.TOLERATED) / (Unrest.WORST - Unrest.TOLERATED), 0.0, 1.0)
-	return maxf(hunger, idle)
 
 
 ## Now that `a` and `b` are at war, each side's friends (allies, and overlords defending
@@ -754,9 +766,8 @@ static func _wars(world: WorldData, t: int, day: int) -> void:
 		elif (day - relations.war_since[k]) / WorldData.DAYS_PER_MONTH >= PEACE_MONTHS \
 				and (day - relations.war_last_raid[k] >= WEARY_DAYS
 				or (relations.war_losses_a[k] >= WEARY_LOSSES and relations.war_losses_b[k] >= WEARY_LOSSES)) \
-				and _chance(world, t * 31 + b, day, _Roll.PEACE) < PEACE_CHANCE * (Leaders.CAUTIOUS_PEACE
-				if Leaders.led_by(world, t, Leaders.Temper.CAUTIOUS) or Leaders.led_by(world, b, Leaders.Temper.CAUTIOUS)
-				else 1.0):
+				and _chance(world, t * 31 + b, day, _Roll.PEACE) < PEACE_CHANCE * maxf(Leanings.ready(world, t,
+				Leanings.Choice.PEACE), Leanings.ready(world, b, Leanings.Choice.PEACE)):
 			_make_peace(world, k, day)
 		if world.towns.culture[t] < 0:
 			return
@@ -767,6 +778,7 @@ static func _wars(world: WorldData, t: int, day: int) -> void:
 static func _give_in(world: WorldData, k: int, loser: int, victor: int, day: int) -> void:
 	var towns := world.towns
 	world.relations.end_war(k, day, 0)
+	Leanings.feel(world, victor, Leanings.Felt.WON)
 	if towns.size[loser] < ABSORB_SIZE or towns.size[loser] < ABSORB_SHARE * towns.size[victor]:
 		absorb(world, loser, victor, day)
 		return
@@ -860,7 +872,7 @@ static func _make_peace(world: WorldData, k: int, day: int) -> void:
 static func _seek_protection(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
-	if towns.overlord[t] >= 0 or Leaders.led_by(world, t, Leaders.Temper.PROUD):
+	if towns.overlord[t] >= 0 or Leanings.of(world, t, Leanings.Lean.HIERARCHY) <= TOO_PROUD:
 		return  # A vassal already, or too proud to become one.
 	for enemy in relations.enemies(t):
 		var theirs := strength(world, enemy)
@@ -881,6 +893,7 @@ static func _seek_protection(world: WorldData, t: int, day: int) -> void:
 			continue
 		_become_vassal(world, t, best, day, "Hard pressed by %s, %s put themselves under the protection of %s." % [
 				towns.town_name[enemy], towns.town_name[t], towns.town_name[best]])
+		Leanings.feel(world, t, Leanings.Felt.BOWED)
 		if not relations.at_war(best, enemy):
 			relations.start_war(best, enemy, day)
 			world.chronicle.add(day, Chronicle.Kind.WAR, "%s joined %s's war against %s." % [towns.town_name[best],
@@ -909,13 +922,14 @@ static func _serve_overlord(world: WorldData, t: int, day: int) -> void:
 	var held := Realms.cohesion(world, overlord)
 	var ours := strength(world, t)
 	if relations.affinity(world, t, overlord, day) <= Realms.rebel_affinity(held) and not relations.in_truce(t, overlord, day) \
-			and ours >= Realms.rebel_strength(held, Leaders.led_by(world, t, Leaders.Temper.PROUD)) * strength(world, overlord) \
+			and ours >= Realms.rebel_strength(held, Leanings.ready(world, t, Leanings.Choice.REBEL)) * strength(world, overlord) \
 			and ours >= SURRENDER * (Realms.strength(world, overlord) - Realms.levy_share(world, overlord) * ours):
 		towns.overlord[t] = -1
 		relations.start_war(t, overlord, day)
 		Annals.tell(world, day, Chronicle.Kind.REBELLION, "%s rose against %s, and would pay them tribute no more." % [
 				towns.town_name[t], towns.town_name[overlord]], t, towns.realm_id[overlord])
 		Realms.rose(world, t, overlord, day)
+		Leanings.feel(world, t, Leanings.Felt.DEFIED)
 		_join_allies(world, t, overlord, day)
 		return
 	if (world.month() + t) % 3 != 1:
@@ -978,12 +992,13 @@ static func _alliances(world: WorldData, t: int, day: int) -> void:
 
 # --- Trade -------------------------------------------------------------------------------------
 
-## About once a season, a town with something to spare sends traders with some of it to the
-## friendly neighbour that lacks it most, or has most to give back.
+## Now and then (TRADE_CHANCE), a town with something to spare sends traders with some of it
+## to the friendly neighbour that lacks it most, or has most to give back.
 static func _trade(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
-	if (world.month() + t) % 3 != 0 or world.parties.is_out(t, Parties.Kind.TRADE):
+	if world.parties.is_out(t, Parties.Kind.TRADE) \
+			or _chance(world, t, day, _Roll.TRADE) >= TRADE_CHANCE * Leanings.ready(world, t, Leanings.Choice.TRADE):
 		return
 	var offer := -1
 	var most := 10.0
@@ -1045,6 +1060,8 @@ static func exchange(world: WorldData, a: int, p: int, goods: int, amount: float
 		_add_goods(towns, a, back, got)
 	var first := not relations.has(a, p, Relations.Reason.TRADED)
 	relations.adjust(a, p, Relations.Reason.TRADED, TRADED, 0.0, MOST_TRADED, day)
+	Leanings.feel(world, a, Leanings.Felt.TRADED)
+	Leanings.feel(world, p, Leanings.Felt.TRADED)
 	if first:
 		var bringing := "%s for %s" % [GOODS_NAMES[goods], GOODS_NAMES[back]] if back >= 0 else "gifts of " + GOODS_NAMES[goods]
 		world.chronicle.add(day, Chronicle.Kind.TRADE, "%s began to trade with %s, bringing %s." % [towns.town_name[a],

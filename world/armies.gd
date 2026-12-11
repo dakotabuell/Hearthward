@@ -38,7 +38,7 @@ const LEVY_AFFINITY := -30.0
 const RANGE := 60
 ## It marches on a town only if its strength in the field is MARCH_RATIO times the town's
 ## (walls aside: a siege can starve a town out), with this chance a month (more or less with
-## its ruler's temperament).
+## its leanings: Leanings.Choice.CAMPAIGN).
 const MARCH_RATIO := 1.5
 const CAMPAIGN_CHANCE := 0.35
 
@@ -161,12 +161,8 @@ static func campaign(world: WorldData, t: int, day: int) -> bool:
 	if towns.overlord[t] >= 0 or towns.at_war[t] == 0 or towns.besieged[t] \
 			or Leaders.rule(towns, t) != Leaders.Rule.CHIEF:
 		return false
-	var chance := CAMPAIGN_CHANCE * Leaders.raid_share(world, t)
-	if Faiths.holds(world, t, Faiths.Tenet.WAR):
-		chance *= Faiths.WAR_RAIDS
-	elif Faiths.holds(world, t, Faiths.Tenet.PEACE):
-		chance *= Faiths.PEACE_RAIDS
-	if Towns._roll(world, 1000003 + t, day, _Roll.CAMPAIGN) >= chance:
+	if Towns._roll(world, 1000003 + t, day, _Roll.CAMPAIGN) >= CAMPAIGN_CHANCE * Leanings.ready(world, t,
+			Leanings.Choice.CAMPAIGN):
 		return false
 	var realm_towns := Realms.towns_of(world, t)
 	# A town of its own under siege comes first.
@@ -765,6 +761,7 @@ func _take(world: WorldData, k: int, how: String, day: int) -> void:
 		disband(world, k)
 		return  # A war for the throne won: the realm passes to the claimant.
 	Realms.claimant_taken(world, o, t, day)
+	Leanings.feel(world, t, Leanings.Felt.WON)
 	var plunder := minf(towns.food[o] * Diplomacy.PLUNDER, soldiers.size() * Humans.LOAD)
 	towns.food[o] -= plunder
 	for i in soldiers:

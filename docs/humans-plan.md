@@ -3,8 +3,8 @@
 The plan for the people of Hearthward: how they live, organise, progress and
 fight, and the order they're built in. Update the status of each phase as work lands.
 
-**Status:** Phases 1 to 8g, 8i to 8k, 9 and 9b done, and Phase 8h's seas, ships and
-ports, 2026-12-09:
+**Status:** Phases 1 to 8g, 8i to 8k, 9, 9b and 9c done, and Phase 8h's seas, ships and
+ports, 2026-12-10:
 - people and bands;
 - knowledge and building;
 - relations and conflict;
@@ -49,7 +49,12 @@ ports, 2026-12-09:
   carried town to town by traders, tribute bearers and those fleeing it, which takes a
   quarter or more of a people; gold and silver found, dug and kept as treasure, plundered
   and coveted; and rulers going to war for the land, ore, wood and riches their towns
-  lack.
+  lack;
+- weighted choices, shared ties and peoples' ways (Phase 9c): a town's choices weighed
+  by six leanings that add up its people's ways, its ruler's temperament, its faith and
+  its rule; a faith, knowledge and the swelling sickness spreading along one graph of
+  ties between towns; and each people's ways, born from the world's seed, drifting with
+  what befalls it.
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
@@ -2858,7 +2863,229 @@ WorldChecks every year. Phase 9's final runs are given for comparison.
   for wood and ore don't win the wood or ore: tribute in kind (logs, bars) from a vassal
   to an overlord that lacks them would close that loop, and is proposed as a follow-up.
 
+### Phase 9c: weighted choices, shared ties and peoples' ways (done)
+
+The designer's ask (2026-12-09): to think through how the mechanics are built. They see
+choices as "graphs with nodes and weights which can be summed up to make a choice", with
+weights that come from a society's culture biasing it one way or another. They want the
+engine to scale by graph theory or other algorithmic means, not grow into one giant
+if-else. The design below was proposed, and the designer took its recommendations
+(2026-12-09):
+- six axes for a people's ways;
+- slow, bounded drift with what befalls a people, judged against the world's other peoples;
+- steps 1 to 4 now, and step 5 (building and work as allocations) with Phase 10.
+
+**The design: four layers.** Before this phase, each choice judged its own inputs in its
+own way: a table per temperament (Leaders.AMBITION, WAR_ODDS, COVETS, SUBMITS_WEAKER,
+SUBMITS_LIKING, GRUDGE, Realms.PRESS_CLAIM), special cases (`if led_by(BOLD) or
+led_by(PROUD)`), a faith's tenets multiplied in where each choice remembered to
+(Faiths.WAR_RAIDS, PEACE_RAIDS, KINSHIP_SHARE, OPEN_LEARNING, PULL_ZEAL), and three ways of
+deciding whether two towns deal with each other. Each new cause meant another branch in
+every choice it touched. Now:
+
+1. **Ties** (world/ties.gd). One typed, weighted graph between the towns that know each
+   other, with a strength from 0 to 1 on each of seven channels (Tie): kin (the same
+   people), trade (Relations.Reason.TRADED, in full at TRADE_FULL, 2.5), lord, vassal, the
+   same realm, allies, and near (within NEAR, 20 tiles). Whatever spreads from town to
+   town weighs the channels by rates of its own, and combines them in one of three ways
+   (Combine, in conductance):
+   - ANY: each channel a route that may carry it, the chance any does:
+     1 − Π(1 − rate × strength). The swelling sickness travels this way.
+   - MOST: the best channel. Knowledge travels this way.
+   - PRODUCT: each channel multiplies it by 1 + (rate − 1) × strength. A faith's pull
+     travels this way.
+
+   The strongest channel (strongest) names the route in the chronicle. in_touch is the
+   one test of whether two towns are in touch (fragile knowledge). networks finds the
+   pieces of the world that something could travel through (union-find, with path
+   halving), and `tools/fast_forward.gd --peoples` counts them.
+2. **Drives** (world/drives.gd). What a town needs, each on a fixed scale of its own, read
+   by every choice that cares, rather than each judging hunger its own way. These are:
+   - hungry, for raiders: rations under HUNGRY_RATION (0.85) or stores under HUNGRY_STORES
+     (15) days a head;
+   - land, from 0 to 1, as rations fall from WANT_RATION (0.9) to LAND_RATION (0.6), or
+     idleness from Unrest.TOLERATED to WORST;
+   - riches, from 0 to 2: gold or silver to dig, and treasure.
+3. **Leanings** (world/leanings.gd). Six axes, each a number about 0 (Lean):
+   - warlike or peaceable (MARTIAL);
+   - mercantile or self-sufficient (MERCANTILE);
+   - devout or worldly (PIOUS);
+   - open to strangers or insular (OPEN);
+   - close-knit or loose-knit (KIN);
+   - hierarchical or egalitarian (HIERARCHY).
+
+   A town's leanings (vector) are the sum of what shapes them, each a table of rows over
+   the six: its people's ways (Cultures.way), its ruler's temperament (TEMPERS), its
+   faith's tenets (TENETS) and its form of rule (RULES). Sources, leanings and choices
+   make a small graph, and the tables are its edges, kept in one file.
+4. **Choices.** Each choice has a row of weights over the leanings (WEIGHTS, by Choice).
+   It's made e^(weights · leanings) times as readily as its usual chance (ready), or, for
+   a threshold in affinity, that sum sooner (shift). Adding in log space is multiplying
+   chances, so +0.7 of a leaning a choice weighs fully doubles it, and −0.7 halves it.
+   Each choice keeps its own usual chance and limits, and only how leanings move it lives
+   in the table. A choice with several reasons (a ruler's war of their own will) adds up
+   its motives (world/motives.gd): each pulls by a multiplier, the pulls multiply, and
+   the strongest is the reason the chronicle gives. A motive that's only worth telling
+   when it stands out names the least pull it's told at.
+
+**Peoples' ways** (Cultures, Leanings).
+- Each people is born with ways of its own, from its seed (born): one strong (0.5 to 0.8,
+  for or against), another lesser (0.3 to 0.5), the rest mild (within 0.15).
+- What befalls its towns is counted over the year (feel, Felt), each event in one of ten
+  kinds:
+  - WON: raids won or driven off, wars won, towns taken;
+  - KILLED: its people killed fighting;
+  - RAIDED: raids on it by other peoples;
+  - TRADED: trade done;
+  - TAUGHT: techs learned from other peoples;
+  - HARDSHIP: sickness breaking out, and a third of one for each month of famine
+    (FAMINE_FELT);
+  - SHARED: food shared with its own in need;
+  - QUARREL: splits in a quarrel;
+  - DEFIED: risings, break-aways, claims to a throne and refusals of tribute;
+  - BOWED: submitting to tribute or for protection, and kingdoms proclaimed.
+- **The yearly drift.** Once a year (yearly), each people's share of each kind, per town,
+  is set against the world's. For each kind, how far it stands from the world's share, as
+  a share of that (or of FELT_FLOOR, 0.02 a town), up to the whole of it either way,
+  moves its ways by that kind's IMPULSES (0.02 a year at most). So a people that wins
+  more than most grows warlike, and one that trades less than most self-sufficient.
+  Events that come together cancel out: a people that fights a lot both wins and loses
+  men, so its way moves with how it fares, not with how often it fights.
+- Each year its drift goes back RELAX (5%) of the way to its born ways, and is never
+  more than MOST_DRIFT (0.6) from them. A kind felt at the most, year on year, settles
+  at 0.4.
+- The annals tell when a people's way reaches NOTED (0.4), and when it falls back under
+  UNNOTED (0.3): "The Kavari grew warlike.", "The Kavari were warlike no more."
+  (Chronicle.Kind.WAYS).
+- The band panel has a Ways line (Leanings.describe): "Ways: the Kavari are warlike and
+  close-knit · Ostra, with its bold chief and its faith of war: very warlike,
+  egalitarian".
+
+**What moved where.** The old tables were fitted onto the weights, so the temperaments do
+about what they did:
+
+| Choice (where) | Weights | Was | Now (bold, cautious, generous, pious, proud, wise) |
+| --- | --- | --- | --- |
+| Raid, demand tribute, raise an army (Diplomacy._raid, _demand_tribute, Armies.campaign) | 0.6 warlike | bold 1.5, cautious 0.5, council 0.8; faith of war 1.5, peace 0.5 | 1.52, 0.43, 0.66, 0.89, 1.27, 1; council 0.74; war 1.43, peace 0.55 |
+| A ruler's war of their own will: how often (Leaders.ambition) | 1.0 warlike | AMBITION 2, 0.25, 0.5, 0.8, 1.5, 1; faith 1.5 or 0.5 | 2.01, 0.25, 0.50, 0.82, 1.49, 1; war 1.82, peace 0.37 |
+| … the odds they want (between 1 and 2.5) | 1.4 × e^(−0.35 warlike) | WAR_ODDS 1, 2, 1.5, 1.2, 1.2, 1.5 | 1.10, 2.29, 1.79, 1.50, 1.22, 1.4 |
+| … how well they may like a town and still fall on it (0 to 90) | 10 + 86 warlike | COVETS 70, 0, 0, 10, 40, 10 | 70, 0, 0, 0, 44, 10 |
+| … the pull of a town of their own people | e^(−close-knit) | none | 1 at 0; 0.55 close-knit 0.6; 1.8 loose-knit −0.6 ("Heedless of kinship, …", told past loose-knit 0.4: Diplomacy.KIN_TOLD) |
+| … the pull of riches | 1 + 1.5 × riches × e^(mercantile) | 1 + 1.5 × riches | the same at 0; ×1.8 at mercantile 0.6 |
+| … a weakened realm (Realms.FRONTIER_MARTIAL) | warlike 0.3 or more | bold or proud | bold or proud unless peaceable; any warlike town |
+| Over a wrong (Leaders.grudge, affinity) | 14 warlike | GRUDGE 10, −15, −5, 0, 5, 0; council −10 | 9.8, −19.6, −9.8, −2.8, 5.6, 0; council −7 |
+| Submit to a demand (Leaders.submits): weaker than | 0.3 × e^(hierarchical) | 0.15, 0.5, 0.3, 0.3, 0, 0.4 | 0.15, 0.49, 0.3, 0.3, 0.04, 0.4 |
+| … or like the demander at | 30 × e^(−1.2 hierarchical) | 70, 15, 20, 30, never, 30 | 69, 16, 30, 30, 330, 21 |
+| Seek protection (Diplomacy.TOO_PROUD) | hierarchical over −1 | never if proud | never if proud, or bold of an egalitarian people |
+| Rise against an overlord (Realms.rebel_strength) | e^(0.168 hierarchical) | proud 0.5 of the overlord, others 0.7 | 0.62, 0.76, 0.7, 0.7, 0.50, 0.74 |
+| Press a claim to a throne (Realms.press, up to 0.95) | 0.45 × e^(0.6 warlike − 0.3 hierarchical) | PRESS_CLAIM 0.9, 0.2, 0.3, 0.5, 0.9, 0.4; only bold or proud without blood | 0.85, 0.17, 0.30, 0.40, 0.95, 0.41; without blood, 0.8 or more (CLAIMANT_READY) |
+| Make peace (Diplomacy._wars), the readier side's | −0.5 warlike | cautious 2 | 0.70, 2.01, 1.42, 1.11, 0.82, 1 |
+| Share with kin (Towns._ask_kin, up to 0.9) | 0.5 × e^(close-knit) | 0.5; generous or kinship 0.7 | 0.5; generous 0.71, kinship 0.71 |
+| Trade (Diplomacy._trade) | e^(mercantile) / 3 a month | every third month | a third a month at 0 |
+| Faith: pull on others; hold (Faiths.monthly) | e^(devout); e^(0.5 devout) | zeal 1.5, pious leader 1.5 | zeal 1.49, pious 1.49; and a people's devotion |
+| Learn from strangers (Towns._learn_from_neighbours) | 0.03 × e^(open), at most 0.08 (SAME_PEOPLE) | openness 1.5 | openness 1.49; and a people's openness |
+| Sacred buildings first (Towns.SACRED_FIRST) | devout 0.3 or more | a pious leader | a pious leader, a zealous faith or a devout people |
+
+Temperaments' abilities that aren't leanings stay as they were: a wise leader's town
+learns faster (Leaders.WISE_LESSONS), a pious leader raises legitimacy
+(PIOUS_LEGITIMACY) and prefers a shaman, and a chief leads their fighters
+(CHIEF_LEADS). A leader's temperament now leans their town under any rule: an elder's or
+a council speaker's, too. Raids already worked this way, and now submitting and grudges
+do as well.
+
+**The shared ties.** Three spreads use the one graph:
+- **A faith's pull** (PRODUCT, Faiths.PULL_TIES 2, 1.5, 3, 1, 1, 1.5, 1). It's as before,
+  but trade is graded by how much the towns trade, and the other town's devotion
+  multiplies the pull (Choice.PULL), replacing PULL_ZEAL and PULL_PIOUS.
+- **Knowledge** (MOST, Knowledge.NEIGHBOURS_TEACH 0.08 for kin and trade), at least
+  STRANGERS (0.03) times the town's openness, though never more than from kin.
+- **The swelling sickness** (ANY, Diseases.PLAGUE_TIES: 0.4 for trade, lord and vassal,
+  0.2 for near), in place of PLAGUE_FLED and the old order of checks. Routes now add up:
+  a trading vassal nearby catches it with 0.71 of the chance, not 0.4.
+
+**Saves.** Format 23 keeps each people's drift, this year's felt and its noted ways.
+Worlds saved before it load with the ways each people was born with, unmoved. WorldChecks
+checks their sizes and bounds.
+
+**Measured** (2026-12-10). Medium maps, seeds 1234 and 777, 300 years each with
+tools/fast_forward.gd (`--every 2 --peoples --chronicle --annals --save`), which runs
+WorldChecks every year, the two side by side as Phase 9b's were. Phase 9b's runs are given
+for comparison.
+
+| | Seed 1234 | Seed 777 |
+| --- | --- | --- |
+| People at years 101, 201, 301 (Phase 9b) | 1,501, 7,688, 12,739 (1,230, 7,977, 12,444) | 1,786, 9,490, 15,782 (1,735, 9,339, 15,489) |
+| The world's deepest fall after year 100 (Phase 9b) | 12.5%: 11,648 in 241 to 10,192 in 245 (13.8%) | 19.3%: 18,077 in 289 to 14,596 in 297 (13.1%) |
+| A people's deepest fall after year 100 (Phase 9b) | The Nianair, 36.8%: 1,628 in 241 to 1,029 in 245 (28.4%) | The Pibialai, 39.6%: 760 in 163 to 459 in 199 (36.5%) |
+| Ways the annals told grown into; out of | 10; 6 | 5; 3 |
+| Wars of rulers' own will (Phase 9b) | 123 (115) | 147 (144) |
+| … for wood, ore, riches, land | 44, 15 (14 iron, 1 copper), 3, 2 | 31, 50 (iron), 17, 5 |
+| … for a weakened realm; plain ambition; heedless of kinship (Phase 9b) | 12; 46; 1 (2; 36; none) | 1; 18; 25 (5; 44; none) |
+| All wars begun (Phase 9b) | 232 (245) | 349 (323) |
+| Raids; trade begun; towns turned to another faith (Phase 9b) | 603; 1,144; 8 (746; 1,418; 20) | 693; 1,302; 43 (495; 1,152; 29) |
+| Bowed to a demand for tribute; risings (Phase 9b) | 222; 45 (196; 43) | 260; 70 (218; 55) |
+| The swelling sickness: outbreaks, great plagues, dead (Phase 9b) | 3, 3, 2,490 (3, 2, 2,214) | 7, 6, 6,008 (7, 7, 5,755) |
+| Carried on by traders, tribute bearers, those fleeing (Phase 9b) | 94, 17, 11 (67, 20, 12) | 237, 33, 11 (191, 65, 11) |
+| Pieces of the world's ties (Ties.networks) at years 101, 201, 301, and the biggest's towns | 4 (16), 5 (45), 4 (56) of 33, 113, 130 towns | 4 (13), 5 (72), 4 (117) of 33, 129, 181 towns |
+| Kingdoms broken apart; conquered or fallen to another (Phase 9b) | 17; 25 (18; 25) | 23; 21 (27; 23) |
+| Wars for a kingdom's throne; won by the claimant (Phase 9b) | 43; 9 (43; 5) | 36; 4 (47; 3) |
+| The run (Phase 9b) | 1,987 s (2,005 s) | 2,525 s (2,278 s) |
+
+- **Peoples' ways: slow, bounded, and mostly deepening.** In 300 years no people's way
+  moved more than 0.35 from what it was born with, and 40 of the 60 moved less than 0.1.
+  Trade moved them most:
+  - seed 777's Pibialai, born mercantile (0.60), traded more than most and reached 0.95;
+  - seed 1234's Shohanush, born only mildly so (0.15), reached 0.49, and the annals told
+    it in 117 ("The Shohanush grew mercantile.");
+  - the Goutoir, born self-sufficient (−0.79), traded less than most and reached −1.03.
+
+  Most ways deepened, as a people does more of what its ways lean it to, but not all:
+  seed 777's insular Muhuthir grew more open (−0.53 to −0.35), and the loose-knit
+  Kosshesek a little less loose (−0.76 to −0.67). A people born near NOTED crosses it
+  back and forth: the Goutoir, born a little worldly (−0.37), grew worldly, and were
+  worldly no more, twice each.
+- **The chronicle's reasons.** In the first pair of runs, any ruler of a mildly loose-knit
+  people (−0.1) who went to war with a town of their own people, with nothing else drawing
+  them, was told as "Heedless of kinship" (30 and 36 wars), in place of plain ambition.
+  Now a motive may name the least pull it's told at (Motives.pull), and kinship is told
+  only past loose-knit 0.4 (Diplomacy.KIN_TOLD). On seed 777 all 25 are the Kosshesek's,
+  and on seed 1234 the one is the Nianair's, in the years they were loose-knit (130 to
+  218). Learning from strangers was also capped at learning from kin (SAME_PEOPLE). The
+  runs above are with both, and came out the same, event for event, as the first pair:
+  the cap never came into play.
+- **What spreads.** As routes now add up (Combine.ANY), traders carried the swelling
+  sickness on more often than before, and a trading vassal's plague is told as the
+  traders'. The world fell 19.3% on seed 777 when three peoples' plagues came within six
+  years: the Bapanen's in 289, the Kosshesek's in 290 and the Pougoar's in 295. It's the
+  first of these runs to take a whole world past Phase 9's 15%, in the way Phase 9b
+  foresaw. Each great plague of the swelling sickness still struck one people, or two
+  that trade together.
+- **Wars and dealings.** Rulers' own wars came as often as before. Raids, trade and
+  conversions differ from Phase 9b's runs, up on one seed and down on the other. On seed
+  1234, whose peoples mostly lean worldly or self-sufficient, towns turned to another
+  faith 8 times (20 before) and began to trade 1,144 times (1,418), as their ways would
+  have it, though one run a seed can't tell that from the world simply going otherwise.
+- **WorldChecks:** no problems in any of the four 300-year runs.
+- **Cost.** Against Phase 9b's code, alternately, one run at a time on a quiet machine:
+  - two years on from Phase 9b's year-301 save of seed 1234 (12,444 people): 37.9, 38.7,
+    38.2 and 38.6 ms a day, against 37.2, 37.4, 37.8 and 38.1 (about 2% more);
+  - the benchmark (tests/benchmark.tscn, 2 years a size): Small 1.16 and 1.16 ms a day,
+    against 1.14 and 1.17; Medium 4.66 and 4.46, against 4.41 and 4.54; Large 18.79 and
+    18.77, against 18.70 and 18.62. Within noise.
+
+  In the 300-year runs a day costs about 3 ms for each 1,000 people late on, as before;
+  seed 777's run took longer for its bigger world (18,077 people at most, against
+  15,489). The first pair of runs had days of 43 to 78 ms in years 173 to 257. Both runs
+  slowed down at about the same minutes by the clock (11.5, 13.5 to 14, 18.5 to 19, 20.5
+  to 21), so the cause was the machine, not the simulation, and the second pair had none.
+- **Not built.** Step 5, building and work as allocations, waits for Phase 10 (Later).
+
 ### Later
+
+Phase 10, complex societies (Phase 9): classes, counting and writing, markets and coin,
+governors. With it, Phase 9c's last step: what a town builds and how it sets its people
+to work, weighed by its drives and leanings as its other choices are, in place of fixed
+orders of what comes first.
 
 Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
 naval combat (decision 8), kingdoms

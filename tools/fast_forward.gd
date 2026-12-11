@@ -15,7 +15,8 @@ extends SceneTree
 ##   --every N      a line every N years (10)
 ##   --chronicle    print the chronicle as it's written
 ##   --annals       print the annals at the end
-##   --peoples      add each people's numbers to each line
+##   --peoples      add each people's numbers, and the world's networks, to each line, and
+##                  print each people's ways at the end
 ##   --no-check     don't check the world's bookkeeping
 ##   --save         save the world at the end
 ##
@@ -31,7 +32,8 @@ const USAGE := """Fast-forwards a world without drawing it.
   --every N      a line every N years (10)
   --chronicle    print the chronicle as it's written
   --annals       print the annals at the end
-  --peoples      add each people's numbers to each line
+  --peoples      add each people's numbers and the world's networks to each line,
+                 and print each people's ways at the end
   --no-check     don't check the world's bookkeeping
   --save         save the world at the end"""
 
@@ -91,6 +93,8 @@ func _initialize() -> void:
 			"" if not fast.check else (", with no problems found" if fast.problems.is_empty()
 			else ", with %d problems found" % fast.problems.size())])
 	print(_annals_summary(world))
+	if options.has("peoples"):
+		print(_ways_text(world))
 	if options.has("annals"):
 		for k in world.annals.size():
 			print("    %s: %s" % [Chronicle.when(world.annals.days[k]), world.annals.texts[k]])
@@ -184,7 +188,45 @@ func _peoples_text(world: WorldData) -> String:
 	var parts := PackedStringArray()
 	for culture: int in order:
 		parts.append("%s %d" % [world.cultures.people_name(culture), counts[culture]])
-	return "peoples: " + ", ".join(parts)
+	return "peoples: %s · %s" % [", ".join(parts), _networks_text(world)]
+
+
+## "4 networks, the biggest of 40 towns": the pieces of the world its towns' trade, realms and
+## alliances join (Ties.networks, as fragile knowledge and the swelling sickness travel).
+func _networks_text(world: WorldData) -> String:
+	var pieces := Ties.networks(world, [0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0], Ties.Combine.MOST, Ties.IN_TOUCH)
+	var sizes := {}
+	for t in pieces.size():
+		if pieces[t] >= 0:
+			sizes[pieces[t]] = sizes.get(pieces[t], 0) + 1
+	var biggest := 0
+	for piece: int in sizes:
+		biggest = maxi(biggest, sizes[piece])
+	return "%d networks, the biggest of %d towns" % [sizes.size(), biggest]
+
+
+## Each living people's ways, as they were born and as they are now:
+## "Ways (born → now):
+##   the Kavari (warlike and close-knit): warlike +0.55 → +0.62 · mercantile -0.10 → -0.31 · …".
+func _ways_text(world: WorldData) -> String:
+	var cultures := world.cultures
+	var towns := world.towns
+	var living := {}
+	for t in towns.culture.size():
+		if towns.culture[t] >= 0:
+			living[towns.culture[t]] = true
+	var lines := PackedStringArray(["Ways (born → now):"])
+	for p in cultures.count():
+		if not living.has(p):
+			continue
+		var ways := PackedStringArray()
+		for k in Leanings.COUNT:
+			var now := cultures.way(p, k)
+			ways.append("%s %+.2f → %+.2f" % [Leanings.NAMES[k], now - cultures.drift[p * Leanings.COUNT + k], now])
+		var noted := Leanings.ways_text(cultures, p)
+		lines.append("  the %s%s: %s" % [cultures.people_name(p), " (%s)" % noted if not noted.is_empty() else "",
+				" · ".join(ways)])
+	return "\n".join(lines)
 
 
 ## "9 realms (3 kingdoms), the biggest Ostra's: 14 towns, 1203 people".

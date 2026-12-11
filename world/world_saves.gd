@@ -51,12 +51,14 @@ const EXTENSION := "save"
 ## afresh as they load (History.prepare), with nothing forgotten and nobody nursing. (The
 ## first version 21 saves have nothing forgotten either.) Worlds saved before version 22
 ## get their gold and silver laid from their seed, where a new world would have them, on
-## tiles with no ore, and their towns have no treasure and have found none.
+## tiles with no ore, and their towns have no treasure and have found none. The peoples of
+## worlds saved before version 23 have the ways they were born with, as yet unmoved by what
+## has befallen them (Leanings).
 ##
 ## Each town's lessons and tools are saved as one value per tech and per kind of tool, so a
 ## save from before some were added holds fewer: they're spread out to the current count as
 ## it loads (see _per_town).
-const FORMAT_VERSION := 22
+const FORMAT_VERSION := 23
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -511,6 +513,11 @@ static func load_world(id: String) -> WorldData:
 		for layer: String in TOWN_LAYERS_22:
 			world.towns.set(layer, society.towns[layer])
 	world.cultures.seeds = society.cultures
+	if version >= 23:
+		world.cultures.drift = society.ways.drift
+		world.cultures.felt = society.ways.felt
+		world.cultures.noted = society.ways.noted
+	world.cultures.fit()  # The ways each was born with; and for older saves, no drift yet.
 	for k in society.known_pairs.size():
 		world.relations.known[society.known_pairs[k]] = society.known_days[k]
 	for layer: String in MODIFIER_LAYERS:
@@ -618,6 +625,8 @@ static func _society(world: WorldData) -> Dictionary:
 	for layer: String in SITE_LAYERS:
 		society.sites[layer] = world.towns.get(layer)
 	society["cultures"] = world.cultures.seeds
+	world.cultures.fit()
+	society["ways"] = {"drift": world.cultures.drift, "felt": world.cultures.felt, "noted": world.cultures.noted}
 	var pairs := PackedInt64Array()
 	var days := PackedInt32Array()
 	for pair: int in world.relations.known:
@@ -745,6 +754,8 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 					or towns.found[t] > (Towns.FOUND_GOLD | Towns.FOUND_SILVER):
 				return false
 	var peoples: int = society.cultures.size()
+	if version >= 23 and not _valid_ways(society.get("ways"), peoples):
+		return false
 	for t in town_slots:
 		if towns.culture[t] >= peoples or towns.culture[t] < -1 \
 				or (towns.culture[t] >= 0 and (towns.home[t] < 0 or towns.home[t] >= tiles)):
@@ -1045,6 +1056,22 @@ static func _path(id: String) -> String:
 
 static func _is_array(value: Variant, type: Variant.Type, length: int) -> bool:
 	return typeof(value) == type and value.size() == length
+
+
+## Whether a save's peoples' ways hold together (Cultures): drift within Leanings.MOST_DRIFT,
+## and what they felt this year none of it less than nothing, for each of its `peoples`.
+static func _valid_ways(ways: Variant, peoples: int) -> bool:
+	if not ways is Dictionary or not _is_array(ways.get("drift"), TYPE_PACKED_FLOAT32_ARRAY, peoples * Leanings.COUNT) \
+			or not _is_array(ways.get("felt"), TYPE_PACKED_FLOAT32_ARRAY, peoples * Leanings.Felt.size()) \
+			or not _is_array(ways.get("noted"), TYPE_PACKED_INT32_ARRAY, peoples):
+		return false
+	for value: float in ways.drift:
+		if not absf(value) <= Leanings.MOST_DRIFT + 0.001:
+			return false
+	for value: float in ways.felt:
+		if not (value >= 0.0) or is_inf(value):
+			return false
+	return true
 
 
 ## Whether a save's per-town array holds the same number of values, from 1 to `most`, for
