@@ -506,10 +506,13 @@ func _show_band() -> void:
 	var building := towns.building(t)
 	var buildings := "Has %s" % towns.buildings_text(data, t)
 	if towns.settled[t] > 0:
-		buildings += ", built in %s" % BuildingStyles.describe(
+		buildings += " · builds %s" % BuildingStyles.describe(
 				BuildingStyles.region_at(data, towns.home[t]) * Cultures.STYLES + data.cultures.style(towns.culture[t]))
 	if building[0] >= 0:
-		buildings += "; building a %s (%d%%)" % [Towns.BUILDING_NAMES[building[0]][0], roundi(building[1] * 100.0)]
+		buildings += "; building %s (%d%%)" % [BuildingStyles._a(Towns.BUILDING_NAMES[building[0]][0]),
+				roundi(building[1] * 100.0)]
+	elif towns.planned(t) != WorldData.Structure.NONE and Towns.BUILDING_NAMES.has(towns.planned(t)):
+		buildings += "; gathering materials for %s" % BuildingStyles._a(Towns.BUILDING_NAMES[towns.planned(t)][0])
 	lines.append(buildings)
 	var tools := towns.tools_text(t)
 	if not tools.is_empty():
@@ -523,6 +526,9 @@ func _show_band() -> void:
 	var herds := towns.herds_text(data, t)
 	if not herds.is_empty():
 		lines.append("Herds: " + herds)
+	var trades := Artisans.describe(towns, t)
+	if not trades.is_empty():
+		lines.append("Trades: " + trades)
 	if not towns.has_water(data, t):
 		lines.append("No water at camp: going thirsty")
 	var techs := towns.known_names(t)
@@ -706,6 +712,9 @@ func describe_tile(cell: Vector2i) -> String:
 			text += " · %d logs, %d years old" % [floori(data.wood[i]), age]
 	elif Plants.is_food_plant(plants):
 		text += " · " + _food_status(i, farmed)
+	var built := BuildingStyles.describe_tile(data, i)  # "a burned longhouse (turf and tar)"
+	if not built.is_empty():
+		text += " · " + built
 	match data.terrain[i]:
 		WorldData.Terrain.SHALLOW_WATER:
 			text += " · slow to wade through"

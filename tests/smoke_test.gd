@@ -72,6 +72,9 @@ func _run() -> void:
 	_check_farm_buildings()
 	_check_solid_buildings()
 	_check_building_styles()
+	_check_dwelling_materials()
+	_check_building_choice()
+	_check_artisans()
 	_check_ships()
 	_check_history()
 	_check_population()
@@ -751,13 +754,19 @@ func _check_farming() -> void:
 	towns.clay[h] = 20.0
 	var burned := towns.damage_camp(world, h, day)
 	var damaged := world.structure[hut] == WorldData.Structure.DAMAGED_HUT
+	var remembered := BuildingStyles.former(world, hut) == WorldData.Structure.HUT and not BuildingStyles.flooded(world, hut) \
+			and BuildingStyles.describe_tile(world, hut).begins_with("a burned ") \
+			and is_equal_approx(Towns.repair_share(world, hut, WorldData.Structure.HUT), Humans.REPAIR_SHARES[WorldData.Structure.HUT])
 	towns._plan_building(world, h, day)
-	var repairing := world.structure[hut] == WorldData.Structure.SITE
+	var repairing := world.structure[hut] == WorldData.Structure.SITE and not world.remains.has(hut)
 	towns.build(world, h, hut, Humans.BUILD_DAYS[WorldData.Structure.HUT], day)
 	var repaired := world.structure[hut] == WorldData.Structure.HUT
 	towns._strike_camp(world, h)
-	_check(burned == "a hut" and damaged and repairing and repaired and world.structure[hut] == WorldData.Structure.RUIN,
-			"raiders' fires leave buildings damaged until they're repaired, and an abandoned camp falls into ruin")
+	_check(burned == "a hut" and damaged and remembered and repairing and repaired
+			and world.structure[hut] == WorldData.Structure.RUIN and BuildingStyles.former(world, hut) == WorldData.Structure.HUT
+			and BuildingStyles.describe_tile(world, hut).begins_with("the ruin of a"),
+			"raiders' fires leave buildings damaged until they're repaired, and an abandoned camp falls into ruin, each remembering what stood there (%s)"
+			% BuildingStyles.describe_tile(world, hut))
 
 	# Tools, and the tool being made, survive a save; older saves get the tools they know.
 	towns._choose_tool(t)
@@ -770,6 +779,8 @@ func _check_farming() -> void:
 			and back.towns.craft_kind == towns.craft_kind and back.towns.craft_work == towns.craft_work
 			and back.people.tool == people.tool and back.towns.settled == towns.settled,
 			"tools, and the tools being made and carried, load back exactly")
+	_check(back != null and not world.remains.is_empty() and back.remains == world.remains,
+			"what stood on burned and ruined tiles loads back exactly (%d remembered)" % world.remains.size())
 	if saved:
 		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
@@ -1493,18 +1504,7 @@ func _check_hardship() -> void:
 			"the weather comes from the seed and the year: a calm first year, then about 2.5 systems a year (%d in 20)" % systems)
 
 	# A valley with a river down the middle, and a band camped two tiles from it.
-	var valley := WorldData.new(Vector2i(40, 24), 3)
-	valley.terrain.fill(WorldData.Terrain.GRASS)
-	valley.vegetation.fill(WorldData.Vegetation.GRASS)
-	valley.fertility.fill(0.6)
-	valley.natural_fertility.fill(0.6)
-	for y in 24:
-		for x in [20, 21]:
-			valley.terrain[valley.index_of(Vector2i(x, y))] = WorldData.Terrain.SHALLOW_WATER
-	valley.ensure_neighbour_table()
-	valley.wildlife.prepare(valley)
-	valley.ensure_regions()
-	valley.people.prepare(valley)
+	var valley := _river_valley()
 	var towns := valley.towns
 	var band := towns._new_town(valley, valley.cultures.add(3), valley.index_of(Vector2i(18, 12)), 0, -1, 1)
 	var middle := valley.index_of(Vector2i(20, 12))
@@ -1552,8 +1552,10 @@ func _check_hardship() -> void:
 			and is_equal_approx(towns.food[wet_band], 90.0 * (1.0 - Weather.FLOOD_STORES)) \
 			and sowable_before and not Towns.sowable(valley, meadow) \
 			and _told(valley, Chronicle.Kind.WEATHER, wet_band, "The floods damaged")
+	var flood_drawn := BuildingStyles.flooded(valley, hut) and BuildingStyles.drawn_as(valley, hut).y \
+			== WorldData.Structure.HUT + BuildingStyles.FLOODED and BuildingStyles.describe_tile(valley, hut).begins_with("a flood-damaged ")
 	valley.weather.start_day(valley, Weather.FLOOD_DAY + Weather.FLOOD_DAYS)
-	_check(flooded and drawn and not valley.weather.is_flooded(bank)
+	_check(flooded and drawn and flood_drawn and not valley.weather.is_flooded(bank)
 			and is_equal_approx(valley.fertility[bank], 0.6 + Weather.FLOOD_SILT),
 			"spring floods ruin the crops on the bank, damage a hut and spoil a camp's stores, and leave silt")
 
@@ -1703,6 +1705,23 @@ func _check_hardship() -> void:
 ## Sets this year's weather to one system of `kind` (none for -1), at full strength
 ## `strength` over a tile, `radius` tiles across.
 @warning_ignore("integer_division")
+## A valley of grass with a river down the middle (columns 20 and 21), 40 × 24 tiles.
+func _river_valley() -> WorldData:
+	var valley := WorldData.new(Vector2i(40, 24), 3)
+	valley.terrain.fill(WorldData.Terrain.GRASS)
+	valley.vegetation.fill(WorldData.Vegetation.GRASS)
+	valley.fertility.fill(0.6)
+	valley.natural_fertility.fill(0.6)
+	for y in 24:
+		for x in [20, 21]:
+			valley.terrain[valley.index_of(Vector2i(x, y))] = WorldData.Terrain.SHALLOW_WATER
+	valley.ensure_neighbour_table()
+	valley.wildlife.prepare(valley)
+	valley.ensure_regions()
+	valley.people.prepare(valley)
+	return valley
+
+
 func _set_weather(world: WorldData, kind: int, at: int, strength: float, radius := 200.0) -> void:
 	var weather := world.weather
 	weather.year = world.day / WorldData.DAYS_PER_YEAR
@@ -3920,7 +3939,8 @@ func _check_states() -> void:
 			"an army that knows siege craft brings up rams, which batter down the walls, and leaves them when it goes")
 
 	# Dwellings follow the ages: a town working bronze builds timber houses and rebuilds its
-	# huts as them; once it knows masonry, stone houses, and its temple in stone.
+	# huts as them; once it knows masonry, with a little stone near camp, houses of stone below
+	# and timber above, and its temple in stone; and with stone enough, stone houses.
 	var builder := bands[10]
 	towns.settled[builder] = 2
 	towns.known[builder] |= 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.COPPER | 1 << Knowledge.Tech.BRONZE
@@ -3951,19 +3971,32 @@ func _check_states() -> void:
 	towns._stones[builder] = PackedInt32Array([towns.home[builder]])
 	var temple := towns._building_spot(world, builder, WorldData.Structure.TEMPLE)
 	world.structure[temple] = WorldData.Structure.TEMPLE
-	for tries in 20:
-		var going := towns.site_town.find(builder)
-		if going < 0:
-			towns._plan_building(world, builder, world.day)
-			going = towns.site_town.find(builder)
+	var build_all := func() -> void:
+		for tries in 20:
+			var going := towns.site_town.find(builder)
 			if going < 0:
-				break
-		towns.build(world, builder, towns.site_tile[going], Humans.BUILD_DAYS[towns.site_kind[going]], world.day)
+				towns._plan_building(world, builder, world.day)
+				going = towns.site_town.find(builder)
+				if going < 0:
+					break
+			towns.build(world, builder, towns.site_tile[going], Humans.BUILD_DAYS[towns.site_kind[going]], world.day)
+	build_all.call()
+	var half_stone := towns._count(world, builder, WorldData.Structure.STONE_TIMBER_HOUSE)
+	var half_text := towns.buildings_text(world, builder)
 	_check(world.structure[temple] == WorldData.Structure.STONE_TEMPLE and towns.has_temple(builder)
 			and towns._count(world, builder, WorldData.Structure.HUT) == 0 and towns._count(world, builder,
-			WorldData.Structure.HOUSE) == 0 and towns._count(world, builder, WorldData.Structure.STONE_HOUSE) >= 2
+			WorldData.Structure.HOUSE) == 0 and half_stone >= 2 and towns._count(world, builder,
+			WorldData.Structure.STONE_HOUSE) == 0 and half_text.contains("stone-and-timber house"),
+			"once it knows masonry, with a little stone near camp, it builds houses of stone below and timber above, and a stone temple (%s)" % half_text)
+	var quarries := PackedInt32Array()
+	quarries.resize(Humans.STONE_PLENTY)
+	quarries.fill(towns.home[builder])
+	towns._stones[builder] = quarries
+	build_all.call()
+	_check(towns._count(world, builder, WorldData.Structure.STONE_TIMBER_HOUSE) == 0
+			and towns._count(world, builder, WorldData.Structure.STONE_HOUSE) >= half_stone
 			and towns.buildings_text(world, builder).contains("stone house"),
-			"once it knows masonry, it builds in stone: stone houses, and a stone temple (%s)" % towns.buildings_text(world,
+			"with stone enough near camp, it builds in stone, and rebuilds its stone-and-timber houses as stone houses (%s)" % towns.buildings_text(world,
 			builder))
 
 	# Walls, kingdoms and armies in the field load back exactly, and the bookkeeping holds.
@@ -4824,7 +4857,7 @@ func _check_fuel() -> void:
 			spots.append(i)
 	var warmth := []
 	for kinds: Array in [[], [WorldData.Structure.HUT], [WorldData.Structure.STONE_HOUSE],
-			[WorldData.Structure.HUT, WorldData.Structure.HOUSE]]:
+			[WorldData.Structure.STONE_TIMBER_HOUSE], [WorldData.Structure.HUT, WorldData.Structure.HOUSE]]:
 		for k in spots.size():
 			world.structure[spots[k]] = WorldData.Structure.NONE if kinds.is_empty() or k >= needed \
 					else kinds[k % kinds.size()]
@@ -4833,8 +4866,10 @@ func _check_fuel() -> void:
 	var mixed := (ceili(needed / 2.0) * Humans.HUT_FUEL + floori(needed / 2.0) * Humans.HOUSE_FUEL) / needed
 	_check(towns.hearths(t) == ceili(towns.size[t] / float(Humans.HOUSEHOLD)) and spots.size() >= needed
 			and warmth[0] == 1.0 and is_equal_approx(warmth[1], Humans.HUT_FUEL)
-			and is_equal_approx(warmth[2], Humans.STONE_HOUSE_FUEL) and is_equal_approx(warmth[3], mixed),
-			"a town keeps a hearth for every %d people, and huts, houses and stone houses keep the warmth in (%s)" % [
+			and is_equal_approx(warmth[2], Humans.STONE_HOUSE_FUEL) and is_equal_approx(warmth[4], mixed)
+			and is_equal_approx(warmth[3], Humans.STONE_TIMBER_HOUSE_FUEL)
+			and Humans.STONE_HOUSE_FUEL < Humans.STONE_TIMBER_HOUSE_FUEL and Humans.STONE_TIMBER_HOUSE_FUEL < Humans.HOUSE_FUEL,
+			"a town keeps a hearth for every %d people, and huts, houses, stone-and-timber and stone houses keep the warmth in (%s)" % [
 			Humans.HOUSEHOLD, ", ".join(warmth.map(func(w: float) -> String: return "%.2f" % w))])
 
 	# Brushwood and dung: more of a band's fuel where trees are scarce, and a village's straw
@@ -5002,7 +5037,7 @@ func _check_fuel() -> void:
 	var burnt := towns.fuel_today(world, t, true)
 	towns.start_day(world, winter_day)
 	var warm := is_equal_approx(10.0 - towns.charcoal[t], burnt / Humans.CHARCOAL_HEAT) and not towns.out_of_fuel(t)
-	towns._deadwood[t] = Humans.RICH_WOODS * towns.winter_wood(t)
+	towns._deadwood[t] = Humans.RICH_WOODS * towns.winter_wood(t) + 0.01  # (Kept in single precision.)
 	towns.charcoal[t] = towns.charcoal_wanted(t)
 	_check(gone and warm and towns.charcoal_wanted(t) == 2.0 * Humans.CHARCOAL_STORE
 			and Diplomacy.spare(world, t, Diplomacy.Goods.CHARCOAL) > 0.0,
@@ -5557,22 +5592,445 @@ func _check_building_styles() -> void:
 		for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
 			if world.structure[i] == WorldData.Structure.TENT and towns.builder_of(world, i) == t:
 				tents += 1
-				right = right and looks[i] == look
+				right = right and looks[i * 2] == look and looks[i * 2 + 1] == WorldData.Structure.NONE
 	_check(regions == [BuildingStyles.Region.GRASSLAND, BuildingStyles.Region.DESERT, BuildingStyles.Region.ALPINE]
 			and tents > 0 and right and BuildingStyles.describe(BuildingStyles.Region.ALPINE * Cultures.STYLES + 1)
-			== "turf and tar, alpine",
+			== "longhouses of turf and tar, alpine",
 			"a town builds for its region (grassland, desert among sand, alpine among mountains) in its people's style: its %d tents drawn so" % tents)
 
 	# The building sheets: one for each region, labelled by it, a row for each styled building
-	# and two columns for each people's style.
+	# and, for each state (standing, burned, ruined, flooded), two columns for each people's
+	# style; every cell has something drawn in it.
 	var sheets_ok := true
+	var empty := 0
 	for region in BuildingStyles.Region.size():
 		var sheet := Image.load_from_file(ProjectSettings.globalize_path(BuildingStyles.SHEETS[region]))
 		sheets_ok = sheets_ok and sheet != null and BuildingStyles.SHEETS[region].ends_with(
-				BuildingStyles.REGION_NAMES[region] + ".png") and sheet.get_width() == 16 * Cultures.STYLES * BuildingStyles.VARIANTS \
-				and sheet.get_height() == 24 * BuildingStyles.KINDS.size()
-	_check(sheets_ok and BuildingStyles.KIND_LABELS.size() == BuildingStyles.KINDS.size(),
-			"each region's buildings are drawn on a sheet of its own (art/buildings/<region>.png), a row for each kind and two columns for each people's style")
+				BuildingStyles.REGION_NAMES[region] + ".png") and sheet.get_width() \
+				== 16 * BuildingStyles.STATE_COLUMNS * BuildingStyles.State.size() and sheet.get_height() == 24 * BuildingStyles.KINDS.size()
+		if not sheets_ok:
+			break
+		for row in BuildingStyles.KINDS.size():
+			for column in BuildingStyles.STATE_COLUMNS * BuildingStyles.State.size():
+				if sheet.get_region(Rect2i(column * 16, row * 24, 16, 24)).is_invisible():
+					empty += 1
+	_check(sheets_ok and empty == 0 and BuildingStyles.KIND_LABELS.size() == BuildingStyles.KINDS.size()
+			and BuildingStyles.STATE_LABELS.size() == BuildingStyles.State.size()
+			and BuildingStyles.NAMES.all(func(names: Array) -> bool: return names.size() == BuildingStyles.KINDS.size()),
+			"each region's buildings are drawn on a sheet of its own (art/buildings/<region>.png), a row for each kind and, standing, burned, ruined and flooded, two columns for each people's style (%d cells empty)" % empty)
+
+	# A burned or flooded building is drawn as what it was, in its builders' look, and so is a
+	# ruin, even once they're gone; the map's looks texture carries what stood there.
+	var t := _live_bands(world)[0]
+	var spot := Towns._around(world, towns.home[t])[0]
+	var built_look := BuildingStyles.look_of_town(world, t)
+	world.structure[spot] = WorldData.Structure.STONE_TIMBER_HOUSE
+	var standing_text := BuildingStyles.describe_tile(world, spot)
+	BuildingStyles.remember(world, spot, WorldData.Structure.STONE_TIMBER_HOUSE, built_look, true)
+	world.structure[spot] = Towns.DAMAGED[WorldData.Structure.STONE_TIMBER_HOUSE]
+	var flood_look := BuildingStyles.drawn_as(world, spot)
+	var flood_text := BuildingStyles.describe_tile(world, spot)
+	var texture := TerrainLayer.build_styles(world).get_data()
+	var textured := texture[spot * 2] == built_look and texture[spot * 2 + 1] == WorldData.Structure.STONE_TIMBER_HOUSE + BuildingStyles.FLOODED
+	world.structure[spot] = WorldData.Structure.RUIN
+	var ruin_look := BuildingStyles.drawn_as(world, spot)
+	var ruin_text := BuildingStyles.describe_tile(world, spot)
+	var saved_remains := {"tiles": PackedInt32Array(world.remains.keys()), "values": PackedInt32Array(world.remains.values())}
+	var valid := WorldSaves._valid_remains(saved_remains, world.terrain.size())
+	BuildingStyles.forget(world, spot)
+	world.structure[spot] = WorldData.Structure.NONE
+	_check(standing_text.contains("stone-and-timber") and flood_look == Vector2i(built_look, WorldData.Structure.STONE_TIMBER_HOUSE + BuildingStyles.FLOODED)
+			and flood_text.begins_with("a flood-damaged ") and textured
+			and ruin_look == Vector2i(built_look, WorldData.Structure.STONE_TIMBER_HOUSE) and ruin_text.begins_with("the ruin of ")
+			and valid and not world.remains.has(spot),
+			"a damaged or ruined building is drawn and described as what stood there, in its builders' look (%s; %s; %s)" % [
+			standing_text, flood_text, ruin_text])
+
+
+## Dwellings by what they're built of (Phase 10): huts, timber houses, houses of stone and
+## timber, and stone houses catch fire, from hearths, neighbours and raiders' torches, less
+## and less readily, more in a drought; hard winters and dry summers set more fires; floods
+## harm them less and less; repairs cost by what stood there, less after a flood; stone ruins
+## outlast timber ones.
+func _check_dwelling_materials() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	var spots := Towns._around(world, towns.home[t])
+	var kinds: Array[int] = [WorldData.Structure.HUT, WorldData.Structure.HOUSE, WorldData.Structure.STONE_TIMBER_HOUSE,
+			WorldData.Structure.STONE_HOUSE]
+	world.day = 4 * WorldData.DAYS_PER_MONTH  # Summer.
+	_set_weather(world, -1, 0, 0.0)
+	var catching := []
+	for k in kinds.size():
+		world.structure[spots[k]] = kinds[k]
+		catching.append(Towns.catches(world, spots[k]))
+	var in_order := true
+	for k in range(1, kinds.size()):
+		in_order = in_order and catching[k] < catching[k - 1] \
+				and Humans.FLOOD_HARMS[kinds[k]] < Humans.FLOOD_HARMS[kinds[k - 1]] \
+				and Humans.REPAIR_SHARES[kinds[k]] <= Humans.REPAIR_SHARES[kinds[k - 1]]
+	_set_weather(world, Weather.Kind.DROUGHT, towns.home[t], 1.0)
+	var dry_stone := Towns.catches(world, spots[3])
+	_check(in_order and catching[0] == 1.0 and Towns.catches(world, spots[0]) == 1.0
+			and is_equal_approx(dry_stone, catching[3] * (1.0 + Humans.DROUGHT_FIRE))
+			and Towns.catches(world, towns.home[t]) == 0.0,
+			"huts, timber houses, stone-and-timber and stone houses catch fire less and less readily (%s), and more in a drought (stone %.2f)" % [
+			", ".join(catching.map(func(c: float) -> String: return "%.2f" % c)), dry_stone])
+
+	# The weather fans the fires: a hard winter's hearths set more alight, and a drought's
+	# summer cooking fires some; an ordinary summer none.
+	for k in kinds.size():
+		world.structure[spots[k]] = WorldData.Structure.HUT
+	towns._count_buildings(world, t)
+	var dry_summer := towns.fires_this_month(world, t)
+	_set_weather(world, -1, 0, 0.0)
+	var summer := towns.fires_this_month(world, t)
+	world.day = 10 * WorldData.DAYS_PER_MONTH  # Winter.
+	_set_weather(world, -1, 0, 0.0)
+	var winter := towns.fires_this_month(world, t)
+	_set_weather(world, Weather.Kind.HARD_WINTER, towns.home[t], 1.0)
+	var hard := towns.fires_this_month(world, t)
+	_check(summer == 0.0 and is_equal_approx(dry_summer, towns.fire_chance(t) * Humans.SUMMER_FIRES)
+			and is_equal_approx(winter, towns.fire_chance(t))
+			and is_equal_approx(hard, towns.fire_chance(t) * (1.0 + Humans.WINTER_FIRES)),
+			"hearths set fires in winter (%.3f a month), more in a hard one (%.3f), and a drought's summer cooking fires some (%.3f)" % [
+			winter, hard, dry_summer])
+
+	# Raiders' torches find what burns: a hut more often than a stone house beside it.
+	_set_weather(world, -1, 0, 0.0)
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if Towns.DAMAGED.has(world.structure[i]) or Towns.REPAIRED.has(world.structure[i]):
+			world.structure[i] = WorldData.Structure.NONE
+	var huts_burned := 0
+	for day in 200:
+		for k in 2:
+			world.structure[spots[k]] = [WorldData.Structure.HUT, WorldData.Structure.STONE_HOUSE][k]
+			BuildingStyles.forget(world, spots[k])
+		towns.damage_camp(world, t, world.day + day)
+		if world.structure[spots[0]] == WorldData.Structure.DAMAGED_HUT:
+			huts_burned += 1
+	for k in 2:
+		world.structure[spots[k]] = WorldData.Structure.NONE
+		BuildingStyles.forget(world, spots[k])
+	towns._count_buildings(world, t)
+	var expected := 200.0 / (1.0 + Humans.FIRE_CATCHES[WorldData.Structure.STONE_HOUSE])
+	_check(absf(huts_burned - expected) < 25.0,
+			"raiders burn a hut beside a stone house %d times in 200 (about %d)" % [huts_burned, roundi(expected)])
+
+	# Repairs cost by what stood there: a stone house's walls stand through a fire, less still
+	# to mend after a flood; a dwelling rebuilt better than it was is built anew; a town that's
+	# forgotten masonry still roofs a burned stone house again.
+	var spot := spots[0]
+	world.structure[spot] = WorldData.Structure.STONE_HOUSE
+	BuildingStyles.remember(world, spot, WorldData.Structure.STONE_HOUSE, BuildingStyles.look_of_town(world, t))
+	world.structure[spot] = WorldData.Structure.DAMAGED_HUT
+	var burned_share := Towns.repair_share(world, spot, WorldData.Structure.STONE_HOUSE)
+	var as_before := towns._repair_kind(world, t, spot)
+	BuildingStyles.remember(world, spot, WorldData.Structure.STONE_HOUSE, BuildingStyles.look_of_town(world, t), true)
+	var flood_share := Towns.repair_share(world, spot, WorldData.Structure.STONE_HOUSE)
+	BuildingStyles.remember(world, spot, WorldData.Structure.HUT, BuildingStyles.look_of_town(world, t))
+	var anew := Towns.repair_share(world, spot, WorldData.Structure.STONE_HOUSE)
+	BuildingStyles.forget(world, spot)
+	var unknown := Towns.repair_share(world, spot, WorldData.Structure.HUT)
+	world.structure[spot] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	_check(is_equal_approx(burned_share, Humans.REPAIR_SHARES[WorldData.Structure.STONE_HOUSE])
+			and burned_share < Humans.REPAIR_SHARE
+			and is_equal_approx(flood_share, burned_share * Humans.FLOOD_REPAIR) and anew == 1.0
+			and unknown == Humans.REPAIR_SHARE and as_before == WorldData.Structure.STONE_HOUSE
+			and towns._dwelling(t) != WorldData.Structure.STONE_HOUSE,
+			"a burned stone house takes %d%% of building it to mend (%d%% after a flood), and is mended in stone even by a town that builds in timber" % [
+			roundi(100.0 * burned_share), roundi(100.0 * flood_share)])
+
+	# Floods harm a dwelling by what it's built of: year after year, the huts on a river's
+	# bank by a camp are damaged more often than the stone houses beside them.
+	var valley := _river_valley()
+	var band := valley.towns._new_town(valley, valley.cultures.add(3), valley.index_of(Vector2i(18, 12)), 0, -1, 1)
+	var bank := PackedInt32Array()
+	for i in valley.wildlife.floodplain:
+		if valley.towns.camp_near(valley, i) == band and i != valley.towns.home[band]:
+			bank.append(i)
+	_set_weather(valley, Weather.Kind.WET, valley.index_of(Vector2i(20, 12)), 1.0)
+	var by_kind := [0, 0]
+	var tried := [0, 0]
+	var as_flooded := true
+	for year in 12:
+		var flood_day := year * WorldData.DAYS_PER_YEAR + Weather.FLOOD_DAY
+		for k in bank.size():
+			valley.structure[bank[k]] = WorldData.Structure.HUT if k % 2 == 0 else WorldData.Structure.STONE_HOUSE
+			BuildingStyles.forget(valley, bank[k])
+		for rise in Weather.FLOOD_RISE:
+			valley.weather._flood_share(valley, rise, flood_day, true)
+		for k in bank.size():
+			tried[k % 2] += 1
+			if valley.structure[bank[k]] == WorldData.Structure.DAMAGED_HUT:
+				by_kind[k % 2] += 1
+				as_flooded = as_flooded and BuildingStyles.flooded(valley, bank[k])
+	_check(tried[1] > 0 and as_flooded and by_kind[0] == tried[0]
+			and float(by_kind[1]) / tried[1] < 2.0 * Humans.FLOOD_HARMS[WorldData.Structure.STONE_HOUSE] + 0.1,
+			"floods damage %d of %d huts on a river's bank but %d of %d stone houses, each remembered as flooded" % [
+			by_kind[0], tried[0], by_kind[1], tried[1]])
+
+	# Ruins of stone outlast ruins of timber.
+	var problems := WorldChecks.problems(world)
+	_check(WorldSimulation.RUIN_LASTS[WorldData.Structure.STONE_HOUSE] > WorldSimulation.RUIN_LASTS[WorldData.Structure.STONE_TIMBER_HOUSE]
+			and WorldSimulation.RUIN_LASTS[WorldData.Structure.STONE_TIMBER_HOUSE] > WorldSimulation.RUIN_LASTS[WorldData.Structure.HOUSE]
+			and WorldSimulation.RUIN_LASTS[WorldData.Structure.HOUSE] > WorldSimulation.RUIN_LASTS[WorldData.Structure.HUT]
+			and problems.is_empty(),
+			"the ruins of stone houses outlast those of timber ones, and the world's bookkeeping holds%s" % (
+			"" if problems.is_empty() else ": " + "; ".join(problems)))
+
+
+## Choosing what to build (Phase 10, part 2): a town weighs what it wants by how short of it
+## it is and by its leanings. Shelter comes first while most of its people are in tents; once
+## most are housed, barns and the like come before the last dwellings; a devout people sees
+## to its faith first, a worldly one doesn't.
+func _check_building_choice() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	towns.settled[t] = 2
+	towns.known[t] |= 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.BARNS | 1 << Knowledge.Tech.PRIESTS
+	towns.at_war[t] = 0
+	towns.unrest[t] = 0.0
+	var fields := PackedInt32Array()
+	fields.resize(Humans.BARN_FIELDS)
+	fields.fill(towns.home[t])
+	towns._fields[t] = fields
+	_plain_ways(world, t)
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if Towns._is_dwelling(world.structure[i]):
+			world.structure[i] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	var needed := towns._shelters_needed(t)
+	var first := towns.choose_building(world, t)
+	var huts := PackedInt32Array()
+	while towns._huts[t] < ceili(needed * 0.7):
+		var spot := towns._building_spot(world, t, WorldData.Structure.HUT)
+		if spot < 0:
+			break
+		world.structure[spot] = WorldData.Structure.HUT
+		huts.append(spot)
+		towns._count_buildings(world, t)
+	var mostly_housed := towns.choose_building(world, t)
+	var sacred := towns._sacred_building(world, t)
+	var by_ways := []
+	for devout in [0.8, -0.8]:
+		world.cultures.set_born(towns.culture[t], PackedFloat32Array([0.0, 0.0, devout, 0.0, 0.0, 0.0]))
+		by_ways.append(towns.choose_building(world, t).x)
+	_plain_ways(world, t)
+	for spot in huts:
+		world.structure[spot] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	var kinds: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var labels := []
+	for k in kinds.size():
+		labels.append("%s %.2f" % [WorldData.Structure.keys()[absi(kinds[k])], scores[k]])
+	_check(first.x == WorldData.Structure.HUT and first.y >= 0 and needed > 1 and huts.size() > 0
+			and mostly_housed.x != WorldData.Structure.HUT and mostly_housed.y >= 0
+			and sacred != WorldData.Structure.NONE and by_ways[0] == sacred and by_ways[1] != sacred,
+			"a town weighs what to build: shelter while most are in tents, then a %s before its last huts; a devout people its %s first, a worldly one a %s (%s)" % [
+			WorldData.Structure.keys()[mostly_housed.x].to_lower(), WorldData.Structure.keys()[sacred].to_lower(),
+			WorldData.Structure.keys()[by_ways[1]].to_lower(), ", ".join(labels)])
+
+
+## Artisans (Phase 10, part 3): each trade has its workshop, names, goods, leaning and costs; a
+## village takes up a trade its land offers, more readily the more it offers, and builds its
+## workshop by the street; the workshop takes on a shift a day, which turns its materials into
+## goods, and sends for more when they run low; goods wear out, and in plenty cheer the town,
+## keep the winter cough away and lend its rule prestige; neighbouring towns favour different
+## trades; a workshop burns and is repaired as it was; toolmakers work at the workshop of
+## their tool's trade; and goods survive a save, older saves having none.
+func _check_artisans() -> void:
+	var n := Artisans.Trade.size()
+	var structures := WorldData.Structure.size()
+	var tables := Artisans.WORKSHOPS.size() == n and Artisans.NAMES.size() == n and Artisans.PLURALS.size() == n \
+			and Artisans.GOODS.size() == n and Artisans.WORK.size() == n and Artisans.USES.size() == n \
+			and Artisans.USED.size() == n and Artisans.TOOL_TRADES.size() == Items.Kind.size() \
+			and Leanings.Choice.TAKE_UP_POTTERY + n - 1 == Leanings.Choice.TAKE_UP_SMOKING \
+			and Leanings.WEIGHTS.size() == Leanings.Choice.size() * Leanings.COUNT \
+			and Humans.BUILD_WOOD.size() == structures and Humans.BUILD_STONE.size() == structures \
+			and Humans.BUILD_CLAY.size() == structures and Humans.BUILD_DAYS.size() == structures \
+			and WorldData.SOLID.size() == structures and WorldData.INDOORS.size() == structures \
+			and Artisans.trade_of(WorldData.Structure.INN) < 0 and Artisans.trade_of(structures) < 0
+	for trade in n:
+		var shop: int = Artisans.WORKSHOPS[trade]
+		tables = tables and shop == WorldData.Structure.POTTERY + trade and Artisans.trade_of(shop) == trade \
+				and BuildingStyles.kind_of(shop) >= 0 and Towns.BUILDING_NAMES.has(shop) and Towns.DAMAGED.has(shop) \
+				and Humans.FIRE_CATCHES.has(shop) and Humans.FLOOD_HARMS.has(shop) and Humans.BUILD_DAYS[shop] > 0.0 \
+				and WorldData.SOLID[shop] == 1
+	_check(tables, "each of the %d trades has its workshop, its names, its goods, its leaning and its costs" % n)
+
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var bands := _live_bands(world)
+	var t := bands[0]
+	var day := world.day
+	_plain_ways(world, t)
+	towns.settled[t] = 2
+	towns.known[t] = Knowledge.MIDDLE_STONE_AGE | 1 << Knowledge.Tech.POTTERY
+	towns.size[t] = 60
+	towns.food[t] = 100.0 * towns.size[t]
+	towns.clay[t] = 50.0
+	towns._shore[t] = PackedInt32Array()
+	towns._fields[t] = PackedInt32Array()
+	var clays := PackedInt32Array()
+	clays.resize(int(Artisans.PLENTY_CLAYS))
+	clays.fill(towns.home[t])
+	towns._clays[t] = clays
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if Artisans.trade_of(world.structure[i]) >= 0:
+			world.structure[i] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	var lean := Leanings.vector(world, t)
+	var plenty := Artisans.weigh(world, t, Artisans.Trade.POTTER, lean)
+	towns._clays[t] = PackedInt32Array([towns.home[t]])
+	var little := Artisans.weigh(world, t, Artisans.Trade.POTTER, lean)
+	towns._clays[t] = clays
+	var best := Artisans.best_trade(world, t, lean)
+	var kinds: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var spot := towns._building_spot(world, t, WorldData.Structure.POTTERY)
+	_check(Artisans.shops_wanted(towns, t) == 1 and best == Artisans.Trade.POTTER
+			and kinds.has(WorldData.Structure.POTTERY) and is_equal_approx(plenty / little, 1.5 / (0.5 + 1.0 / Artisans.PLENTY_CLAYS))
+			and spot >= 0 and Artisans.shops_wanted(towns, bands[1]) == 0,
+			"a village of %d by clay pits takes up pottery (%.2f, against %.2f with a pit), and has a spot for its workshop"
+			% [towns.size[t], plenty, little])
+
+	world.structure[spot] = WorldData.Structure.POTTERY
+	towns._count_buildings(world, t)
+	var first := towns._shop_takes_on(world, t, day)
+	var second := towns._shop_takes_on(world, t, day)
+	var next_day := towns._shop_takes_on(world, t, day + 1)
+	var clay_before := towns.clay[t]
+	Artisans.work(world, t, spot)
+	var made := towns.goods[t * n + Artisans.Trade.POTTER]
+	var used := clay_before - towns.clay[t]
+	towns.clay[t] = 0.0
+	var without := towns._shop_takes_on(world, t, day + 2)
+	var fetch := towns._workshop_short_of(t)
+	_check(towns.workshop(t, Artisans.Trade.POTTER) == spot and towns.workshop_count(t) == 1 and first == spot
+			and second < 0 and next_day == spot and is_equal_approx(made, 1.0)
+			and is_equal_approx(used, Artisans.USED[Artisans.Trade.POTTER]) and without < 0 and fetch == Towns.Job.CLAY
+			and Artisans.describe(towns, t).begins_with("potters"),
+			"its pottery takes on a shift a day, which turns %.1f clay into a load of pots, and without clay it sends for more (%s)"
+			% [used, Artisans.describe(towns, t)])
+
+	towns.goods[t * n + Artisans.Trade.POTTER] = 0.0
+	var bare_cheer := Unrest.cheer_of(world, t, day)
+	towns.goods[t * n + Artisans.Trade.POTTER] = towns.size[t] * Artisans.PLENTY_EACH
+	var potted_cheer := Unrest.cheer_of(world, t, day)
+	Artisans.monthly(world, t)
+	var worn := towns.goods[t * n + Artisans.Trade.POTTER] / (towns.size[t] * Artisans.PLENTY_EACH)
+	var was_day := world.day
+	world.day = 10 * WorldData.DAYS_PER_MONTH + 5  # Winter.
+	var cold := Diseases._outbreak_chance(world, t, Diseases.Kind.COUGH)
+	for trade: int in [Artisans.Trade.WEAVER, Artisans.Trade.TANNER]:
+		towns.goods[t * n + trade] = towns.size[t] * Artisans.PLENTY_EACH
+	var clothed := Diseases._outbreak_chance(world, t, Diseases.Kind.COUGH)
+	world.day = was_day
+	var start := towns.legitimacy[t]
+	Leaders._drift(world, t, day)
+	var plain := towns.legitimacy[t]
+	towns.legitimacy[t] = start
+	for trade: int in Artisans.FINE:
+		towns.goods[t * n + trade] = towns.size[t] * Artisans.PLENTY_EACH
+	Leaders._drift(world, t, day)
+	var fine := towns.legitimacy[t]
+	_check(is_equal_approx(potted_cheer - bare_cheer, Artisans.COMFORT_CHEER / Artisans.COMFORT_KINDS)
+			and is_equal_approx(worn, 1.0 - Artisans.WEAR) and cold > 0.0
+			and is_equal_approx(clothed / cold, 1.0 - Artisans.WARM_CLOTHES)
+			and is_equal_approx(fine - plain, Leaders.DRIFT * Artisans.FINERY_LEGITIMACY),
+			"goods wear out; pots in plenty cheer the town by %.1f, cloth and leather keep %d%% of winter coughs away, and fine goods raise legitimacy"
+			% [potted_cheer - bare_cheer, roundi(100.0 * (1.0 - clothed / cold))])
+
+	var favoured := {}
+	for o in bands:
+		favoured[Artisans.favoured(towns, o)] = true
+	towns.craft_kind[t] = Items.Kind.POT
+	towns.craft_metal[t] = 0
+	var pots_made_at := towns.craft_place(t)
+	towns.craft_kind[t] = Items.Kind.SPEAR
+	var spears_made_at := towns.craft_place(t)
+	_check(favoured.size() >= mini(3, bands.size()) and pots_made_at == spot and spears_made_at == towns.home[t],
+			"%d towns favour %d different trades; pots are made at the pottery, spears by the fire" % [bands.size(), favoured.size()])
+
+	var look := BuildingStyles.look_of_town(world, t)
+	var catching := Towns.catches(world, spot)
+	BuildingStyles.remember(world, spot, WorldData.Structure.POTTERY, look)
+	world.structure[spot] = Towns.DAMAGED[WorldData.Structure.POTTERY]
+	var burned_text := BuildingStyles.describe_tile(world, spot)
+	var rebuilt := towns._repair_kind(world, t, spot)
+	var share := Towns.repair_share(world, spot, rebuilt)
+	towns.count_people(world)  # (Its size was made up.)
+	var checks := WorldChecks.problems(world)
+	BuildingStyles.forget(world, spot)
+	world.structure[spot] = WorldData.Structure.POTTERY
+	_check(catching > 0.0 and burned_text.begins_with("a burned ") and burned_text.contains("pottery")
+			and rebuilt == WorldData.Structure.POTTERY and is_equal_approx(share, Humans.REPAIR_SHARE) and checks.is_empty(),
+			"a workshop catches fire (%.2f), and is repaired as it stood (%s)" % [catching, burned_text])
+
+	# With no room left, a household takes up a trade at home: its house becomes a workshop.
+	var lanes := towns.lanes_of(world, t)
+	var filled := PackedInt32Array()
+	var house := -1
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if i == towns.home[t] or lanes.has(i) or not Towns._open(world, i) or world.structure[i] != WorldData.Structure.NONE:
+			continue
+		world.structure[i] = WorldData.Structure.STORAGE_PIT if house >= 0 else WorldData.Structure.HOUSE
+		if house < 0:
+			house = i
+		filled.append(i)
+	towns._count_buildings(world, t)
+	var sheltered := towns._huts[t]
+	var warm := towns.warmth(t)
+	var taken := towns._building_spot(world, t, WorldData.Structure.SMITHY)
+	world.structure[house] = WorldData.Structure.SMITHY
+	towns._count_buildings(world, t)
+	var sheltered_after := towns._huts[t]
+	var warm_after := towns.warmth(t)
+	for i in filled:
+		world.structure[i] = WorldData.Structure.NONE
+	_check(house >= 0 and filled.size() > 1 and taken == house and sheltered == 2 and sheltered_after == sheltered
+			and is_equal_approx(warm_after, warm),
+			"with no room left, a household turns its house into a smithy, which shelters them as the house did (%d shelters, the pottery's household and theirs)"
+			% sheltered_after)
+
+	towns._count_buildings(world, t)
+	towns.goods[t * n + Artisans.Trade.SMOKER] = 7.5
+	world.name = "Artisans"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	var older_goods := -1.0
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 24
+		parts[3].towns.erase("goods")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-24"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-24")
+		if older != null:
+			WorldSimulation.prepare(older)
+			older_goods = 0.0
+			for value in older.towns.goods:
+				older_goods += value
+			if older.towns.goods.size() != older.towns.culture.size() * n:
+				older_goods = -1.0
+		WorldSaves.delete("version-24")
+		WorldSaves.delete(world.save_id)
+	_check(back != null and back.towns.goods == towns.goods and older_goods == 0.0,
+			"goods load back exactly, and the towns of older saves have none")
 
 
 ## Strips the land round a town bare: no wild food, forage or fish for a while.

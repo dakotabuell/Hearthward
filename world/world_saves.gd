@@ -34,7 +34,9 @@ const EXTENSION := "save"
 ## the techs it has forgotten, the day each woman last had a child, the annals, and the
 ## history of the realms (each realm, its reigns, and the yearly samples). Version 22 added
 ## gold and silver: each town's treasure and the gold and silver it has found (the ore is in
-## the tiles' ore layer, as before). Saves from
+## the tiles' ore layer, as before). Version 23 added each people's ways, version 24 the
+## remains of burned and ruined buildings: what stood on each such tile, and the look it was
+## built in (WorldData.remains), and version 25 each town's goods (Artisans). Saves from
 ## before version 3 start the simulation afresh, saves from before version 5 get new
 ## animals, saves from version 5 get wolves, saves from before version 7 get bands of
 ## people, the bands of version 7 saves know nothing new yet, those of version 8 saves are
@@ -53,12 +55,14 @@ const EXTENSION := "save"
 ## get their gold and silver laid from their seed, where a new world would have them, on
 ## tiles with no ore, and their towns have no treasure and have found none. The peoples of
 ## worlds saved before version 23 have the ways they were born with, as yet unmoved by what
-## has befallen them (Leanings).
+## has befallen them (Leanings). Worlds saved before version 24 don't know what stood where
+## their buildings burned or fell into ruin: those are drawn as any burned hut or ruin. The
+## towns of worlds saved before version 25 have made no goods.
 ##
-## Each town's lessons and tools are saved as one value per tech and per kind of tool, so a
-## save from before some were added holds fewer: they're spread out to the current count as
-## it loads (see _per_town).
-const FORMAT_VERSION := 23
+## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
+## per trade, so a save from before some were added holds fewer: they're spread out to the
+## current count as it loads (see _per_town).
+const FORMAT_VERSION := 25
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -518,6 +522,11 @@ static func load_world(id: String) -> WorldData:
 		world.cultures.felt = society.ways.felt
 		world.cultures.noted = society.ways.noted
 	world.cultures.fit()  # The ways each was born with; and for older saves, no drift yet.
+	if version >= 24:
+		for k in society.remains.tiles.size():
+			world.remains[society.remains.tiles[k]] = society.remains.values[k]
+	if version >= 25:
+		world.towns.goods = _per_town(society.towns.goods, society.towns.culture.size(), Artisans.Trade.size())
 	for k in society.known_pairs.size():
 		world.relations.known[society.known_pairs[k]] = society.known_days[k]
 	for layer: String in MODIFIER_LAYERS:
@@ -551,6 +560,7 @@ static func _society(world: WorldData) -> Dictionary:
 		society.faiths[layer] = world.faiths.get(layer)
 	society["houses"] = world.houses
 	society.towns["items"] = world.towns.items
+	society.towns["goods"] = world.towns.goods
 	for layer: String in WAR_LAYERS:
 		society.wars[layer] = world.relations.get(layer)
 	var truce_pairs := PackedInt64Array()
@@ -627,6 +637,11 @@ static func _society(world: WorldData) -> Dictionary:
 	society["cultures"] = world.cultures.seeds
 	world.cultures.fit()
 	society["ways"] = {"drift": world.cultures.drift, "felt": world.cultures.felt, "noted": world.cultures.noted}
+	var remains := {"tiles": PackedInt32Array(), "values": PackedInt32Array()}
+	for tile: int in world.remains:
+		remains.tiles.append(tile)
+		remains.values.append(world.remains[tile])
+	society["remains"] = remains
 	var pairs := PackedInt64Array()
 	var days := PackedInt32Array()
 	for pair: int in world.relations.known:
@@ -756,6 +771,14 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 	var peoples: int = society.cultures.size()
 	if version >= 23 and not _valid_ways(society.get("ways"), peoples):
 		return false
+	if version >= 24 and not _valid_remains(society.get("remains"), tiles):
+		return false
+	if version >= 25:
+		if not _is_per_town(towns.get("goods"), TYPE_PACKED_FLOAT32_ARRAY, town_slots, Artisans.Trade.size()):
+			return false
+		for value: float in towns.goods:
+			if not (value >= 0.0) or is_inf(value):
+				return false
 	for t in town_slots:
 		if towns.culture[t] >= peoples or towns.culture[t] < -1 \
 				or (towns.culture[t] >= 0 and (towns.home[t] < 0 or towns.home[t] >= tiles)):
@@ -1070,6 +1093,21 @@ static func _valid_ways(ways: Variant, peoples: int) -> bool:
 			return false
 	for value: float in ways.felt:
 		if not (value >= 0.0) or is_inf(value):
+			return false
+	return true
+
+
+## Whether a save's remains of burned and ruined buildings hold together (version 24 on):
+## tiles on the map, each with a Structure and a look (one more, 0 for none) there are.
+static func _valid_remains(remains: Variant, tiles: int) -> bool:
+	if not remains is Dictionary or not remains.get("tiles") is PackedInt32Array \
+			or not _is_array(remains.get("values"), TYPE_PACKED_INT32_ARRAY, remains.tiles.size()):
+		return false
+	var looks := BuildingStyles.Region.size() * Cultures.STYLES
+	for k in remains.tiles.size():
+		var value: int = remains.values[k]
+		if remains.tiles[k] < 0 or remains.tiles[k] >= tiles or value < 0 or value & 255 >= WorldData.Structure.size() \
+				or (value >> 8) & 255 > looks or value >> 17 != 0:
 			return false
 	return true
 

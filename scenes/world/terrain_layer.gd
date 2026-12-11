@@ -75,7 +75,8 @@ var _image: Image
 var _weather_year := -2
 ## What stands on each tile: a byte a tile, the tile's WorldData.Structure.
 var _structures: Image
-## How each tile's building is drawn (build_styles: BuildingStyles.look_of).
+## How each tile's building is drawn (build_styles: BuildingStyles.drawn_as): its look, and
+## what stood there if it's burned or ruined.
 var _styles: Image
 var _styles_texture: ImageTexture
 var _structure_texture: ImageTexture
@@ -158,7 +159,8 @@ func redraw_changed_tiles() -> void:
 		_image.set_pixel(cell.x, cell.y, _texel(_world, i, _shore_distance))
 		var flood := FLOODED if _world.weather.is_flooded(i) else 0
 		_structures.set_pixel(cell.x, cell.y, Color((_world.structure[i] + flood + 0.5) / 255.0, 0.0, 0.0))
-		_styles.set_pixel(cell.x, cell.y, Color((BuildingStyles.look_of(_world, i) + 0.5) / 255.0, 0.0, 0.0))
+		var drawn := BuildingStyles.drawn_as(_world, i)
+		_styles.set_pixel(cell.x, cell.y, Color((drawn.x + 0.5) / 255.0, (drawn.y + 0.5) / 255.0, 0.0))
 		_walls.set_pixel(cell.x, cell.y, Color((_world.walls[i] + 0.5) / 255.0, 0.0, 0.0))
 		_roads.set_pixel(cell.x, cell.y, Color((_world.roads[i] + 0.5) / 255.0, 0.0, 0.0))
 	_world.changed_tiles.clear()
@@ -406,12 +408,14 @@ static func build_structures(world: WorldData) -> Image:
 	return image
 
 
-## The style image: a byte per tile, how the styled building there is drawn (its region
-## and its people's style: BuildingStyles.look_of), and 0 elsewhere. Only the towns' camps
-## and fields are looked over: nothing of a town stands beyond them.
+## The style image: two bytes per tile, how the building there is drawn
+## (BuildingStyles.drawn_as): its look (its region and its people's style), and what stood
+## there if it's burned or ruined (a WorldData.Structure); 0 and 0 elsewhere. Only the towns'
+## camps and fields, and the burned and ruined tiles, are looked over: nothing of a town
+## stands beyond them.
 static func build_styles(world: WorldData) -> Image:
 	var looks := PackedByteArray()
-	looks.resize(world.terrain.size())
+	looks.resize(world.terrain.size() * 2)
 	var towns := world.towns
 	var seen := {}
 	var regions := {}
@@ -421,8 +425,12 @@ static func build_styles(world: WorldData) -> Image:
 		for i in Towns._tiles_within(world, towns.home[t], towns.field_far(t)):
 			if not seen.has(i) and BuildingStyles.kind_of(world.structure[i]) >= 0:
 				seen[i] = true
-				looks[i] = BuildingStyles.look_of(world, i, regions)
-	return Image.create_from_data(world.size.x, world.size.y, false, Image.FORMAT_R8, looks)
+				looks[i * 2] = BuildingStyles.look_of(world, i, regions)
+	for i: int in world.remains:
+		var drawn := BuildingStyles.drawn_as(world, i)
+		looks[i * 2] = drawn.x
+		looks[i * 2 + 1] = drawn.y
+	return Image.create_from_data(world.size.x, world.size.y, false, Image.FORMAT_RG8, looks)
 
 
 ## One tile's texel: its ground colour, and the feature and variant code in alpha.

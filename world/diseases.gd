@@ -43,7 +43,8 @@ const DEADLY: Array[float] = [0.02, 0.04, 0.15, 0.03, 0.4]
 const LASTING := 1 << Kind.COUGH | 1 << Kind.POX | 1 << Kind.PLAGUE
 ## The chance a month of an outbreak of each in a town of TOWN_SIZE people (more in a
 ## bigger one), before what makes it likelier:
-## - the coughing sickness: WINTER_COUGH times as likely in winter, and more in a hard one;
+## - the coughing sickness: WINTER_COUGH times as likely in winter, more in a hard one, and
+##   less where the town's weavers and tanners clothe it warmly (Artisans.WARM_CLOTHES);
 ## - the flux: HUNGRY_FLUX times in a hungry town, VILLAGE_FLUX in a village and FLOOD_FLUX
 ##   when its camp was flooded this year;
 ## - the spotted fever: CATTLE_POX times where cattle are kept, NO_CATTLE_POX elsewhere;
@@ -283,7 +284,8 @@ static func _outbreak_chance(world: WorldData, t: int, kind: int, roll := 0.0) -
 	match kind:
 		Kind.COUGH:
 			if month >= 9:
-				chance *= WINTER_COUGH * (1.0 + Weather.WINTER_ILLNESS * world.weather.cold_at(world, home))
+				chance *= WINTER_COUGH * (1.0 + Weather.WINTER_ILLNESS * world.weather.cold_at(world, home)) \
+						* (1.0 - Artisans.WARM_CLOTHES * Artisans.warmth(towns, t))  # Cloth and leather.
 		Kind.FLUX:
 			if towns.ration[t] < 0.85:
 				chance *= HUNGRY_FLUX

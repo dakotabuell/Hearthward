@@ -5,7 +5,7 @@ extends RefCounted
 ## full, those with nothing to do are at their leisure. Each month a town works out what
 ## share of its grown-ups' asks found no work (Towns.out_of_work), and how cheerful it is
 ## (Towns.cheer): stories, songs and dances by the fire, ale once it brews, a festival lately
-## held or gone to, and its inns.
+## held or gone to, its inns, and the goods its artisans make (Artisans).
 ##
 ## Many out of work (and hungry) with little to cheer them, its people grow restless
 ## (Towns.unrest, 0 to 100), which lowers its legitimacy (Leaders). A restless village or town loses its
@@ -25,8 +25,10 @@ const HUNGER := 30.0
 const DRIFT := 0.3
 ## What cheers a town: its fireside, ale while it isn't hungry, a festival it held or went
 ## to in the last FESTIVAL_DAYS, its inns while they're open (INN_CHEER when there are
-## enough for its people: see Humans.INN_SERVES), and lamps and candles lit through the
-## winter evenings (LIGHT_CHEER with all its hearths lit: Towns.lit_share).
+## enough for its people: see Humans.INN_SERVES), lamps and candles lit through the winter
+## evenings (LIGHT_CHEER with all its hearths lit: Towns.lit_share), and the comforts of home,
+## everyday goods from its workshops (Artisans.COMFORT_CHEER with Artisans.COMFORT_KINDS
+## kinds of them in plenty).
 const FIRESIDE_CHEER := 10.0
 const ALE_CHEER := 5.0
 const FESTIVAL_CHEER := 15.0
@@ -100,6 +102,7 @@ static func cheer_of(world: WorldData, t: int, day: int) -> float:
 	if towns.inn_count(t) > 0 and towns.inn_shifts[t] > 0:
 		cheer += INN_CHEER * minf(towns.inn_count(t) * Humans.INN_SERVES / maxf(towns.size[t], 1.0), 1.0)
 	cheer += LIGHT_CHEER * towns.lit_share(t)  # Lamps and candles through the long winter evenings.
+	cheer += Artisans.COMFORT_CHEER * minf(Artisans.comfort(towns, t) / Artisans.COMFORT_KINDS, 1.0)
 	return minf(cheer, 100.0)
 
 

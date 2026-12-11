@@ -21,13 +21,17 @@ style) is one sprite sheet, [tiles.png](tiles.png).
   in plots, and irrigation ditches. So do wells, pens (a wattle fence round trodden earth,
   with straw or a trough), shrines (a carved post under a canopy), temples (a timber hall
   on stone), standing stones, smelters (a clay furnace glowing with charcoal), the damaged
-  version of each building (charred, with its roof fallen in or its crossbar gone) and
-  ruins. Ore outcrops have rows too: green-stained rock for copper, dark rock with glints
-  for tin, rust-red earth for iron. Then the buildings of later ages: a stone keep with a
-  banner, timber houses, stone houses with tiled roofs, a columned stone temple, and an
-  army's rams (a hide-roofed shed on wheels) and catapults.
+  version of each unstyled building (charred, with its roof fallen in or its crossbar
+  gone) and ruins, among them a keep's (a broken tower), a mill's (stumps round a fallen
+  millstone) and a dock's (rotten piles in the water). Ore outcrops have rows too:
+  green-stained rock for copper, dark rock with glints for tin, rust-red earth for iron.
+  Then the buildings of later ages: a stone keep with a banner, and an army's rams (a
+  hide-roofed shed on wheels) and catapults. Dwellings, temples, inns and barns, and their
+  burned, ruined and flooded forms, are on the building sheets.
 - Buildings are drawn from a second texture, a byte a tile holding what stands there,
-  so the main texture's feature codes are left for the ground and plants.
+  so the main texture's feature codes are left for the ground and plants; and a styled
+  building's look from another, two bytes a tile: its region and people's style, and for
+  a damaged or ruined one what stood there (and whether a flood damaged it).
 - Town walls aren't sprites. A third texture holds the walls along each tile's edges, and
   the shader draws them standing along the edges: stakes or stone, battlements, towers
   where three walled edges meet, and gates (with banners) where the roads texture marks

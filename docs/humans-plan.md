@@ -60,6 +60,14 @@ Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
 come.
 
+Phase 10 (trades, works and the look of towns) is under way, in five parts: building
+styles of each people's own, choosing what to build by a town's leanings, artisans and
+workshops, manufacturing and mills, and temples, monuments and decorations. The first two
+are done (with dwellings of four materials that stand up to fire and flood as they're
+built), and of the third the workshops: twelve trades, each town taking up its own mix,
+each workshop its artisans' home too. People's lifelong trades, goods traded between towns
+and markets are still to come in it.
+
 "Long runs" (below the roadmap) measures worlds over 150 years, and sets out the
 designer's choices on how big a world should grow and how to run it faster. "Scale"
 follows the move of the simulation's hot loops into a native core (C++): the simulation
@@ -3078,14 +3086,364 @@ for comparison.
   15,489). The first pair of runs had days of 43 to 78 ms in years 173 to 257. Both runs
   slowed down at about the same minutes by the clock (11.5, 13.5 to 14, 18.5 to 19, 20.5
   to 21), so the cause was the machine, not the simulation, and the second pair had none.
-- **Not built.** Step 5, building and work as allocations, waits for Phase 10 (Later).
+- **Not built.** Step 5, building and work as allocations, waits for Phase 10 (part 2).
+  Building is now weighed so (Phase 10, part 2); work isn't yet.
+
+### Phase 10: trades, works and the look of towns (in progress)
+
+The designer's ask (2026-12-10): "more complexity to the society with artisans, craftsmen,
+manufacturing, mills, temples and decorations. Ideally we add variety of building types
+and styles. We should have a few flavors of building styles assigned for cultures." (They
+had first asked whether there were ruins and damaged buildings, and about repairs, and
+about leaving a village to found a new one with a party of settlers: all there since
+Phases 1 and 4, but settlers don't travel as a party; that waits for voyages, Phase 8h
+part 3.) The proposal below was taken ("Please go for it"), the look first. It takes the
+place of the Phase 10 sketched in Phase 9 (now Phase 11, Later), except for markets, which
+come with goods, and it brings Phase 9c's step 5.
+
+Before it: tools and arms made one at a time by whoever was free (Towns.craft); mills for
+grain only; barns, inns, smelters and clamps; shrines, standing stones and temples of
+timber and stone; trade in food, wood, stone, clay and charcoal; gold and silver kept as
+treasure; and four people's styles that were the same shapes, recoloured, in each region
+(Phase 8k). Burned dwellings were all drawn as one charred grassland hut, and every ruin
+as one ring of daub.
+
+1. **Styles of building by people** (first). Each people's style builds in shapes of its
+   own, not only colours of its own:
+   - thatch and timber: **roundhouses**, round plans under cones (domes in the desert,
+     stone drums under steep cones in the mountains);
+   - turf and tar: **longhouses**, long low halls under long roofs, with carved gable ends;
+   - whitewash and terracotta: **courtyard houses**, wings round a walled yard under low
+     tiled roofs, with porticoes;
+   - ochre and reed: **tall houses**, raised, storeyed and gable-fronted, and towers.
+
+   The region still sets the materials (and, in the desert, flat roofs and domes), and
+   the age the building (huts, then houses, then stone houses). The sheets are drawn from
+   parts (walls, roofs and details), so a new kind of building is drawn once for every
+   style and region. Each styled building gets a damaged and a ruined form in its style. A
+   burned or ruined building remembers what stood there and whose style it was built in
+   (saved), so the ruins of a town that is gone still show it. A town that leaves or dies
+   out leaves every lasting building a ruin: inns, barns, mills and docks too, which before
+   were packed away or left standing whole; a keep's ruin is a broken tower.
+
+   Asked for while it was being drawn (2026-12-10): "One other detail: let's add the
+   distinction between huts, wooden houses, stone houses, partial stone-wood homes, and
+   they should react to weather, damage, and fire accordingly." So dwellings are of four
+   materials, each with its own row in the sheets:
+   - huts (wattle, daub and thatch), timber houses (bronze), **stone-and-timber houses**
+     (new: a storey of stone under timber, for a town that knows masonry but has only a
+     little stone near camp, or works iron without masonry), and stone houses (masonry,
+     with stone enough near camp);
+   - what each is built of sets how readily it catches fire, from a hearth, a burning
+     neighbour or a raider's torch; how often a flood over it damages it; what a repair
+     costs (stone walls stand through a fire); how warm it keeps; and how long its ruin
+     lasts;
+   - the weather fans fires: a hard winter's hearths set more alight, and a drought dries
+     thatch and timber to catch more readily and brings fires in its summer too;
+   - a flood's damage is remembered as a flood's, drawn in a state of its own (a silt tide
+     line, washed-out daub, a sagging roof, puddles) and cheaper to mend than a fire's.
+2. **Choosing what to build** (Phase 9c's step 5). A town's next building is weighed, not
+   taken from a fixed order: each kind of building answers drives (shelter, food, water,
+   safety, faith, cheer, trade, prestige) as far as the town is short of them, times
+   e^(weights · leanings), a row for each in a table, as Phase 9c's choices are. A fixed
+   order stays only where something must come first (repairs; a well where there's no
+   water).
+3. **Artisans and workshops.** Potters, weavers, tanners, carpenters, smiths, masons,
+   brewers, bakers and goldsmiths, each trade with its tech and its workshop (a styled
+   building). People take up a trade for life once their town has its workshop, and
+   children may follow a parent's. Goods are made from materials (clay, wood, stone, bars,
+   gold and silver, and new ones: hides from hunting and herds, and fibre from flax), kept,
+   worn out or used up, and traded. Everyday goods (pottery, cloth, furniture, leather)
+   bring comfort: cheer, and less sickness from the cold. Fine goods (jewellery, dyed
+   cloth, glass) bring prestige: legitimacy, offerings, tribute and plunder. Tools and arms
+   move to the smithy and the carpenter's. Markets come to bigger towns.
+
+   Asked for as it began (2026-12-11): "Can we add more shop types, at least a variety, so
+   towns and villages feel somewhat unique?" So the workshops came first, a dozen trades
+   (potters, smiths, carpenters, weavers, dyers, tanners, masons, brewers, bakers,
+   chandlers, goldsmiths and fish smokers), each workshop drawn in its people's style with
+   its trade's work in its yard, and each town's mix its own: by what its land offers, its
+   size, its people's ways, and a trade it favours from its founding, so neighbouring towns
+   of one people still differ.
+4. **Manufacturing and mills.** Classical and Medieval techs, which also lengthen the thin
+   end of the tree (decision 22): brick and tile kilns (tiled roofs stop fires spreading),
+   sawmills, fulling mills, hammer mills, oil presses, and horse mills where there's no
+   stream or wind. In big towns, workshops grow into works.
+5. **Temples, monuments and decorations.** Sacred buildings by faith, style and age:
+   shrine, temple and great temple, and monasteries later; burial mounds, then tombs, for
+   chiefs and kings, which outlast their dynasties as ruins. Decorations from a town's
+   wealth and ways: carved posts, rulers' statues, victory monuments, fountains and paved
+   squares, market crosses, gardens and banners, for cheer and prestige.
+
+Each part ends as the phases before did: the smoke test with and without the native core,
+the benchmark on a Large map, a 300-year Medium run, and the docs.
+
+#### Part 1 as built
+
+See `world/building_styles.gd` and `tools/draw_tiles.gd`, with changes in
+`world/towns.gd`, `world/weather.gd`, `world/humans.gd`, `world/world_simulation.gd`,
+`scenes/world/terrain.gdshader` and `scenes/world/terrain_layer.gd`.
+
+- **Sheets.** A region's sheet (`art/buildings/<region>.png`, legend in
+  `art/buildings/README.md`) has a row for each of 9 kinds and four blocks of 8 columns:
+  standing, burned, ruined and flooded, each with two variants of each style. Every
+  building is drawn from a library of parts (walls of daub, plaster, frame, planks, logs,
+  staves, stone, fieldstone, mud or hide; cone, gable, side, dome and flat roofs of straw,
+  turf, tiles, reed, shingles, slate or mud; doors, smoke, signs, spirit signs, finials,
+  yard walls and trees, haystacks, staddles and ladders), in the first style's colours,
+  then recoloured. Burned and flooded forms are worked from the standing one, pixel by
+  what it's made of: thatch and timber burn, stone stands scorched; daub and mud wash
+  out below a tide line. The ruin is drawn from the parts as noted (round, box, yard or
+  mound plans).
+- **Remains.** `WorldData.remains` remembers what stood on a damaged or ruined tile, the
+  look it was built in, and whether a flood damaged it (saved since format 24, checked on
+  load and by WorldChecks). The looks texture carries it to the shader as a second
+  channel. A town that leaves or dies out leaves every lasting building a ruin; a keep, a
+  mill and a dock fall to their own ruin rows in `art/tiles.png`. Pointing at a tile names
+  what stands there, and the town panel the town's way of building ("builds longhouses of
+  turf and tar, alpine").
+- **Dwellings by material** (`Humans.FIRE_CATCHES`, `FLOOD_HARMS`, `REPAIR_SHARES`):
+
+  | Dwelling          | Catches fire | Flood damages | Repair | Fuel | Ruin lasts |
+  | ----------------- | ------------ | ------------- | ------ | ---- | ---------- |
+  | Hut               | 1.0          | 1.0           | 0.5    | 0.8  | 0.6        |
+  | Timber house      | 0.8          | 0.6           | 0.5    | 0.65 | 0.8        |
+  | Stone and timber  | 0.55         | 0.3           | 0.4    | 0.57 | 1.5        |
+  | Stone house       | 0.3          | 0.15          | 0.3    | 0.5  | 2.5        |
+
+  A flood's damage costs 0.6 of a fire's to mend. A hard winter sets up to 1.75 times the
+  hearth fires; a drought makes everything catch up to 1.6 times as readily, and its
+  summer brings cooking fires (half the winter rate at full strength). Raiders' torches
+  pick a dwelling as readily as it catches. A burned dwelling is repaired as it stood,
+  or rebuilt as the town now builds if that's better (then built anew).
+- **Which stone house.** A town builds all of stone once it knows masonry with
+  `STONE_PLENTY` tiles of stone within reach, and stone below and timber above with less
+  (or working iron without masonry). In a 250-year Medium run (seed 1234) with the mark
+  at 24 tiles, the stone-and-timber houses were scarce: at year 251, 329 timber houses,
+  131 stone houses and 26 stone-and-timber ones (10 towns built them, 27 stone). Most
+  camps have no stone near them at all (45 to 60% of open tiles on three seeds); of those
+  that have some, the median has about 60 tiles of it, so the mark went to 60, to split
+  them about evenly. It did less than that: with the mark at 60, of the towns building in
+  stone a third build stone-and-timber (13 against 28 at year 301), as towns with any
+  stone near them mostly have a lot of it; but twice as many stone-and-timber houses stand
+  (58 at year 251, against 26).
+- **The 300-year run** (seed 1234, Medium, mark at 60): every town built huts until it
+  worked bronze; at year 301, 406 timber houses, 62 stone-and-timber and 127 stone houses
+  stood, 13 damaged ones waited for repair, and of the 132 towns 91 were building timber
+  houses (no stone near), 13 stone-and-timber and 28 stone. 363 winter fires and 3
+  dry-summer fires burned 405 dwellings; floods damaged buildings in 142 of the years;
+  stone ruins outlasted timber ones; WorldChecks found no problems. (An earlier 250-year
+  run, with the mark at 24: 214 winter fires and 2 dry-summer ones burned 243 dwellings.)
+- **Cost.** The benchmark (tests/benchmark.tscn) against the last commit, alternately, on
+  a busy machine: Large 18.24 and 18.31 ms a day, against 18.16, 18.41 and 18.57. Three
+  runs, of both, came out near twice as slow (27.9 to 35.6 ms), as world generation,
+  which this work doesn't touch, did in others (7.6 to 14.4 s): the machine, not the code.
+  Within noise.
+
+#### Part 2 as built
+
+See `Towns.choose_building` and `wanted_buildings` (`world/towns.gd`), and the rows
+BUILD_SHELTER to BUILD_PRESTIGE of `Leanings.WEIGHTS`.
+
+- **The weighing.** After repairs, breached walls and a well where water is far (still in
+  that order, first), each building a town wants scores its priority, times how short of
+  it the town is, times e^(weights · leanings) for what it's for; the best that has room
+  is built. This replaced the fixed order, and the special case that put the shrine first
+  for some (SACRED_FIRST).
+
+  | Building                                      | Priority                                   | For        |
+  | --------------------------------------------- | ------------------------------------------ | ---------- |
+  | Dwelling                                      | 2 × the share still in tents (at least 0.25) | shelter  |
+  | Walls (and a keep)                            | 3 at war, 1 threatened                     | defence    |
+  | Inn                                           | 2 once grumbling, 1 otherwise              | cheer      |
+  | Barn                                          | 1                                          | stores     |
+  | Watermill, windmill                           | 1                                          | harvest    |
+  | Dock, ship                                    | 1                                          | harbour    |
+  | Shrine, standing stones, temple               | 0.8                                        | faith      |
+  | Storage pit                                   | 0.6 × how short of them                    | stores     |
+  | Drying rack, pen                              | 0.5                                        | stores, harvest |
+  | Smelter                                       | 0.5                                        | industry   |
+  | An old dwelling, or the temple, rebuilt finer | 0.3                                        | prestige   |
+  | Ditch                                         | 0.25                                       | harvest    |
+
+  | For      | Warlike | Mercantile | Devout | Open | Close-knit | Hierarchical |
+  | -------- | ------- | ---------- | ------ | ---- | ---------- | ------------ |
+  | shelter  |         |            |        |      |            |              |
+  | stores   |         | -0.5       |        |      | 0.3        |              |
+  | harvest  |         | -0.3       |        |      |            |              |
+  | harbour  |         | 0.7        |        | 0.4  |            |              |
+  | defence  | 0.5     |            |        | -0.5 |            | 0.3          |
+  | faith    |         |            | 1.2    |      |            |              |
+  | cheer    |         | 0.5        | -0.4   | 0.5  |            |              |
+  | industry | 0.3     | 0.3        |        |      |            |              |
+  | prestige |         | 0.3        | 0.3    |      |            | 0.7          |
+
+  With plain ways the old order mostly holds: shelter first while most are in tents (a
+  town all in tents scores its next hut 2, its barn 1, its temple 0.8), then, once half
+  are housed, walls, inns, barns and mills before more dwellings. A devout people (0.8)
+  builds its temple first (2.1); a worldly one after its barns.
+- **The 300-year runs** (seed 1234, Medium), Part 1's code and Part 2's side by side:
+
+  | Year | People (1 / 2) | Towns     | Walled  | Housed    | Barns     | Dwellings   |
+  | ---- | -------------- | --------- | ------- | --------- | --------- | ----------- |
+  | 126  | 2,862 / 2,928  | 55 / 61   | 14 / 19 | 28 / 33%  | 41 / 76   | 121 / 146   |
+  | 176  | 6,566 / 6,095  | 97 / 107  | 49 / 52 | 34 / 33%  | 131 / 163 | 270 / 268   |
+  | 276  | 11,956 / 11,963 | 129 / 136 | 74 / 73 | 48 / 43%  | 357 / 293 | 576 / 521   |
+  | 301  | 10,405 / 11,679 | 132 / 134 | 75 / 74 | 50 / 45%  | 357 / 323 | 595 / 543   |
+
+  Growth is about the same (the worlds part ways early, so plagues and wars fall
+  differently: Part 1's lost 13% between years 276 and 301). Part 2's towns build more
+  shrines, standing stones, temples and storage pits, and late on fewer barns and windmills
+  and about a tenth fewer dwellings, as the weighing puts a town's walls, inn, barns, mills
+  and temple before its last huts. WorldChecks found no problems in either.
+- **Cost.** It runs once a month for each settled town that has nothing going up, with a
+  dozen candidates: measured with Part 3 (below).
+
+#### Part 3 as built: the workshops
+
+See `world/artisans.gd` (Artisans) and the workshop section of `world/towns.gd`. People's
+lifelong trades, goods traded between towns and markets are still to come.
+
+- **Twelve trades**, each with a workshop (Structure 36 to 47, appended), its tech and
+  something to work from, its goods, and a row of `Leanings.WEIGHTS` (TAKE_UP_POTTERY on):
+
+  | Trade        | Workshop         | Needs                              | A shift uses        | Makes       | Ways that take it up             |
+  | ------------ | ---------------- | ---------------------------------- | ------------------- | ----------- | -------------------------------- |
+  | Potters      | pottery          | pottery, clay pits                 | 0.3 clay            | pots        | close-knit 0.3                   |
+  | Smiths       | smithy           | a metal                            | (its tools, scrap)  | metalware   | warlike 0.6                      |
+  | Carpenters   | carpenter's shop | a metal, woods                     | 0.4 wood            | furniture   | close-knit 0.3                   |
+  | Weavers      | weaving shed     | weaving, fields                    | (its own flax)      | cloth       | mercantile 0.3, close-knit 0.3   |
+  | Dyers        | dye works        | dyeing, a weaving shed, 100 people | 0.5 cloth           | dyed cloth  | mercantile 0.5, open 0.3, hierarchical 0.4 |
+  | Tanners      | tannery          | cattle or horses                   | (its own hides)     | leather     | warlike 0.3, open -0.3           |
+  | Masons       | masons' lodge    | masonry, stone, 100 people         | 0.4 stone           | carvings    | devout 0.5, hierarchical 0.5     |
+  | Brewers      | brewhouse        | brewing, fields                    | a day's food        | ale         | mercantile 0.3, devout -0.4, open 0.4 |
+  | Bakers       | bakehouse        | grinding, fields                   | half a day's food   | bread       | close-knit 0.4, hierarchical -0.3 |
+  | Chandlers    | chandlery        | candles, herds                     | (its herds' tallow) | candles     | devout 0.6                       |
+  | Goldsmiths   | goldsmith's shop | gold or silver, 100 people         | 0.02 of treasure    | jewellery   | mercantile 0.4, hierarchical 0.8 |
+  | Fish smokers | smokehouse       | drying, a shore                    | half a day's food   | smoked fish | mercantile -0.3, open -0.3, close-knit 0.3 |
+
+- **How many, and which.** A village builds its first workshop at 30 people and another
+  for every 35 more, at priority 0.7 in Part 2's weighing (for trade: mercantile 0.6, open
+  0.2). Of the trades it could take up and hasn't, it builds the one it weighs best:
+  (0.5 + what its land offers, 0 to 1) × e^(weights · leanings) × 2 for the one trade it
+  favours (from its name and founding) × a fancy of its own for each (±25%). The land
+  offers clay pits (12 is plenty), ore (8), woods (40), fields (16), tame animals (16),
+  stone (40), shore (12) or treasure (50); a smith gets at least 0.5 anywhere, for the
+  town's metal tools to mend. Most villages have fields, herds and shore in plenty by
+  their second century, so their ways, their favoured trade and their fancies are what
+  set two neighbours apart.
+- **Home and workshop.** A workshop shelters a household as a dwelling does (counted among
+  a town's shelters, keeping them as warm as a timber house), and its hearth can start a
+  winter's fire as a house's can. A village with no free ground by a street or between its
+  square and edge turns a house into a workshop, by a street if it can, else the outermost.
+  This came out of the first 300-year run, before it: by year 151 only 10 of the 44
+  villages big enough had a workshop, and 21 of 65 by year 201. Replaying that world to
+  year 125, all 26 villages wanting one had no free tile in their rings: their streets
+  (three spokes from the fire to the edge, the ends of roads to other towns, and the lanes
+  kept clear) covered 310 of the villages' 810 ring tiles, wells, barns, pits, inns and
+  keeps most of the rest, and the streets had pulled down dwellings that had nowhere to go
+  again. With workshop homes 23 of the 26 would build one next, of nine different trades;
+  the other three had no house left to turn (two of them housed none of their people).
+  That crowding is older than Phase 10 (housing has stood at a third to a half of what's
+  needed since roads came in), and is left for a later phase (Choices for the designer,
+  4; Later: towns that grow into cities).
+- **Work.** Each workshop takes on one of a town's free grown-ups a day for every 80 of its
+  people (at least one), for a turn, while it has ten days' food a head; with nothing to
+  hand it takes no one that day. A shift makes a load of goods, or a share of one with
+  less to hand; a town fetches clay, stone or wood when it has less than a month's shifts
+  of them. Goods wear out, a tenth a month. Smiths first worked from the town's bars of
+  metal (0.02 a shift) and chandlers from its tallow (0.1), but watching the workshops of
+  the year-125 world for two years (years 146 to 148) found smithies never with bars to
+  hand (a town's metal goes into its tools) and chandleries with tallow on a tenth of days
+  (a town keeps a few winters' light of it and burns it); they worked 0% and 3% of days,
+  the other trades 23 to 36% (their materials always to hand, their towns fed nine days in
+  ten), with goods at 0.3 to 0.6 of plenty. So smiths now mend the town's tools and work
+  its scrap, and chandlers render their own tallow from its herds, as tanners take hides:
+  watched the same way, smithies then worked 35% of days (goods 0.61 of plenty) and
+  chandleries 23% (0.39), the rest 23 to 37%.
+- **What goods do.** 2.5 loads a head is plenty. Everyday goods: up to 10 cheer, with four
+  kinds in plenty. Cloth and leather: up to 30% fewer winter coughs. Dyed cloth, carvings
+  and jewellery: up to 5 legitimacy.
+- **Tools.** Toolmakers work at the workshop of the trade a tool belongs to (any metal one
+  at the smithy), half as fast again.
+- **Fire, flood and ruin.** Each workshop has its own chance of catching (a carpentry's
+  shavings and a chandlery's tallow 1.0, a lodge 0.3) and of flood damage; a burned one is
+  drawn damaged in its style and repaired as it stood; an abandoned town leaves its
+  workshops ruins.
+- **Drawn** on rows 9 to 20 of the building sheets: the body in the people's style (a
+  round, long, courtyard or tall workshop) with its yard beside it, mirrored for the second
+  variant, a sign over the door in its trade's colour, and smoke from the kilns, forges,
+  ovens and fires.
+- **Saves**: version 25 keeps each town's goods; older saves load with none.
+- **Tests**: `_check_artisans` in the smoke test: the tables, a village of 60 by clay pits
+  taking up pottery, a shift's work and the fetching, goods wearing out and what they do,
+  favoured trades differing, tools made at their workshops, a workshop burning and being
+  repaired, a full village turning a house into a smithy that shelters as many, and goods
+  saved and loaded (and none in a version-24 save).
+- **The 300-year runs** (seed 1234, Medium), Part 2's code and Part 3's (with workshop
+  homes) side by side:
+
+  | Year | People (2 / 3)  | Towns     | Walled  | Housed   | Dwellings (2 / 3) | Workshops (towns) | Mixes |
+  | ---- | --------------- | --------- | ------- | -------- | ----------------- | ----------------- | ----- |
+  | 126  | 2,928 / 2,460   | 61 / 53   | 19 / 18 | 33 / 34% | 146 / 74          | 49 (29)           | 20    |
+  | 176  | 6,095 / 5,771   | 107 / 86  | 52 / 46 | 33 / 29% | 268 / 100         | 111 (45)          | 31    |
+  | 226  | 9,226 / 9,182   | 136 / 120 | 65 / 66 | 41 / 39% | 454 / 190         | 231 (72)          | 51    |
+  | 276  | 11,963 / 10,981 | 136 / 126 | 73 / 76 | 43 / 44% | 521 / 239         | 287 (75)          | 56    |
+  | 301  | 11,679 / 12,057 | 134 / 124 | 74 / 76 | 45 / 47% | 543 / 246         | 337 (76)          | 60    |
+
+  Growth is about the same: Part 3's world fell behind in its second century and had caught
+  up by year 226, as plagues and wars fall differently once worlds part ways. (The run
+  before workshop homes kept pace too: 8,810 people at year 201.) Housing counts workshops
+  as shelters. Dwellings and workshops together came to 583 at year 301, against Part 2's
+  543 dwellings, so until villages get more room (Later: towns that grow into cities)
+  about half the homes standing in a full village are workshops. By year 301 the 337 were
+  52 bakehouses, 42 smithies, 40 carpenters' shops, 39 tanneries, 38 weaving sheds, 33
+  brewhouses, 32 chandleries, 28 smokehouses, 16 dye works, 9 masons' lodges, 7 potteries
+  and a goldsmith's shop: 60 different mixes in 76 towns. Potters need the pottery tech
+  and clay pits together; masons and goldsmiths a town of 100 with stone, or with gold or
+  silver of its own (most of which goes to capitals). Goods mostly fall short of plenty:
+  six workshops' goods were in plenty at year 301, and a town with workshops had about 0.6
+  of four kinds' worth of comfort, so cheer, warmth and finery stay mild until goods are
+  traded. (This run came before smiths and chandlers worked from their own stuff, Work
+  above, when their workshops stood idle; it changes their goods, and so a town's comfort
+  a little, but nothing else they do.) WorldChecks found no problems; of the chronicle's
+  last 1,000 entries, nine told of fires that reached a workshop.
+- **Cost.** The benchmark (`tests/benchmark.tscn`) against the last commit before Phase 10,
+  alternately: Large 21.72 and 21.69 ms a day, against 19.80 and 22.04; Medium 4.56 and
+  5.18, against 4.66 and 5.13. Within the noise, which is wider than the difference. It
+  covers Parts 2 and 3 together (Part 1 was measured before), but its two years come
+  before any village builds a workshop. The late game is no slower either: the 300-year
+  Medium run took 1,942 s with Part 3 against 2,099 s with Part 2, on a shared machine.
 
 ### Later
 
-Phase 10, complex societies (Phase 9): classes, counting and writing, markets and coin,
-governors. With it, Phase 9c's last step: what a town builds and how it sets its people
-to work, weighed by its drives and leanings as its other choices are, in place of fixed
-orders of what comes first.
+Phase 11, complex societies (Phase 9): classes, counting and writing, coin, governors
+(markets come with Phase 10's goods, and Phase 9c's last step, building and work as
+allocations, with Phase 10's part 2).
+
+Names for realms, ruling houses and languages (asked for 2026-12-11, after Phase 10's
+part 3): generated from the seed, and changing as peoples and their languages drift.
+
+Trade routes (asked for 2026-12-11; the ticket's text is in `build/issues/trade-routes.md`):
+- bridges of wood, stone, or stone piers under timber;
+- roads that look like the people who built them;
+- upkeep that wears roads by traffic and weather, stone dear to build and mend but fast and
+  long-lasting, with scaling factors by level and terrain to work out carefully;
+- caravans (later) sized by their town's wealth, choosing their cargo, guards and way,
+  biased to the roads;
+- bandits that grow with a route's traffic, to a ceiling, and towns' guards, patrols and
+  expeditions against them;
+- loyalty drifting more slowly along roads (stone than dirt, dirt than none);
+- outposts and forts for large realms, guarding borders and routes and basing patrols.
+
+Towns that grow into cities (Choices for the designer, 4): villages that expand instead of
+filling up, then order their space as they advance, from clusters of huts to planned towns
+like the ancient world's (grids, a forum or agora, rows of houses, courtyard blocks) and
+medieval walled towns with market squares and suburbs. Homes pack tighter (row houses,
+storeyed houses of several households), streets in proportion to the place, farm buildings
+out among the fields and noxious trades at the edge, walls sooner for towns often
+attacked, capitals and rich trading towns, and each people's style and ways shaping its
+plan.
 
 Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
 naval combat (decision 8), kingdoms
@@ -3160,6 +3518,21 @@ food holding growth in check. Fast forward came first.
 3. **Keeping history.** Annals of the major events (peoples, faiths, chiefs, wars,
    plagues and famines), kept in full alongside the chronicle's recent detail (done in
    Phase 9, with a History panel).
+4. **Crowded villages** (found in Phase 10 part 3). A village builds on two rings round
+   its fire (18 tiles) until it's 100 strong, and splits past 90, so most never grow a
+   third ring. Since roads came in, its three spoke streets, the ends of its roads to other
+   towns and its lanes take about ten of the 18; its well, barns, pits, inn, shrine and
+   keep most of the rest; and its streets pull down dwellings that have nowhere to go
+   again. So villages house a third to a half of the people they should (some none), and
+   build little but repairs once full. Workshops sidestep it for now by being homes too.
+
+   The designer's answer (2026-12-11), for a later phase (Later: towns that grow into
+   cities): "Basically I want villages to expand, but eventually become more organized and
+   efficient with their usage of space (think Roman, Greek, Egyptian, and other ancient
+   societies in how their cities evolve) and medieval times. We have some of this dictated
+   by culture, size, needs (frequently attacked cities and villages are more inclined to
+   build walls; capitals and wealthy trade hubs too)." The ticket's text is in
+   `build/issues/towns-grow-into-cities.md`.
 
 ### Scale: the simulation as a native core (in progress)
 

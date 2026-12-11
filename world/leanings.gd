@@ -75,9 +75,21 @@ const RULES: Array[float] = [
 ## - TRADE: sending traders (Diplomacy._trade).
 ## - HOLD, PULL: holding to its faith, and its faith's pull on others (Faiths.monthly).
 ## - STRANGERS: learning from other peoples (Towns._learn_from_neighbours).
+## - BUILD_SHELTER to BUILD_WORKSHOP: what a town builds next (Towns.choose_building), by
+##   what the building is for: shelter (dwellings); stores (drying racks, storage pits,
+##   barns); the harvest (mills, pens, ditches); a harbour (docks and ships); defence (walls
+##   and a keep); faith (shrines, standing stones, temples); cheer (inns); industry (a
+##   smelter); prestige (old dwellings rebuilt finer, a temple rebuilt in stone); and the
+##   trades (an artisans' workshop: Artisans).
+## - TAKE_UP_POTTERY to TAKE_UP_SMOKING: which trade a town takes up next (Artisans.weigh),
+##   one for each Artisans.Trade, in its order.
 enum Choice {
 	RAID, DEMAND, CAMPAIGN, WAR, ODDS, COVETS, KIN_WAR, RICHES, GRUDGE, PEACE, SUBMIT, SUBMIT_LIKING, REBEL, CLAIM,
 	SHARE, TRADE, HOLD, PULL, STRANGERS,
+	BUILD_SHELTER, BUILD_STORES, BUILD_HARVEST, BUILD_HARBOUR, BUILD_DEFENCE, BUILD_FAITH, BUILD_CHEER,
+	BUILD_INDUSTRY, BUILD_PRESTIGE, BUILD_WORKSHOP,
+	TAKE_UP_POTTERY, TAKE_UP_SMITHING, TAKE_UP_CARPENTRY, TAKE_UP_WEAVING, TAKE_UP_DYEING, TAKE_UP_TANNING,
+	TAKE_UP_MASONRY, TAKE_UP_BREWING, TAKE_UP_BAKING, TAKE_UP_CANDLES, TAKE_UP_GOLDSMITHING, TAKE_UP_SMOKING,
 }
 ## How each choice weighs each leaning, a row for each Choice in Lean's order (warlike,
 ## mercantile, devout, open, close-knit, hierarchical).
@@ -101,6 +113,28 @@ const WEIGHTS: Array[float] = [
 	0.0, 0.0, 0.5, 0.0, 0.0, 0.0,  # HOLD
 	0.0, 0.0, 1.0, 0.0, 0.0, 0.0,  # PULL
 	0.0, 0.0, 0.0, 1.0, 0.0, 0.0,  # STRANGERS
+	0.0, 0.0, 0.0, 0.0, 0.0, 0.0,  # BUILD_SHELTER
+	0.0, -0.5, 0.0, 0.0, 0.3, 0.0,  # BUILD_STORES: the self-sufficient and close-knit lay up stores
+	0.0, -0.3, 0.0, 0.0, 0.0, 0.0,  # BUILD_HARVEST
+	0.0, 0.7, 0.0, 0.4, 0.0, 0.0,  # BUILD_HARBOUR: the mercantile and open look out to sea
+	0.5, 0.0, 0.0, -0.5, 0.0, 0.3,  # BUILD_DEFENCE: the warlike and insular wall themselves in
+	0.0, 0.0, 1.2, 0.0, 0.0, 0.0,  # BUILD_FAITH
+	0.0, 0.5, -0.4, 0.5, 0.0, 0.0,  # BUILD_CHEER: the mercantile, open and worldly keep inns
+	0.3, 0.3, 0.0, 0.0, 0.0, 0.0,  # BUILD_INDUSTRY
+	0.0, 0.3, 0.3, 0.0, 0.0, 0.7,  # BUILD_PRESTIGE: the hierarchical build to be seen
+	0.0, 0.6, 0.0, 0.2, 0.0, 0.0,  # BUILD_WORKSHOP: the mercantile keep artisans
+	0.0, 0.0, 0.0, 0.0, 0.3, 0.0,  # TAKE_UP_POTTERY: homely trades for the close-knit
+	0.6, 0.0, 0.0, 0.0, 0.0, 0.0,  # TAKE_UP_SMITHING: the warlike want smiths
+	0.0, 0.0, 0.0, 0.0, 0.3, 0.0,  # TAKE_UP_CARPENTRY
+	0.0, 0.3, 0.0, 0.0, 0.3, 0.0,  # TAKE_UP_WEAVING
+	0.0, 0.5, 0.0, 0.3, 0.0, 0.4,  # TAKE_UP_DYEING: finery, for trade and for rank
+	0.3, 0.0, 0.0, -0.3, 0.0, 0.0,  # TAKE_UP_TANNING: leather for the warlike and the insular
+	0.0, 0.0, 0.5, 0.0, 0.0, 0.5,  # TAKE_UP_MASONRY: carving for the gods and the great
+	0.0, 0.3, -0.4, 0.4, 0.0, 0.0,  # TAKE_UP_BREWING: the worldly and open
+	0.0, 0.0, 0.0, 0.0, 0.4, -0.3,  # TAKE_UP_BAKING: the close-knit and egalitarian, bread for all
+	0.0, 0.0, 0.6, 0.0, 0.0, 0.0,  # TAKE_UP_CANDLES: candles for the temple
+	0.0, 0.4, 0.0, 0.0, 0.0, 0.8,  # TAKE_UP_GOLDSMITHING: the hierarchical adorn their rulers
+	0.0, -0.3, 0.0, -0.3, 0.3, 0.0,  # TAKE_UP_SMOKING: the self-sufficient put food by
 ]
 
 # --- A people's ways ---------------------------------------------------------------------------

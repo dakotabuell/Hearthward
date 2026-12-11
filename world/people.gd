@@ -501,6 +501,8 @@ func _work_name(world: WorldData, i: int) -> String:
 		Towns.Job.MINE:
 			var ore := world.ore[target[i]] if target[i] >= 0 and target[i] < world.ore.size() else 0
 			return "mining " + (WorldData.ORE_NAMES[ore] + " ore" if ore > 0 else "ore")
+		Towns.Job.SHOP:
+			return Artisans.work_name(world, target[i])
 	return Towns.JOB_NAMES[job[i]]
 
 
@@ -808,11 +810,20 @@ func _work(world: WorldData, i: int, t: int, day: int) -> void:
 		if busy[i] >= Humans.INN_TURNS:
 			_head_home(world, i)
 		return
-	if job[i] == Towns.Job.CRAFT:
-		# A turn's work on the tool the town is making.
+	if job[i] == Towns.Job.SHOP:
+		# A shift at a workshop: its goods made at the end of it (Artisans).
 		_set_pose(i, Pose.WORK)
 		busy[i] += 1
-		if not towns.craft(world, t, Humans.TURN_DAYS, day) or busy[i] >= LONGEST_TRIP:
+		if busy[i] >= Artisans.SHIFT_TURNS:
+			Artisans.work(world, t, here)
+			_head_home(world, i)
+		return
+	if job[i] == Towns.Job.CRAFT:
+		# A turn's work on the tool the town is making, faster at a workshop.
+		_set_pose(i, Pose.WORK)
+		busy[i] += 1
+		var days := Humans.TURN_DAYS * (Artisans.WORKSHOP_CRAFT if Artisans.trade_of(world.structure[here]) >= 0 else 1.0)
+		if not towns.craft(world, t, days, day) or busy[i] >= LONGEST_TRIP:
 			_head_home(world, i)
 		return
 	if job[i] == Towns.Job.FARM:

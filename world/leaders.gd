@@ -24,8 +24,9 @@ const TEMPER_NAMES: Array[String] = ["bold", "cautious", "generous", "pious", "p
 ## The legitimacy each rule settles at, before anything else.
 const BASE_LEGITIMACY: Array[float] = [60.0, 65.0, 50.0]
 ## What raises it: a shaman (or priest), a shrine, a temple, a pious leader, each of a
-## chief's years in power (up to MOST_REIGN of them), and its treasure, a ruler's gifts (up
-## to TREASURE_LEGITIMACY, with RICH_TREASURE bars of silver's worth: Towns.treasure).
+## chief's years in power (up to MOST_REIGN of them), its treasure, a ruler's gifts (up to
+## TREASURE_LEGITIMACY, with RICH_TREASURE bars of silver's worth: Towns.treasure), and the
+## finery its artisans make (up to Artisans.FINERY_LEGITIMACY: Artisans.finery).
 const SHAMAN_LEGITIMACY := 10.0
 const SHRINE_LEGITIMACY := 5.0
 const TEMPLE_LEGITIMACY := 15.0
@@ -399,6 +400,7 @@ static func _drift(world: WorldData, t: int, day: int) -> void:
 	if r == Rule.CHIEF:
 		level += minf(float(day - towns.leader_since[t]) / WorldData.DAYS_PER_YEAR, MOST_REIGN)
 	level += TREASURE_LEGITIMACY * minf(towns.treasure(t) / RICH_TREASURE, 1.0)
+	level += Artisans.FINERY_LEGITIMACY * Artisans.finery(towns, t)
 	level -= HUNGER_LEGITIMACY * clampf((0.85 - towns.ration[t]) / 0.35, 0.0, 1.0)
 	if towns.overlord[t] >= 0:
 		level -= VASSAL_LEGITIMACY

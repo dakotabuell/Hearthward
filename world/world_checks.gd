@@ -27,6 +27,8 @@ extends RefCounted
 ##   claims is a realm's there has been.
 ## - Each people has its ways (Cultures): drift within Leanings.MOST_DRIFT, and what it has
 ##   felt this year, none of it less than nothing.
+## - What's remembered of burned and ruined buildings (WorldData.remains) is of tiles that are
+##   still burned or ruined, and a damaged building remembers one that's damaged into it.
 
 ## The most problems listed: past this, the rest are counted.
 const MOST := 20
@@ -232,6 +234,15 @@ static func problems(world: WorldData) -> PackedStringArray:
 				if not cultures.felt[p * Leanings.Felt.size() + k] >= 0.0:
 					extra += _add(found, "the %s have felt %s of %s" % [cultures.people_name(p),
 							str(cultures.felt[p * Leanings.Felt.size() + k]), Leanings.Felt.keys()[k]])
+	for tile: int in world.remains:
+		var built := world.structure[tile] if tile >= 0 and tile < tiles else WorldData.Structure.NONE
+		var former := BuildingStyles.former(world, tile)
+		if built != WorldData.Structure.RUIN and not Towns.REPAIRED.has(built):
+			extra += _add(found, "tile %d remembers a burned or ruined %s, but holds %s" % [tile,
+					WorldData.Structure.keys()[former], WorldData.Structure.keys()[built]])
+		elif Towns.REPAIRED.has(built) and former != WorldData.Structure.NONE and Towns.DAMAGED.get(former, -1) != built:
+			extra += _add(found, "tile %d holds %s, but remembers a %s, which isn't damaged into it" % [tile,
+					WorldData.Structure.keys()[built], WorldData.Structure.keys()[former]])
 	var wildlife := world.wildlife
 	for group in wildlife.herd_owner.size():
 		var owner := wildlife.herd_owner[group]

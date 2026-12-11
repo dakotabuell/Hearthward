@@ -28,27 +28,37 @@ uniform sampler2D sprites : filter_nearest;
 // What stands on each tile, a byte a tile: a WorldData.Structure, plus FLOODED (128) while
 // floodwater covers it (TerrainLayer).
 uniform sampler2D structures : filter_nearest;
-// The building style (Cultures.STYLES) of each tile's dwelling, temple, inn, tent or barn,
-// by its people (TerrainLayer.build_styles): its sprite comes from that style's two columns
-// of the sheet (tools/draw_tiles.gd STYLED), and from far away its roof's colour shows.
+// How each tile's building is drawn (TerrainLayer.build_styles): in red its look, its
+// region times STYLES plus its people's style (its sprite comes from that style's two
+// columns of its region's sheet, and from far away its roof's colour shows); in green, on a
+// burned or ruined tile, what stood there (a WorldData.Structure, 0 if that isn't known),
+// plus FLOODED (128) if a flood damaged it rather than fire (BuildingStyles.drawn_as).
 uniform sampler2D styles : filter_nearest;
 // The building sheets, by BuildingStyles.Region (art/buildings/<region>.png): a row for each
-// styled building (KIND_), two columns for each people's style. A styled building's sprite
-// row is BUILDING plus its region times REGION_ROWS plus its KIND_ (see building_kind).
+// styled building (KIND_), and for each state (standing, burned, ruined, flooded:
+// BuildingStyles.State) a block of STATE_COLUMNS columns, two for each people's style. A
+// styled building's sprite row is BUILDING plus its region times REGION_ROWS plus its KIND_
+// (see building_kind).
 uniform sampler2D buildings_grassland : filter_nearest;
 uniform sampler2D buildings_desert : filter_nearest;
 uniform sampler2D buildings_alpine : filter_nearest;
 const int BUILDING = 1000;
-const int REGION_ROWS = 16;
+const int REGION_ROWS = 32;
 const int KIND_TENT = 0;
 const int KIND_HUT = 1;
 const int KIND_HOUSE = 2;
-const int KIND_STONE_HOUSE = 3;
-const int KIND_TEMPLE = 4;
-const int KIND_STONE_TEMPLE = 5;
-const int KIND_INN = 6;
-const int KIND_BARN = 7;
+const int KIND_STONE_TIMBER_HOUSE = 3;
+const int KIND_STONE_HOUSE = 4;
+const int KIND_TEMPLE = 5;
+const int KIND_STONE_TEMPLE = 6;
+const int KIND_INN = 7;
+const int KIND_BARN = 8;
+const int KIND_POTTERY = 9;  // The workshops follow, from S_POTTERY to S_SMOKEHOUSE, in order.
 const int STYLES = 4;
+const int STATE_COLUMNS = 8;  // STYLES times two variants.
+const int STATE_DAMAGED = 1;
+const int STATE_RUINED = 2;
+const int STATE_FLOODED = 3;
 const int FLOODED = 128;
 // The walls along each tile's edges, a byte a tile (WorldData.walls): a bit for each edge
 // with a wall along it, by HexGrid.Direction (east, then clockwise), WALL_STONE for stone
@@ -148,6 +158,9 @@ const int ROW_DOCK = 82;
 const int ROW_SLIPWAY = 83;  // A ship going up on the stocks.
 const int ROW_GOLD_ORE = 84;
 const int ROW_SILVER_ORE = 85;
+const int ROW_KEEP_RUIN = 86;  // What's left of a keep, a watermill or windmill, and a dock.
+const int ROW_MILL_RUIN = 87;
+const int ROW_DOCK_RUIN = 88;
 
 // Food plant stages, in the order of their sprite rows.
 const int SPROUT = 0;
@@ -219,6 +232,10 @@ const int S_WATERMILL = 31;
 const int S_WINDMILL = 32;
 const int S_DOCK = 33;
 const int S_SHIP = 34;
+const int S_STONE_TIMBER_HOUSE = 35;
+// The artisans' workshops (Artisans.WORKSHOPS), in order: a pottery to a smokehouse.
+const int S_POTTERY = 36;
+const int S_SMOKEHOUSE = 47;
 
 // Colours for tiles seen from far away.
 const vec3 DITCH_WATER = vec3(0.24, 0.47, 0.62);
@@ -421,13 +438,35 @@ int building_kind(int built) {
 		case S_TENT: return KIND_TENT;
 		case S_HUT: return KIND_HUT;
 		case S_HOUSE: return KIND_HOUSE;
+		case S_STONE_TIMBER_HOUSE: return KIND_STONE_TIMBER_HOUSE;
 		case S_STONE_HOUSE: return KIND_STONE_HOUSE;
 		case S_TEMPLE: return KIND_TEMPLE;
 		case S_STONE_TEMPLE: return KIND_STONE_TEMPLE;
 		case S_INN: return KIND_INN;
 		case S_BARN: return KIND_BARN;
 	}
+	if (built >= S_POTTERY && built <= S_SMOKEHOUSE) {
+		return KIND_POTTERY + built - S_POTTERY;
+	}
 	return -1;
+}
+
+// What stood on a burned or ruined tile (see `styles`): a WorldData.Structure, or 0; plus
+// FLOODED if a flood damaged it.
+int former_at(ivec2 tile) {
+	return int(round(texelFetch(styles, tile, 0).g * 255.0));
+}
+
+// The row of what's left of a building that isn't styled (`former`, a WorldData.Structure):
+// a keep's, a mill's and a dock's own, any other's a ruin.
+int ruin_row(int former) {
+	switch (former) {
+		case S_KEEP: return ROW_KEEP_RUIN;
+		case S_WATERMILL: return ROW_MILL_RUIN;
+		case S_WINDMILL: return ROW_MILL_RUIN;
+		case S_DOCK: return ROW_DOCK_RUIN;
+	}
+	return ROW_RUIN;
 }
 
 // What stands on a tile, from the structures texture.
@@ -572,7 +611,8 @@ vec3 far_colour(int feature, int variant, int built, int style, vec3 ground, vec
 	if (built == S_CAMPFIRE) {
 		return mix(ground, FIRE, 0.6);
 	}
-	if (built == S_HUT || built == S_TEMPLE || built == S_HOUSE || built == S_INN || built == S_BARN) {
+	if (built == S_HUT || built == S_TEMPLE || built == S_HOUSE || built == S_STONE_TIMBER_HOUSE || built == S_INN
+			|| built == S_BARN || (built >= S_POTTERY && built <= S_SMOKEHOUSE)) {
 		return mix(ground, ROOFS[clamp(style, 0, 11)], 0.6);  // Its people's roofs, in its region.
 	}
 	if (built == S_STONE_HOUSE || built == S_STONE_TEMPLE) {
@@ -952,9 +992,20 @@ void fragment() {
 				int tile_code = int(round(texelFetch(TEXTURE, tile, 0).a * 255.0));
 				int built = built_at(tile);
 				int standing = standing_row(tile_code % 32, tile_code / 32);
+				int state = 0;
 				if (standing < 0 || built == S_CLAMP) {
 					standing = building_row(built);  // (A charcoal clamp stands in a clearing among the trees.)
 					int kind = building_kind(built);
+					if (built == S_RUIN || (built >= S_DAMAGED_HUT && built <= S_DAMAGED_WELL)) {
+						// Burned, flooded or ruined: drawn as what stood there, if that's known.
+						int former = former_at(tile);
+						kind = building_kind(former % FLOODED);
+						if (kind >= 0) {
+							state = built == S_RUIN ? STATE_RUINED : (former >= FLOODED ? STATE_FLOODED : STATE_DAMAGED);
+						} else if (built == S_RUIN) {
+							standing = ruin_row(former % FLOODED);
+						}
+					}
 					if (kind >= 0) {
 						// From its region's building sheet (see BUILDING).
 						standing = BUILDING + (style_at(tile) / STYLES) * REGION_ROWS + kind;
@@ -974,16 +1025,16 @@ void fragment() {
 					near = draw_walls(wall_code, tile_road, at, near, vec2(tile), true, banner);
 				}
 				if (standing >= 0) {
+					int column = building_column(standing, vec2(tile), style_at(tile), TIME) + state * STATE_COLUMNS;
 					if (standing == ROW_KEEP) {
 						// Its banner in the town's colour.
-						vec4 base = sprite_pixel(standing, building_column(standing, vec2(tile), style_at(tile), TIME), at);
+						vec4 base = sprite_pixel(standing, column, at);
 						if (is_banner(base.rgb)) {
 							base.rgb = banner * (base.r > 0.6 ? 1.0 : 0.72);
 						}
 						near = mix(near, base.rgb, base.a);
 					} else {
-						near = draw_sprite(standing, building_column(standing, vec2(tile), style_at(tile), TIME), at, near,
-								vec2(tile), pixel, month);
+						near = draw_sprite(standing, column, at, near, vec2(tile), pixel, month);
 					}
 				}
 				if (built == S_CAMPFIRE) {

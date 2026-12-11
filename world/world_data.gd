@@ -9,23 +9,30 @@ enum Terrain { GRASS, HILLS, MOUNTAIN, IMPASSABLE_MOUNTAIN, SHALLOW_WATER, DEEP_
 ## What grows on a tile. Saves store these numbers too: only ever add new ones at the end.
 ## Wheat, beans and vegetables grow wild on open land and as crops on farmland.
 enum Vegetation { NONE, GRASS, TALL_GRASS, FLOWERS, TREES, PINES, WHEAT, BEANS, VEGETABLES, BERRIES }
-## What people have built on a tile, or are building (SITE). Saves store these too: only
-## ever add new ones at the end.
-## What stands on a tile. Saves store them as numbers: only ever add new ones at the end.
-## A GARDEN marks farmland sown as a garden (see Towns), a DITCH carries water to the fields
-## beside it. The DAMAGED_ ones are buildings burned in a raid, waiting to be repaired, and a
-## RUIN is what's left of an abandoned building. A PEN holds a town's tame animals. A SHRINE
-## and a TEMPLE are where a town keeps its faith, and STONES (standing stones) mark its
-## sacred place, a little way off. A KEEP is a stone castle. PALISADE and STONE_WALLS never
-## stand on a tile: they're what a building site is raising, the town's walls (see walls).
-## Dwellings follow the ages: HUT, then HOUSE (timber, once a town works bronze), then
-## STONE_HOUSE (once it knows masonry); and a TEMPLE is rebuilt as a STONE_TEMPLE. A RAM
-## and a CATAPULT are an army's siege engines, standing before a town's walls (Armies).
+## What people have built on a tile, or are building (SITE). Saves store these as numbers:
+## only ever add new ones at the end. A GARDEN marks farmland sown as a garden (see Towns), a
+## DITCH carries water to the fields beside it. The DAMAGED_ ones are buildings burned or
+## flooded, waiting to be repaired, and a RUIN is what's left of an abandoned building (what
+## stood there: remains). A PEN holds a town's tame animals. A SHRINE and a TEMPLE are where
+## a town keeps its faith, and STONES (standing stones) mark its sacred place, a little way
+## off. A KEEP is a stone castle. PALISADE and STONE_WALLS never stand on a tile: they're
+## what a building site is raising, the town's walls (see walls). Dwellings follow the ages:
+## HUT, then HOUSE (timber, once a town works bronze), then STONE_TIMBER_HOUSE (a storey of
+## stone under timber, once it knows masonry or works iron, with stone near camp), then
+## STONE_HOUSE (once it knows masonry, with stone enough near camp: see Towns._dwelling); and
+## a TEMPLE is rebuilt as a STONE_TEMPLE. What a dwelling is built of decides how it stands
+## up to fire, flood and raiders (Humans.FIRE_CATCHES and the rest). A RAM and a CATAPULT are
+## an army's siege engines, standing before a town's walls (Armies). From POTTERY to
+## SMOKEHOUSE are the artisans' workshops, one for each Artisans.Trade, in its order: a
+## pottery, a smithy, a carpenter's shop, a weaving shed, dye works, a tannery, a masons'
+## lodge, a brewhouse, a bakehouse, a chandlery, a goldsmith's shop and a smokehouse.
 enum Structure {
 	NONE, TENT, CAMPFIRE, HUT, DRYING_RACK, STORAGE_PIT, SITE, GARDEN, DITCH, WELL,
 	DAMAGED_HUT, DAMAGED_RACK, DAMAGED_PIT, DAMAGED_WELL, RUIN, PEN, SHRINE, TEMPLE, STONES,
 	SMELTER, PALISADE, STONE_WALLS, KEEP, HOUSE, STONE_HOUSE, STONE_TEMPLE, RAM, CATAPULT, INN, CLAMP,
-	BARN, WATERMILL, WINDMILL, DOCK, SHIP,
+	BARN, WATERMILL, WINDMILL, DOCK, SHIP, STONE_TIMBER_HOUSE,
+	POTTERY, SMITHY, CARPENTRY, WEAVERY, DYEWORKS, TANNERY, LODGE, BREWHOUSE, BAKEHOUSE, CHANDLERY, GOLDSMITHY,
+	SMOKEHOUSE,
 }
 ## Buildings take up their tile (docs/humans-plan.md, Phase 8j): the solid ones, by
 ## Structure, can be gone into (as the end of a way) and out of, but never through, by people
@@ -33,10 +40,11 @@ enum Structure {
 ## racks, pits, wells, gardens, ditches, sites, ruins, standing stones, shrines and siege
 ## engines can be walked over or round within their tile.
 const SOLID: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1,
-		1, 1, 1, 0, 0]
+		1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 ## The buildings with a roof to go in under: someone inside one isn't drawn (PeopleLayer).
+## (Workshops have their yards, where their artisans are seen at work.)
 const INDOORS: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0,
-		1, 1, 1, 0, 0]
+		1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 ## The ore a tile holds (see WorldGenerator.lay_ore). Saves store these numbers: only ever
 ## add new ones at the end. Gold and silver, from GOLD on, are precious: worked into
 ## treasure, not tools (Towns.found).
@@ -105,6 +113,11 @@ var forage := PackedFloat32Array()
 var forage_grown := PackedFloat32Array()
 ## What people have built on each tile: a Structure.
 var structure := PackedByteArray()
+## What stood on each burned or ruined tile (a DAMAGED_ one or a RUIN), and the look it was
+## built in, so it's drawn as what it was (docs/humans-plan.md, Phase 10): tile → the
+## Structure plus 256 times one more than its look (BuildingStyles.remember). Tiles burned or
+## ruined before a world kept them aren't listed, and are drawn as any burned hut or ruin.
+var remains := {}
 ## The walls along each tile's edges (see Walls): a bit for each edge with a wall, by
 ## HexGrid.Direction, and Walls.STONE and Walls.BREACHED.
 var walls := PackedByteArray()

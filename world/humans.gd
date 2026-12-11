@@ -186,18 +186,64 @@ const MAX_TENTS := 6
 ## and days of work. Tents, the fire and gardens cost nothing; ditches and wells are dug.
 ## A PALISADE or STONE_WALLS is a town's walls, all the way round (see Walls). Siege engines
 ## are an army's, and cost a town nothing.
+## The workshops, from POTTERY on: a pottery's kiln of clay, a smithy's forge of stone, a
+## carpenter's shop of timber, a masons' lodge of stone, and so on.
 const BUILD_WOOD: Array[float] = [0.0, 0.0, 0.0, 12.0, 4.0, 2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
-		4.0, 12.0, 0.0, 3.0, 30.0, 6.0, 15.0, 16.0, 6.0, 8.0, 0.0, 0.0, 16.0, 0.0, 20.0, 18.0, 24.0, 20.0, 30.0]
+		4.0, 12.0, 0.0, 3.0, 30.0, 6.0, 15.0, 16.0, 6.0, 8.0, 0.0, 0.0, 16.0, 0.0, 20.0, 18.0, 24.0, 20.0, 30.0, 12.0,
+		8.0, 8.0, 16.0, 12.0, 8.0, 10.0, 6.0, 12.0, 8.0, 8.0, 8.0, 12.0]
 const BUILD_STONE: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-		0.0, 12.0, 15.0, 10.0, 0.0, 80.0, 50.0, 0.0, 16.0, 36.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 8.0, 0.0, 0.0]
+		0.0, 12.0, 15.0, 10.0, 0.0, 80.0, 50.0, 0.0, 16.0, 36.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 8.0, 0.0, 0.0, 8.0,
+		0.0, 8.0, 0.0, 0.0, 2.0, 0.0, 14.0, 2.0, 6.0, 0.0, 8.0, 0.0]
 const BUILD_CLAY: Array[float] = [0.0, 0.0, 0.0, 6.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-		0.0, 6.0, 0.0, 8.0, 0.0, 10.0, 10.0, 8.0, 6.0, 8.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+		0.0, 6.0, 0.0, 8.0, 0.0, 10.0, 10.0, 8.0, 6.0, 8.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
+		8.0, 4.0, 2.0, 4.0, 6.0, 2.0, 0.0, 4.0, 6.0, 4.0, 4.0, 2.0]
 const BUILD_DAYS: Array[float] = [0.0, 0.0, 0.0, 20.0, 4.0, 10.0, 0.0, 0.0, 8.0, 15.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
-		6.0, 30.0, 20.0, 12.0, 40.0, 80.0, 60.0, 25.0, 30.0, 45.0, 0.0, 0.0, 25.0, 0.0, 30.0, 45.0, 50.0, 30.0, 40.0]
+		6.0, 30.0, 20.0, 12.0, 40.0, 80.0, 60.0, 25.0, 30.0, 45.0, 0.0, 0.0, 25.0, 0.0, 30.0, 45.0, 50.0, 30.0, 40.0, 28.0,
+		20.0, 24.0, 20.0, 20.0, 20.0, 18.0, 22.0, 22.0, 22.0, 18.0, 26.0, 16.0]
 ## From autumn on, a town keeps back this many days of winter firewood from its building.
 const RESERVE_DAYS := 20.0
-## Repairing a damaged building takes this share of what building it did.
+## Repairing a damaged building takes this share of what building it did (a dwelling's, by
+## what it's built of: REPAIR_SHARES).
 const REPAIR_SHARE := 0.5
+## Dwellings by what they're built of (docs/humans-plan.md, Phase 10), by WorldData.Structure:
+## huts of wattle, daub and thatch; timber houses; houses of stone below and timber above; and
+## stone houses. How readily each catches fire, from a hearth, a burning neighbour or a
+## raider's torch (FIRE_CATCHES: thatch and wattle go up at once, stone walls hardly); how
+## often a flood over it damages it (FLOOD_HARMS: it washes the daub from a hut's wattle and
+## rots a timber house's sills, while stone stands); and what share of building it a repair
+## takes (REPAIR_SHARES: a stone house's walls stand through a fire, so only its roof and
+## floors are made again). A flood's damage takes FLOOD_REPAIR of what a fire's does to mend:
+## the silt dug out and the daub laid on again, with nothing to build anew. A dwelling rebuilt
+## as a better one than it was is built anew. Workshops (Artisans) burn and flood too, by what
+## they're built of and what's in them: a carpenter's shavings and a chandler's tallow go up
+## like thatch, a smithy, a masons' lodge and a goldsmith's shop of stone hardly; a tannery
+## and dye works stand by the water, and their vats and pits flood.
+const FIRE_CATCHES := {
+	WorldData.Structure.HUT: 1.0, WorldData.Structure.HOUSE: 0.8,
+	WorldData.Structure.STONE_TIMBER_HOUSE: 0.55, WorldData.Structure.STONE_HOUSE: 0.3,
+	WorldData.Structure.POTTERY: 0.6, WorldData.Structure.SMITHY: 0.4, WorldData.Structure.CARPENTRY: 1.0,
+	WorldData.Structure.WEAVERY: 0.9, WorldData.Structure.DYEWORKS: 0.6, WorldData.Structure.TANNERY: 0.6,
+	WorldData.Structure.LODGE: 0.3, WorldData.Structure.BREWHOUSE: 0.7, WorldData.Structure.BAKEHOUSE: 0.6,
+	WorldData.Structure.CHANDLERY: 1.0, WorldData.Structure.GOLDSMITHY: 0.4, WorldData.Structure.SMOKEHOUSE: 0.9,
+}
+const FLOOD_HARMS := {
+	WorldData.Structure.HUT: 1.0, WorldData.Structure.HOUSE: 0.6,
+	WorldData.Structure.STONE_TIMBER_HOUSE: 0.3, WorldData.Structure.STONE_HOUSE: 0.15,
+	WorldData.Structure.POTTERY: 0.5, WorldData.Structure.SMITHY: 0.2, WorldData.Structure.CARPENTRY: 0.5,
+	WorldData.Structure.WEAVERY: 0.5, WorldData.Structure.DYEWORKS: 0.6, WorldData.Structure.TANNERY: 0.6,
+	WorldData.Structure.LODGE: 0.15, WorldData.Structure.BREWHOUSE: 0.5, WorldData.Structure.BAKEHOUSE: 0.4,
+	WorldData.Structure.CHANDLERY: 0.5, WorldData.Structure.GOLDSMITHY: 0.2, WorldData.Structure.SMOKEHOUSE: 0.5,
+}
+const REPAIR_SHARES := {
+	WorldData.Structure.HUT: 0.5, WorldData.Structure.HOUSE: 0.5,
+	WorldData.Structure.STONE_TIMBER_HOUSE: 0.4, WorldData.Structure.STONE_HOUSE: 0.3,
+}
+const FLOOD_REPAIR := 0.6
+## A town that knows masonry builds its houses all of stone where there's stone enough near its
+## camp: STONE_PLENTY tiles of hills, mountains or gravel within reach (Humans.WOOD_RANGE),
+## about what half the camps with any stone near them have. With less, or working iron without
+## masonry, it builds them of stone below and timber above (Towns._dwelling).
+const STONE_PLENTY := 60
 ## Stones and loads of clay a worker brings back from a trip. Stone comes from hills,
 ## mountains and gravel, clay from the muddy banks of rivers and lakes. A town that has
 ## neither near its camp builds without it.
@@ -410,16 +456,18 @@ const INN_ALE := 1.0
 ## Fuel (docs/humans-plan.md, Phase 8g). A town keeps a fire for every HOUSEHOLD of its
 ## people (a hearth: Towns.hearths), which burns HEARTH_WOOD logs a winter day, and COOKING
 ## of that the rest of the year, for cooking. Dwellings keep the warmth in: a hearth in a hut
-## needs HUT_FUEL of what one in a tent does, in a house HOUSE_FUEL, in a stone house
-## STONE_HOUSE_FUEL (Towns.warmth). Not every fire is wood: people burn brushwood and dung
-## they pick up as they go about their work for BRUSH of their fuel, and a village straw from
-## its fields too (VILLAGE_BRUSH); where trees are scarce, fewer tiles of them within reach
-## than it has people, up to SCARCE_BRUSH (VILLAGE_SCARCE_BRUSH) more.
+## needs HUT_FUEL of what one in a tent does, in a house HOUSE_FUEL, in a house of stone and
+## timber STONE_TIMBER_HOUSE_FUEL, in a stone house STONE_HOUSE_FUEL (Towns.warmth). Not
+## every fire is wood: people burn brushwood and dung they pick up as they go about their
+## work for BRUSH of their fuel, and a village straw from its fields too (VILLAGE_BRUSH);
+## where trees are scarce, fewer tiles of them within reach than it has people, up to
+## SCARCE_BRUSH (VILLAGE_SCARCE_BRUSH) more.
 const HOUSEHOLD := 5
 const HEARTH_WOOD := 0.15
 const COOKING := 0.2
 const HUT_FUEL := 0.8
 const HOUSE_FUEL := 0.65
+const STONE_TIMBER_HOUSE_FUEL := 0.57
 const STONE_HOUSE_FUEL := 0.5
 const BRUSH := 0.3
 const SCARCE_BRUSH := 0.4
@@ -481,18 +529,26 @@ const LIT_CRAFT := 1.3
 const LIT_LEARNING := 1.2
 ## Fires: in each winter month a town's hearths may set one of its dwellings alight, a chance
 ## of FIRE_CHANCE for every FIRE_HEARTHS of them (at most FIRE_MOST), LIGHT_FIRES times as
-## likely with all its lamps and candles burning (for some of them, that share more). The fire spreads to each dwelling beside a
-## burning one with FIRE_SPREADS (a stone house catches, or starts one, STONE_CATCHES as
-## often; a planned town's firebreaks and wells keep it to PLANNED_SPREAD as often), and
-## each dwelling burnt kills one of its people with FIRE_DEATH.
+## likely with all its lamps and candles burning (for some of them, that share more). The
+## fire spreads to each dwelling beside a burning one with FIRE_SPREADS (a planned town's
+## firebreaks and wells keep it to PLANNED_SPREAD as often), and each dwelling burnt kills one
+## of its people with FIRE_DEATH. A dwelling catches, whether from a hearth or from next door,
+## by what it's built of (FIRE_CATCHES).
+## The weather fans the fires: in a hard winter of strength s, the hearths are banked high, and
+## set 1 + WINTER_FIRES * s times as many alight; in a drought of strength s, thatch and timber
+## are tinder-dry, and catch 1 + DROUGHT_FIRE * s times as readily (at most always), and in
+## its summer months the cooking fires set dwellings alight too, SUMMER_FIRES * s as often as
+## winter's hearths do.
 const FIRE_CHANCE := 0.01
 const FIRE_HEARTHS := 20.0
 const FIRE_MOST := 0.25
 const LIGHT_FIRES := 1.5
 const FIRE_SPREADS := 0.25
-const STONE_CATCHES := 0.3
 const PLANNED_SPREAD := 0.5
 const FIRE_DEATH := 0.2
+const WINTER_FIRES := 0.75
+const DROUGHT_FIRE := 0.6
+const SUMMER_FIRES := 0.5
 
 # --- Woods -------------------------------------------------------------------------------------
 

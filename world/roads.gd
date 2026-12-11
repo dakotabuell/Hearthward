@@ -62,7 +62,8 @@ const TRAVEL_FAR := 12
 ## Buildings a street pulls down in its way (to be built again elsewhere); it goes round
 ## the rest.
 const DEMOLISHED: Array[int] = [WorldData.Structure.TENT, WorldData.Structure.HUT, WorldData.Structure.HOUSE,
-		WorldData.Structure.STONE_HOUSE, WorldData.Structure.DRYING_RACK, WorldData.Structure.STORAGE_PIT,
+		WorldData.Structure.STONE_TIMBER_HOUSE, WorldData.Structure.STONE_HOUSE, WorldData.Structure.DRYING_RACK,
+		WorldData.Structure.STORAGE_PIT,
 		WorldData.Structure.DAMAGED_HUT, WorldData.Structure.DAMAGED_RACK, WorldData.Structure.DAMAGED_PIT,
 		WorldData.Structure.RUIN, WorldData.Structure.GARDEN]
 
@@ -108,6 +109,7 @@ static func can_lay(world: WorldData, i: int, street: bool) -> bool:
 static func lay(world: WorldData, i: int, kind: int, street: bool) -> void:
 	if street and world.structure[i] in DEMOLISHED:
 		world.structure[i] = WorldData.Structure.NONE
+		world.remains.erase(i)
 	if Plants.IS_TREE[world.vegetation[i]] == 1 or Plants.IS_FOOD[world.vegetation[i]] == 1:
 		world.vegetation[i] = WorldData.Vegetation.GRASS
 		world.plant_age[i] = 0
