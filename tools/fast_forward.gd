@@ -207,7 +207,7 @@ func _networks_text(world: WorldData) -> String:
 
 ## Each living people's ways, as they were born and as they are now:
 ## "Ways (born → now):
-##   the Kavari (warlike and close-knit): warlike +0.55 → +0.62 · mercantile -0.10 → -0.31 · …".
+##   the Kavari (warlike and close-knit), speaking Kavarin (2 sound changes): warlike +0.55 → +0.62 · …".
 func _ways_text(world: WorldData) -> String:
 	var cultures := world.cultures
 	var towns := world.towns
@@ -224,7 +224,8 @@ func _ways_text(world: WorldData) -> String:
 			var now := cultures.way(p, k)
 			ways.append("%s %+.2f → %+.2f" % [Leanings.NAMES[k], now - cultures.drift[p * Leanings.COUNT + k], now])
 		var noted := Leanings.ways_text(cultures, p)
-		lines.append("  the %s%s: %s" % [cultures.people_name(p), " (%s)" % noted if not noted.is_empty() else "",
+		lines.append("  the %s%s, speaking %s (%d sound changes): %s" % [cultures.people_name(p),
+				" (%s)" % noted if not noted.is_empty() else "", cultures.tongue_name(p), cultures.stages[p],
 				" · ".join(ways)])
 	return "\n".join(lines)
 

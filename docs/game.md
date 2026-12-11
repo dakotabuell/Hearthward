@@ -246,7 +246,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     pairs, a few days' walk apart, so they meet as they spread. Each people has its own
     made-up language ([language.gd](../world/language.gd)), so the names of its people and
     bands sound alike and unlike their neighbours': the Kavari's bands might be Ostra and
-    Tamu. The **People** setting on the New World screen sets how many bands there are.
+    Tamu. Its sounds change as the ages pass, and its names with them (**Names**, below).
+    The **People** setting on the New World screen sets how many bands there are.
   - **A band's work.** Each band decides what needs doing and sends its people out:
     gathering wild grain, beans, vegetables and berries when they ripen, foraging roots,
     greens and nuts in the meadows and woods (which leaves less for the grazing animals),
@@ -449,8 +450,10 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Leaders.** Every band has a leader, named in its panel. At first it's the eldest
     grown-up. A town that knows councils is led by a council of elders, and one that
     knows chiefs by a chief, for life.
-    - A chief founds a house. Children belong to their mother's house, so a chief who's a
-      man takes a wife into his, and her children carry it on. When a chief dies, the
+    - A chief founds a house, named after them in their people's tongue: "the Tamids", or,
+      among peoples who name houses so, "the house of Tamo" (**Names**, below). Children
+      belong to their mother's house, so a chief who's a man takes a wife into his, and
+      her children carry it on. When a chief dies, the
       eldest of the house in the town takes over. With no heir, a new chief founds a new
       house, or, if the town's rule is weak, it splits over it.
     - Each leader has a temperament, which leans what their town does, along with its
@@ -523,6 +526,35 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - The band panel names its people's ways, and where its own leanings go further, why
       ("Ways: the Kavari are warlike and close-knit · Ostra, with its bold chief and its
       faith of war: very warlike, egalitarian").
+  - **Names** ([names.gd](../world/names.gd), [language.gd](../world/language.gd)). Each
+    people's tongue has a name of its own (the Kavari speak Kavarin), and its sounds change
+    as the ages pass, and the names it has given with them.
+    - **Sound changes.** Now and then a people's tongue changes a sound: a to e everywhere,
+      t between vowels to d, k before e and i to ch, a first h dropped, a last d to t; or
+      long words lose their last vowel or one in the middle, or short words gain one at
+      the end. Each tongue's changes come one after another from the world's seed, each
+      changing some of its words, and none undoing or repeating an earlier one.
+    - **Drift brings them sooner.** A tongue moves towards its next change a little each
+      year, and more the more its people's ways moved that year (**Ways**, above): about
+      every 120 years for a people whose ways stand still, and sooner for one whose
+      fortunes keep moving them.
+    - **What changes with it.** At a change, the people's names for themselves and their
+      tongue, and the names of their towns, of their realms that still stand and of their
+      houses, change with it, so the Kavari may become the Kevari, Ostra Ostre, and the
+      Tamids the Temids. A town keeps its old name if another town already has the new
+      one. People keep the names they were given, but those born from then on are named
+      as the tongue is now. Gods' names and fallen realms' names never change, and the
+      chronicle keeps what it told as it told it. The annals tell of each change ("The
+      tongue of the Kavari changed, as a became e: the Kavari became the Kevari and Kavarin
+      became Kevarin; Ostra became Ostre, Tamar became Temar and Kesh became Kech, and 4
+      more towns took new names; the Tamids became the Temids").
+    - **Kingdoms take land names.** A realm is named after its capital until it's
+      proclaimed a kingdom, when it takes a land name in its people's tongue, after its
+      people ("the Kingdom of Kavaria") or after its capital ("the Kingdom of Ostrand"), as
+      its people's habit has it, whichever no realm has had; if both have been taken, a
+      name is coined afresh.
+    - The band panel names its people's tongue and how far it has come ("Tongue: Kavarin
+      (3 sound changes since the world began)").
   - **Weather.** Each spring a few weather systems settle over the map for the year, each
     a soft-edged patch: about 2.5 a year, so any one place has a bad year about one year
     in six. They come from the seed and the year, so a world always has the same weather.
@@ -667,9 +699,10 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       unless it's hopeless, the cautious early, the proud never; a hierarchical people
       sooner, an egalitarian one later), and a refusal is war.
     - A capital ruled by a chief that knows kingship and rules three or more towns
-      proclaims a **kingdom** ("the Kingdom of Ostra"), and its chief is crowned king or
-      queen. A kingdom ends when its capital submits to another realm or is conquered, or
-      when it breaks apart (below).
+      proclaims a **kingdom**, which takes a land name in its people's tongue ("the
+      Kingdom of Kavaria": **Names**, above), and its chief is crowned king or queen. A
+      kingdom ends when its capital submits to another realm or is conquered, or when it
+      breaks apart (below).
     - War is the ruler's to make. Of their own will, for land and power, a chief goes to
       war with a weaker neighbour within 40 tiles, and a king with a weaker rival realm
       within 60, as their leanings have it: the bold often, even against their own kin,
@@ -742,7 +775,7 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       warlike ruler, of any people, goes to war with a realm whose cohesion has
       fallen under 30, or with any of its towns, twice as readily, and from as far as 60
       tiles ("Shotor, the bold chief of Yaiyenur, went to war with Anai, seeing the
-      Kingdom of Ostra weakened"). The realm comes to its town's defence.
+      Kingdom of Kavaria weakened"). The realm comes to its town's defence.
   - **Armies** ([armies.gd](../world/armies.gd)). A realm at war, ruled by a chief, raises an
     army of 15 or more to take an enemy town: its capital's men and half of each willing
     vassal's, each armed from their own town's stock. They march to posts in a ring round
@@ -1145,5 +1178,6 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     the cohesion its reasons give it, and every mother is free to have another child.
     Worlds saved before burned and ruined buildings remembered what stood there draw them
     as any burned hut or ruin, and the towns of worlds saved before the artisans have made
-    no goods yet.
+    no goods yet. The tongues of worlds saved before names changed have been through no
+    sound changes yet, and their houses keep their names as "the house of Tamo" for good.
 - Settings: fullscreen, VSync and master volume, saved to `user://settings.cfg`

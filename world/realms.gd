@@ -211,11 +211,18 @@ static func is_kingdom(towns: Towns, t: int) -> bool:
 	return towns.kingdom_since[t] >= 0
 
 
-## "the Kingdom of Ostra", or the capital's name for a realm that isn't a kingdom.
+## "the Kingdom of Kavaria", or the capital's name for a realm that isn't a kingdom.
 static func realm_name(world: WorldData, capital_town: int) -> String:
 	if is_kingdom(world.towns, capital_town):
-		return "the Kingdom of " + world.towns.town_name[capital_town]
+		return "the Kingdom of " + land(world, capital_town)
 	return world.towns.town_name[capital_town]
+
+
+## "Kavaria": the land name of the realm whose capital is town `t` (History.realm_name), or
+## the town's name if it has none.
+static func land(world: WorldData, t: int) -> String:
+	var r := world.towns.realm_id[t]
+	return world.history.realm_name[r] if r >= 0 else world.towns.town_name[t]
 
 
 ## What a town's ruler is called: king or queen in a kingdom's capital, otherwise chief.
@@ -246,7 +253,7 @@ static func monthly(world: WorldData, t: int, day: int) -> void:
 	Leanings.feel(world, t, Leanings.Felt.BOWED)
 	Annals.tell(world, day, Chronicle.Kind.KINGDOM, "%s was crowned %s of %s, ruling %d towns of the %s: the Kingdom of %s." % [
 			world.people.names[ruler], ruler_title(world, t), towns.town_name[t], towns.vassal_count[t] + 1,
-			world.cultures.people_name(towns.culture[t]), towns.town_name[t]], t)
+			world.cultures.people_name(towns.culture[t]), land(world, t)], t)
 
 
 # --- Cohesion -----------------------------------------------------------------------------------
@@ -632,7 +639,7 @@ static func _break_apart(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	if towns.kingdom_since[t] >= 0:
 		Annals.tell(world, day, Chronicle.Kind.KINGDOM, "The Kingdom of %s broke apart, its towns going their own ways." % [
-				towns.town_name[t]], t)
+				land(world, t)], t)
 		towns.kingdom_since[t] = -1
 	else:
 		world.chronicle.add(day, Chronicle.Kind.REBELLION, "The realm of %s broke apart." % towns.town_name[t], t)
@@ -648,12 +655,12 @@ static func fall(world: WorldData, t: int, to: int, day: int) -> void:
 	var lord := realm_name(world, capital(towns, to))
 	if towns.kingdom_since[t] >= 0:
 		towns.kingdom_since[t] = -1
-		Annals.tell(world, day, Chronicle.Kind.KINGDOM, "The Kingdom of %s fell to %s." % [towns.town_name[t], lord], t)
+		Annals.tell(world, day, Chronicle.Kind.KINGDOM, "The Kingdom of %s fell to %s." % [land(world, t), lord], t)
 	world.history.fall(world, t, day, "fell to " + lord)
 
 
-## For the town panel: "Kingdom of Ostra, since year 112: 5 towns, 412 people", "Vassal of
-## Ostra (the Kingdom of Ostra)", "Rules 2 towns", or empty for a town on its own.
+## For the town panel: "Kingdom of Kavaria, since year 112: 5 towns, 412 people", "Vassal of
+## Ostra (the Kingdom of Kavaria)", "Rules 2 towns", or empty for a town on its own.
 @warning_ignore("integer_division")
 static func describe(world: WorldData, t: int) -> String:
 	var towns := world.towns
@@ -668,6 +675,6 @@ static func describe(world: WorldData, t: int) -> String:
 	for o in realm:
 		people += towns.size[o]
 	if is_kingdom(towns, t):
-		return "Kingdom of %s, since year %d: %d towns, %d people" % [towns.town_name[t],
+		return "Kingdom of %s, since year %d: %d towns, %d people" % [land(world, t),
 				towns.kingdom_since[t] / WorldData.DAYS_PER_YEAR + 1, realm.size(), people]
 	return "Rules %d %s: %d people" % [realm.size() - 1, "town" if realm.size() == 2 else "towns", people]

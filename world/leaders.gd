@@ -223,9 +223,9 @@ static func describe_shaman(world: WorldData, t: int) -> String:
 	return "%s, %d" % [world.people.names[i], (world.day - world.people.born[i]) / WorldData.DAYS_PER_YEAR]
 
 
-## "the house of Tamo".
+## "the Tamids", or "the house of Tamo" (Names.house_name).
 static func house_name(world: WorldData, house: int) -> String:
-	return "the house of " + world.houses[house] if house >= 0 and house < world.houses.size() else ""
+	return Names.house_name(world, house)
 
 
 ## Whether `i` is still the person of town `t` who was born on `birthday`.
@@ -311,12 +311,15 @@ static func _set_leader(world: WorldData, t: int, i: int, day: int) -> void:
 		world.people.changed.append(i)  # Drawn with a chief's headdress, under chiefs.
 
 
-## A chief's house: their own, or a new one named after them. It rules the town from now on.
+## A chief's house: their own, or a new one named after them in their people's tongue
+## (Language.house_word). It rules the town from now on.
 static func _found_house(world: WorldData, t: int, chief: int) -> int:
 	var people := world.people
 	if people.house[chief] < 0:
+		var p := world.towns.culture[t]
 		people.house[chief] = world.houses.size()
-		world.houses.append(people.names[chief])
+		world.houses.append(world.cultures.language(p).house_word(people.names[chief]) if p >= 0 else people.names[chief])
+		world.house_culture.append(p)
 	world.towns.ruling_house[t] = people.house[chief]
 	world.history.housed(world, t)
 	return people.house[chief]

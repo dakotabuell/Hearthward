@@ -36,7 +36,10 @@ const EXTENSION := "save"
 ## gold and silver: each town's treasure and the gold and silver it has found (the ore is in
 ## the tiles' ore layer, as before). Version 23 added each people's ways, version 24 the
 ## remains of burned and ruined buildings: what stood on each such tile, and the look it was
-## built in (WorldData.remains), and version 25 each town's goods (Artisans). Saves from
+## built in (WorldData.remains), version 25 each town's goods (Artisans), and version 26
+## names that change: how many sound changes each people's tongue has been through, and how
+## far it has come towards its next (Cultures.stages and change), and the people each ruling
+## house was founded among (WorldData.house_culture). Saves from
 ## before version 3 start the simulation afresh, saves from before version 5 get new
 ## animals, saves from version 5 get wolves, saves from before version 7 get bands of
 ## people, the bands of version 7 saves know nothing new yet, those of version 8 saves are
@@ -57,12 +60,14 @@ const EXTENSION := "save"
 ## worlds saved before version 23 have the ways they were born with, as yet unmoved by what
 ## has befallen them (Leanings). Worlds saved before version 24 don't know what stood where
 ## their buildings burned or fell into ruin: those are drawn as any burned hut or ruin. The
-## towns of worlds saved before version 25 have made no goods.
+## towns of worlds saved before version 25 have made no goods. The tongues of worlds saved
+## before version 26 have been through no sound changes yet, and their houses keep the names
+## they had, as "the house of Tamo", for good (Names).
 ##
 ## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
 ## per trade, so a save from before some were added holds fewer: they're spread out to the
 ## current count as it loads (see _per_town).
-const FORMAT_VERSION := 25
+const FORMAT_VERSION := 26
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -521,6 +526,14 @@ static func load_world(id: String) -> WorldData:
 		world.cultures.drift = society.ways.drift
 		world.cultures.felt = society.ways.felt
 		world.cultures.noted = society.ways.noted
+	if version >= 26:
+		world.cultures.stages = society.tongues.stages
+		world.cultures.change = society.tongues.change
+		world.house_culture = society.house_culture
+	else:
+		world.house_culture = PackedInt32Array()
+		world.house_culture.resize(world.houses.size())
+		world.house_culture.fill(-1)
 	world.cultures.fit()  # The ways each was born with; and for older saves, no drift yet.
 	if version >= 24:
 		for k in society.remains.tiles.size():
@@ -637,6 +650,8 @@ static func _society(world: WorldData) -> Dictionary:
 	society["cultures"] = world.cultures.seeds
 	world.cultures.fit()
 	society["ways"] = {"drift": world.cultures.drift, "felt": world.cultures.felt, "noted": world.cultures.noted}
+	society["tongues"] = {"stages": world.cultures.stages, "change": world.cultures.change}
+	society["house_culture"] = world.house_culture
 	var remains := {"tiles": PackedInt32Array(), "values": PackedInt32Array()}
 	for tile: int in world.remains:
 		remains.tiles.append(tile)
@@ -779,6 +794,8 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 		for value: float in towns.goods:
 			if not (value >= 0.0) or is_inf(value):
 				return false
+	if version >= 26 and not _valid_tongues(society, peoples):
+		return false
 	for t in town_slots:
 		if towns.culture[t] >= peoples or towns.culture[t] < -1 \
 				or (towns.culture[t] >= 0 and (towns.home[t] < 0 or towns.home[t] >= tiles)):
@@ -1093,6 +1110,28 @@ static func _valid_ways(ways: Variant, peoples: int) -> bool:
 			return false
 	for value: float in ways.felt:
 		if not (value >= 0.0) or is_inf(value):
+			return false
+	return true
+
+
+## Whether a save's names hold together (version 26 on): each people's tongue through no
+## fewer than no sound changes and no more than Names.MOST_STAGES, on its way to the next
+## (from 0 to under 1), and each house founded among a people there is (or -1).
+static func _valid_tongues(society: Dictionary, peoples: int) -> bool:
+	var tongues: Variant = society.get("tongues")
+	if not tongues is Dictionary or not _is_array(tongues.get("stages"), TYPE_PACKED_INT32_ARRAY, peoples) \
+			or not _is_array(tongues.get("change"), TYPE_PACKED_FLOAT32_ARRAY, peoples) \
+			or not _is_array(society.get("house_culture"), TYPE_PACKED_INT32_ARRAY,
+					society.get("houses", PackedStringArray()).size()):
+		return false
+	for stage: int in tongues.stages:
+		if stage < 0 or stage > Names.MOST_STAGES:
+			return false
+	for value: float in tongues.change:
+		if not (value >= 0.0 and value < 1.0):
+			return false
+	for p: int in society.house_culture:
+		if p < -1 or p >= peoples:
 			return false
 	return true
 

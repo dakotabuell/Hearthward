@@ -3,8 +3,8 @@
 The plan for the people of Hearthward: how they live, organise, progress and
 fight, and the order they're built in. Update the status of each phase as work lands.
 
-**Status:** Phases 1 to 8g, 8i to 8k, 9, 9b and 9c done, and Phase 8h's seas, ships and
-ports, 2026-12-10:
+**Status:** Phases 1 to 8g, 8i to 8k, 9, 9b and 9c done, Phase 8h's seas, ships and
+ports, and names that change, 2026-12-11:
 - people and bands;
 - knowledge and building;
 - relations and conflict;
@@ -54,7 +54,11 @@ ports, 2026-12-10:
   by six leanings that add up its people's ways, its ruler's temperament, its faith and
   its rule; a faith, knowledge and the swelling sickness spreading along one graph of
   ties between towns; and each people's ways, born from the world's seed, drifting with
-  what befalls it.
+  what befalls it;
+- names that change (after Phase 10's part 3): each people's tongue changing its sounds,
+  sooner the more its ways drift, and the names of its people, tongue, towns, realms and
+  houses changing with it; kingdoms taking land names, and houses named after their
+  founders, in their people's tongue.
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
@@ -146,8 +150,10 @@ Relations).
 
 Each starting band is its own people, with its own language. Names of people, towns and
 the people itself come from the language, so the Kavari's towns and people sound alike
-and unlike their neighbours'. Towns that split off keep their people. Later, peoples can
-drift apart, mix or be absorbed.
+and unlike their neighbours'. Towns that split off keep their people. A language's sounds
+change as the ages pass, sooner the more its people's ways drift, and the names it gave
+change with them (Names, after Phase 10). Later, peoples can drift apart, mix or be
+absorbed.
 
 ### Food and work (hunter-gatherers)
 
@@ -3415,16 +3421,130 @@ lifelong trades, goods traded between towns and markets are still to come.
   before any village builds a workshop. The late game is no slower either: the 300-year
   Medium run took 1,942 s with Part 3 against 2,099 s with Part 2, on a shared machine.
 
+### Names: tongues that change, and the kingdoms and houses named in them (done)
+
+The designer's ask (2026-12-11, offered after Phase 10's part 3): "Names: yes please" (for
+realms, ruling houses and languages), "randomly generated but iterated as drift occurs".
+
+Before it, each people's made-up language (Phase 1) named its people, its towns, its
+children and its faiths' gods, from the seed, and never changed. A kingdom was named after
+its capital ("the Kingdom of Ostra"), any other realm by its capital's name, and a house by
+its founder's ("the house of Tamo").
+
+#### As built
+
+See `world/names.gd` (Names) and `world/language.gd` (Language).
+
+- **Sound changes.** A tongue goes through a series of sound changes, each a rule on the
+  sounds of a word (Language.Change), with the sounds read in pairs where they're written
+  so (sh, th, kh, ch, ai, ei, ou, au, oi):
+
+  | Kind          | What it does                                    | Its changes                                       | Odds |
+  | ------------- | ----------------------------------------------- | ------------------------------------------------- | ---- |
+  | VOWEL         | a vowel becomes another everywhere              | a→e, e→i, o→u, u→o, i→e, a→o, o→a, e→a, ai→e, ei→i, ou→u, au→o | 3 |
+  | LAST_VOWEL    | a word's last vowel becomes another             | a→e, o→e, u→o, i→e, e→a, a→o                      | 1    |
+  | BETWEEN       | a consonant between vowels softens              | t→d, k→g, p→b, s→z, s→r, f→v, b→v, g→y            | 2    |
+  | BEFORE_FRONT  | a consonant before e or i                       | k→ch, g→j, s→sh, t→ch, kh→sh                      | 1    |
+  | FIRST         | a word's first consonant, before a vowel        | h dropped, w→v, p→f, s→h, kh→h, y dropped         | 1    |
+  | CONSONANT     | a consonant becomes another everywhere          | th→t, th→f, kh→h, kh→k, sh→s, z→s, w→v, p→f, ch→sh | 2   |
+  | LAST          | a word's last consonant, after a vowel, in words of two syllables or more | n, s, t dropped; m→n, d→t, g→k, z→s, b→p, v→f | 2 |
+  | DROP_LAST     | a word of three syllables or more loses its last vowel, after a single consonant | | 1 |
+  | DROP_MIDDLE   | a word of three syllables or more loses a vowel between single consonants that can stand together (before r or l, or after r, l, n, m or s) | | 1 |
+  | ADD_LAST      | a word of one or two syllables ending in a consonant gains a vowel | a, e, o or i                     | 1    |
+
+  A change that would leave a word fewer than 3 letters, no vowel, or three consonants
+  together passes it by, and a sound twice in a row comes out once.
+- **Each tongue's own series.** The k-th change of a tongue is the first of up to 16 rolled
+  from its seed (`hash([seed, "sound", k, attempt])`) that changes one of 14 sample words
+  (its people's and tongue's names and 12 place names, as they are by then) and isn't an
+  earlier change again or its reverse (a→e after e→a anywhere in a word or in one place,
+  or a last vowel added after one was dropped, or the other way round). So a tongue never
+  flips back and forth. Only the count of changes so far (its stage) needs saving.
+- **Words at a stage.** Every word a language makes is made in its first sounds and put
+  through each change so far (remembered, up to 4,096 words a stage, so naming a newborn
+  stays cheap: 1.5 µs remembered, 17 µs fresh at the eighth change). So a word made at a
+  stage is the word made at the first, changed step by step: the lasting names the world
+  keeps changing one change at a time agree with words made fresh.
+- **Drift brings changes sooner.** Each year (Leanings.yearly, after the ways drift), a
+  living people's tongue moves towards its next change by CHANGE_BASE (1/120) plus
+  CHANGE_PER_DRIFT (0.3) times how far its ways moved that year (the sum, over its six
+  leanings, of how far each moved, the yearly relaxing back towards its birth included),
+  and changes when it gets to 1. Each people starts up to HEAD_START (0.5) of the way, from
+  its seed, so they don't all change together.
+- **A change** (Names.shift) puts through it the people's names for itself and its tongue
+  (they follow from the seed and the stage), the names of its towns, of its realms that
+  still stand and of its houses. A town whose new name another living town already has
+  keeps its old one. People keep their names; those born after are named as the tongue is
+  now. Gods' names never change (faiths cross peoples), nor do fallen realms', and what the
+  chronicle and annals told stays as told. The annals tell of a change that renamed
+  anything (Chronicle.Kind.TONGUE, appended), the people's own names and its kingdoms',
+  then its biggest three towns', then up to two houses ruling towns': "The tongue of the
+  Kavari changed, as a became e: the Kavari became the Kevari, Kavarin became Kevarin and
+  Kavaria became Kevaria; Ostra became Ostre, Tamar became Temar and Kesh became Kech, and
+  4 more towns took new names; the Tamids became the Temids".
+- **Tongues' names.** Each people calls its tongue after itself, with one of eight endings
+  (in, ish, ic, an, esh, ur, ek, ol) from a seed of its own (`hash([seed, "names"])`, so the
+  names made before stay as they were): the Kavari speak Kavarin.
+- **Kingdoms' land names.** A realm keeps its capital's name until it's proclaimed a
+  kingdom (History.proclaimed), when it takes a land name (Names.land_name) with its
+  people's land ending (one of ten: ia, and, ar, esh, or, un, eth, ai, ost, ien; never its
+  tongue's): after its people (Kavaria) or after its capital (Ostrand), in the order its
+  people's habit has them (60% of peoples name it after themselves first), the first no
+  other realm has had; or else one coined afresh from a place name. Realms.realm_name,
+  Realms.describe and the annals' kingdom entries use it ("the Kingdom of Kavaria").
+- **Houses' names.** A house founded among a people (WorldData.house_culture, saved) is
+  named after its founder with its people's house ending (one of id, ing, ad, ung, en, ar,
+  ik, ot): "the Tamids". 35% of peoples put no ending on, and call it "the house of Tamo".
+- **Seen.** The town panel names its people's tongue and its changes ("Tongue: Kavarin (3
+  sound changes since the world began)"); fast_forward's ways lines give each people's
+  tongue and its changes.
+- **Favoured trades** (Phase 10 part 3) came from a town's name; they now come from its
+  number, founding day and parent town, so a town keeps its favoured trade and fancies when
+  its name changes.
+- **Saves** are version 26: each people's stage and its way to the next change
+  (Cultures.stages and change), and each house's people. A save from before has tongues at
+  their first sounds, each on its head start, and its houses of no people, named "the house
+  of Tamo" for good. WorldChecks checks the stages and each house's people.
+- **Tests.** The smoke test checks that a tongue's changes come from its seed, never repeat
+  or undo one another, and leave words that can be said, over 30 changes; that a word made
+  at a stage is the first word put through every change; a kingdom's land name, and a
+  second kingdom's different one; a house's name by its people's habit; eight changes in a
+  row renaming the people, its tongue, its towns (or not, where another town has the name),
+  its standing realm and its houses, and nothing of another people or a fallen realm, with
+  the annals telling of each change that renamed anything; a newborn named as the tongue is
+  now; a town's favoured trade unchanged; a people whose ways moved changing sooner; and
+  the save round trip, with a version 25 save.
+- **Over 300 years** (Medium, seed 1234, with each year's turn of the tongues logged): the
+  peoples' ways moved 0.044 to 0.052 a year on average (the sum over their leanings; a
+  year of upheaval up to twice that), so their tongues changed first in years 32 to 45 and
+  then every 41 to 46 years, 6 or 7 times each; the people whose ways moved most changed
+  most often. 29 of the 32 changes renamed something and were told; the rest touched none
+  of the world's lasting names. The Goutoir became the Goutoiri (year 38) and the Goutri
+  (year 264), the Naisani the Naiseni and the Naisene, the Nianair the Nionair and the
+  Shohanush the Shohanosh, while the Kewarir kept their name through seven changes. Oshor,
+  the Goutoir town that began the world's first realm, became Oshori, Osori, Usuri, Uzuri and
+  Uzri, and its kingdom Osoria became Usuria. Houses went the same way: the Kobens became the Kubens and then the
+  Kuvens, and the Wofars the Wofers and then the Vofers. 63 kingdoms were proclaimed, with
+  62 different land names: one took Fewusien again after the kingdom first named so had come
+  to be called Fewusen. Each people's kingdoms sound its own: the Goutoir's end in -ia
+  (Osoria, Unuria, Toutunia), the Naisani's in -ien (Naisenien, Faineshien, Vesonien), the
+  Shohanush's and the Nianair's in -ar (Zagrar, Hokshar, Nionairar). The world came to
+  11,284 people in 121 towns at year 301 (Part 3's run: 12,057 in 124, as worlds part ways
+  once names, and with them the favoured trades, differ), with no WorldChecks problems.
+- **Cost.** The benchmark against Phase 10's part 3 (1025787), alternately: Large 19.21 and
+  19.83 ms a day, against 19.09 and 19.20; Medium 4.55 and 4.54, against 4.53 and 4.73.
+  Within the noise; its two years come before any tongue changes. A change is a pass over
+  a people's towns, houses and realms once in four decades. The 300-year run took 1,843 s,
+  against Part 3's 1,942 s.
+
 ### Later
 
 Phase 11, complex societies (Phase 9): classes, counting and writing, coin, governors
 (markets come with Phase 10's goods, and Phase 9c's last step, building and work as
 allocations, with Phase 10's part 2).
 
-Names for realms, ruling houses and languages (asked for 2026-12-11, after Phase 10's
-part 3): generated from the seed, and changing as peoples and their languages drift.
-
-Trade routes (asked for 2026-12-11; the ticket's text is in `build/issues/trade-routes.md`):
+Trade routes (asked for 2026-12-11; the tickets' text is in `build/issues/trade-routes.md`,
+and caravans, whose mechanics are involved enough for their own, in `caravans.md`):
 - bridges of wood, stone, or stone piers under timber;
 - roads that look like the people who built them;
 - upkeep that wears roads by traffic and weather, stone dear to build and mend but fast and

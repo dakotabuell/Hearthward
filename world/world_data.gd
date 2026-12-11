@@ -147,9 +147,12 @@ var chronicle := Chronicle.new()
 ## them and of the world (docs/humans-plan.md, Phase 9).
 var annals := Annals.new()
 var history := History.new()
-## The faiths people follow, and the houses chiefs rule from (each house's founder's name).
+## The faiths people follow, and the houses chiefs rule from: each house's name (after its
+## founder, as its people say it now: Names.house_name), and the people it was founded among
+## (-1 for a house from a save from before names, whose name never changes).
 var faiths := Faiths.new()
 var houses := PackedStringArray()
+var house_culture := PackedInt32Array()
 ## This year's weather: droughts, wet years and floods, hard winters. Not saved: it comes from
 ## the seed and the year (see Weather).
 var weather := Weather.new()

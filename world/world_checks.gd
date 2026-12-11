@@ -26,7 +26,8 @@ extends RefCounted
 ##   and glory are in bounds, the house on its throne is one there is, and any throne it
 ##   claims is a realm's there has been.
 ## - Each people has its ways (Cultures): drift within Leanings.MOST_DRIFT, and what it has
-##   felt this year, none of it less than nothing.
+##   felt this year, none of it less than nothing; and its tongue (Names), on its way to its
+##   next sound change. Each house was founded among a people there is.
 ## - What's remembered of burned and ruined buildings (WorldData.remains) is of tiles that are
 ##   still burned or ruined, and a damaged building remembers one that's damaged into it.
 
@@ -234,6 +235,21 @@ static func problems(world: WorldData) -> PackedStringArray:
 				if not cultures.felt[p * Leanings.Felt.size() + k] >= 0.0:
 					extra += _add(found, "the %s have felt %s of %s" % [cultures.people_name(p),
 							str(cultures.felt[p * Leanings.Felt.size() + k]), Leanings.Felt.keys()[k]])
+	if cultures.stages.size() != peoples or cultures.change.size() != peoples:
+		extra += _add(found, "the tongues of %d peoples are kept for %d and %d" % [peoples, cultures.stages.size(),
+				cultures.change.size()])
+	else:
+		for p in peoples:
+			if cultures.stages[p] < 0 or not (cultures.change[p] >= 0.0 and cultures.change[p] < 1.0):
+				extra += _add(found, "the tongue of the %s has been through %d sound changes, and is %s of the way to its next"
+						% [cultures.people_name(p), cultures.stages[p], str(cultures.change[p])])
+	if world.house_culture.size() != houses:
+		extra += _add(found, "%d houses have the peoples of %d" % [houses, world.house_culture.size()])
+	else:
+		for h in houses:
+			if world.house_culture[h] < -1 or world.house_culture[h] >= peoples:
+				extra += _add(found, "%s was founded among people %d, which there isn't" % [Names.house_name(world, h),
+						world.house_culture[h]])
 	for tile: int in world.remains:
 		var built := world.structure[tile] if tile >= 0 and tile < tiles else WorldData.Structure.NONE
 		var former := BuildingStyles.former(world, tile)

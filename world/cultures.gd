@@ -1,9 +1,14 @@
 class_name Cultures
 extends RefCounted
 ## The world's peoples. Each has a name and a language of its own (see Language), and every
-## town belongs to one; a town that splits off keeps its people. Only the seeds are saved:
-## a language, and the people's name, follow from its seed; and so does the style its towns
-## build in, and the ways it's born with.
+## town belongs to one; a town that splits off keeps its people. Only the seeds are saved,
+## and how far each language's sounds have changed: a language, and the people's name,
+## follow from its seed and its stage; and so does the style its towns build in, and the
+## ways it's born with.
+##
+## A people's tongue changes a sound now and then (Names.yearly), sooner the more its ways
+## drift: `stages` counts the changes so far, and `change` how far it has come towards the
+## next.
 ##
 ## A people's ways (docs/humans-plan.md, Phase 9c) are its leanings (Leanings.Lean): what
 ## it's born with (Leanings.born, from its seed), and how far what has befallen it has moved
@@ -24,6 +29,10 @@ var _born := PackedFloat32Array()
 var felt := PackedFloat32Array()
 ## The ways each people is known for, as Leanings.noted_ways has them (saved).
 var noted := PackedInt32Array()
+## How many sound changes each people's tongue has been through (Language.stage), and how far
+## it has come towards its next, from 0 to 1 (Names.yearly; both saved).
+var stages := PackedInt32Array()
+var change := PackedFloat32Array()
 var _languages: Array[Language] = []
 
 
@@ -39,15 +48,25 @@ func count() -> int:
 	return seeds.size()
 
 
+## People `people`'s language, as it is now (at its stage).
 func language(people: int) -> Language:
 	while _languages.size() < seeds.size():
 		_languages.append(Language.new(seeds[_languages.size()]))
-	return _languages[people]
+	var tongue := _languages[people]
+	var now := stages[people] if people < stages.size() else 0
+	if tongue.stage != now:
+		tongue.set_stage(now)
+	return tongue
 
 
 ## "the Kavari"
 func people_name(people: int) -> String:
 	return language(people).people_name
+
+
+## "Kavarin": the tongue a people speaks, as they call it now.
+func tongue_name(people: int) -> String:
+	return language(people).tongue_name
 
 
 ## The style a people builds in (STYLES), by its seed.
@@ -86,7 +105,8 @@ func set_born(people: int, ways: PackedFloat32Array) -> void:
 
 ## Fits the ways to the peoples: the ways each is born with, from its seed; and for a people
 ## with none yet (new, or from a save before ways), no drift, nothing felt, and the ways it
-## was born with noted.
+## was born with noted. A people whose tongue hasn't changed yet (new, or from a save before
+## names) has its first sounds, and a head start towards its first change (Names.head_start).
 func fit() -> void:
 	var peoples := seeds.size()
 	var had := noted.size()
@@ -94,13 +114,22 @@ func fit() -> void:
 		_born = PackedFloat32Array()
 		for p in peoples:
 			_born.append_array(Leanings.born(seeds[p]))
-	if drift.size() == peoples * Leanings.COUNT and felt.size() == peoples * Leanings.Felt.size() and had == peoples:
+	if drift.size() == peoples * Leanings.COUNT and felt.size() == peoples * Leanings.Felt.size() and had == peoples \
+			and stages.size() == peoples and change.size() == peoples:
 		return
 	_extend(drift, peoples * Leanings.COUNT)
 	_extend(felt, peoples * Leanings.Felt.size())
 	noted.resize(peoples)
 	for p in range(had, peoples):
 		noted[p] = Leanings.noted_ways(self, p, 0)
+	var had_stages := stages.size()
+	stages.resize(peoples)
+	for p in range(had_stages, peoples):
+		stages[p] = 0
+	var had_change := change.size()
+	change.resize(peoples)
+	for p in range(had_change, peoples):
+		change[p] = Names.head_start(seeds[p])
 
 
 ## Grows `values` to `size` with zeros (or cuts it to it).

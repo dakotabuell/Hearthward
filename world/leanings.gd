@@ -299,7 +299,8 @@ static func feel(world: WorldData, t: int, what: Felt, amount := 1.0) -> void:
 ## world's, as a share of that (or of FELT_FLOOR, if more), up to the whole of it either
 ## way, times its IMPULSES. So a people that won more than most grows warlike, and one that
 ## traded less than most self-sufficient. The annals tell of each way a people grows into or
-## out of (NOTED).
+## out of (NOTED). Then each people's tongue moves towards its next sound change, the further
+## the more its ways moved (Names.yearly).
 static func yearly(world: WorldData, day: int) -> void:
 	var cultures := world.cultures
 	var towns := world.towns
@@ -314,6 +315,7 @@ static func yearly(world: WorldData, day: int) -> void:
 		if towns.culture[t] >= 0:
 			counts[towns.culture[t]] += 1
 			all += 1
+	var before := cultures.drift.duplicate()
 	if all > 0:
 		for p in peoples:
 			for k in COUNT:
@@ -333,9 +335,16 @@ static func yearly(world: WorldData, day: int) -> void:
 		for k in cultures.drift.size():
 			cultures.drift[k] = clampf(cultures.drift[k], -MOST_DRIFT, MOST_DRIFT)
 	cultures.felt.fill(0.0)
+	var moved := PackedFloat32Array()  # How far each people's ways moved this year, all told.
+	moved.resize(peoples)
 	for p in peoples:
+		var sum := 0.0
+		for k in COUNT:
+			sum += absf(cultures.drift[p * COUNT + k] - before[p * COUNT + k])
+		moved[p] = sum
 		if counts[p] > 0:
 			_tell_ways(world, p, day)
+	Names.yearly(world, moved, counts, day)  # Their tongues change, the sooner the more they moved.
 
 
 ## The annals tell of each way people `p` has grown into or out of since they last did.

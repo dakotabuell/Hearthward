@@ -88,6 +88,7 @@ func _run() -> void:
 	_check_gold_and_silver()
 	_check_want_and_riches()
 	_check_leanings()
+	_check_names()
 	_check_native()
 	_check_saves()
 
@@ -2162,11 +2163,15 @@ func _check_history() -> void:
 		Diplomacy._become_vassal(world, v, capital, day, "")
 	Realms.count_vassals(world)
 	Realms.monthly(world, capital, day)
+	var tongue := world.cultures.language(towns.culture[capital])
 	_check(towns.kingdom_since[capital] == day and history.realm_kingdom[r] == day and history.count() == 1
 			and history.reign_title[1] == Realms.ruler_title(world, capital)
-			and history.name_of(r) == "the Kingdom of " + towns.town_name[capital]
-			and _annal(world, Chronicle.Kind.KINGDOM, r, "the Kingdom of " + towns.town_name[capital]),
-			"a realm proclaimed a kingdom says so, and its ruler is crowned %s" % history.reign_title[1])
+			and history.realm_name[r] in [tongue.people_land(), tongue.town_land(towns.town_name[capital])]
+			and history.name_of(r) == "the Kingdom of " + history.realm_name[r]
+			and Realms.realm_name(world, capital) == history.name_of(r)
+			and _annal(world, Chronicle.Kind.KINGDOM, r, "the Kingdom of %s." % history.realm_name[r]),
+			"a realm proclaimed a kingdom says so, taking a land name in its people's tongue (%s), and its ruler is crowned %s"
+			% [history.name_of(r), history.reign_title[1]])
 
 	# A yearly sample counts each realm's towns and people, and notes its height; a year on,
 	# the History panel's chart draws its band, and the world's people.
@@ -3766,10 +3771,12 @@ func _check_states() -> void:
 	Realms.count_vassals(world)
 	Realms.monthly(world, capital, day)
 	var title := Realms.ruler_title(world, capital)
+	var land := Realms.land(world, capital)
 	_check(near_vassal >= 0 and towns.kingdom_since[capital] == day and title in ["king", "queen"]
-			and _told(world, Chronicle.Kind.KINGDOM, capital, "the Kingdom of " + towns.town_name[capital])
-			and Realms.describe(world, capital).begins_with("Kingdom of " + towns.town_name[capital])
-			and Realms.describe(world, vassals[1]).contains("the Kingdom of " + towns.town_name[capital])
+			and land != towns.town_name[capital]
+			and _told(world, Chronicle.Kind.KINGDOM, capital, "the Kingdom of %s." % land)
+			and Realms.describe(world, capital).begins_with("Kingdom of " + land)
+			and Realms.describe(world, vassals[1]).contains("the Kingdom of " + land)
 			and Leaders.describe(world, capital).contains(title)
 			and Realms.strength(world, capital) > Diplomacy.strength(world, capital),
 			"a chief who knows kingship and rules three vassals is crowned %s, and the realm is a kingdom" % title)
@@ -4199,6 +4206,213 @@ func _check_roads() -> void:
 	if saved:
 		WorldSaves.delete(world.save_id)
 	_check_walks_alike(world, 30, "people about towns with streets and roads, and travellers,")
+
+
+## Names (Names, Language): a tongue's sound changes come from its seed, never repeat or undo
+## one another, and leave words that can be said; and a word made at a stage is the word made
+## in the first sounds put through each change since. A kingdom takes a land name in its
+## people's tongue, one no other realm has had; a house is named after its founder, as its
+## people name houses. At a change, the people's names for itself and its tongue, its towns
+## (unless another town has the new name), its standing realms and its houses change with it,
+## and the annals tell of it; nothing of other peoples' changes, nor fallen realms, nor a
+## town's favoured trade; and those born after are named as the tongue is now. A people's
+## tongue changes sooner the more its ways move. The tongues, the houses' peoples and the
+## names load back exactly; and a save from before names has tongues as they first were, and
+## houses of the old kind.
+func _check_names() -> void:
+	var a := Language.new(4242)
+	var b := Language.new(4242)
+	var same := true
+	var fresh := true
+	var changes: Array = []
+	for k in 30:
+		var sound := a.change(k)
+		same = same and sound == b.change(k)
+		if sound[1] != sound[2]:  # Not a change that changes nothing (when none is left to make).
+			for done: Array in changes:
+				fresh = fresh and done != sound and not (not String(sound[1]).is_empty() and not String(sound[2]).is_empty()
+						and done[1] == sound[2] and done[2] == sound[1])
+			changes.append(sound)
+	var lasting := PackedStringArray()
+	for k in 20:
+		lasting.append(a.place_name(k * 13 + 5))
+	var first_words := lasting.duplicate()
+	var stages_agree := true
+	var sayable := true
+	for stage in 30:
+		for k in lasting.size():
+			lasting[k] = Language.changed(lasting[k], a.change(stage))
+		a.set_stage(stage + 1)
+		for k in lasting.size():
+			var word := lasting[k]
+			stages_agree = stages_agree and a.place_name(k * 13 + 5) == word
+			sayable = sayable and word.length() >= Language.MIN_LETTERS and word[0] == word[0].to_upper() \
+					and Language._syllables(Language._sounds(word)) > 0
+	b.set_stage(30)
+	_check(same and fresh and changes.size() >= 2 and stages_agree and sayable and a.people_name == b.people_name
+			and a.tongue_name == b.tongue_name and a.person_name(77) == b.person_name(77)
+			and a.person_name(77) == Language.new(4242).evolve(Language.new(4242).person_name(77), 0, 30),
+			"a tongue's sound changes come from its seed, never repeat or undo one another, and leave words that can be said; a word made now is the first word put through each change (%s, then %s: %s became %s)"
+			% [Language.describe(changes[0]), Language.describe(changes[1]), first_words[0], lasting[0]])
+
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var cultures := world.cultures
+	var history := world.history
+	var people := world.people
+	var day := world.day
+	var bands := _live_bands(world)
+	var t := bands[0]
+	var p := towns.culture[t]
+	var kin := -1  # Another town of the same people, and one of another people.
+	var other := -1
+	for o in bands:
+		if o != t and towns.culture[o] == p and kin < 0:
+			kin = o
+		elif towns.culture[o] != p and other < 0:
+			other = o
+	var language := cultures.language(p)
+
+	# A kingdom takes a land name in its people's tongue; another of the same people, one no
+	# realm has had.
+	towns.kingdom_since[t] = day
+	var r := history.begin(world, t, day)
+	history.proclaimed(world, t, day)
+	var land := history.realm_name[r]
+	towns.kingdom_since[kin] = day
+	var r2 := history.begin(world, kin, day)
+	history.proclaimed(world, kin, day)
+	_check(kin >= 0 and other >= 0 and land in [language.people_land(), language.town_land(towns.town_name[t])]
+			and history.realm_name[r2] != land and history.realm_name[r2] != towns.town_name[kin]
+			and history.name_of(r) == "the Kingdom of " + land and Realms.realm_name(world, t) == history.name_of(r),
+			"a kingdom takes a land name in its people's tongue (%s), and another kingdom of theirs one no realm has had (%s)"
+			% [history.name_of(r), history.name_of(r2)])
+	towns.kingdom_since[kin] = -1
+	history.fall(world, kin, day, "broke apart")
+
+	# A house is named after its founder, as its people name houses.
+	var founder := -1
+	for i in people.members(t):
+		if not people.is_child(i, day) and people.house[i] < 0:
+			founder = i
+			break
+	var h := Leaders._found_house(world, t, founder) if founder >= 0 else -1
+	var word := language.house_word(people.names[founder]) if founder >= 0 else ""
+	var called := ("the house of " + word) if language.houses_of() else ("the " + Names.plural(word))
+	_check(h >= 0 and world.houses[h] == word and world.house_culture.size() == world.houses.size()
+			and world.house_culture[h] == p and Leaders.house_name(world, h) == called
+			and (word == people.names[founder]) == language.houses_of(),
+			"a house is named after its founder, %s, as their people name houses: %s" % [people.names[founder], called])
+
+	# At each change, the people's names, its towns, its standing realm and its houses change
+	# with its tongue, and the annals tell of it; nothing else does.
+	var favoured := Artisans.favoured(towns, t)
+	var renamed := 0
+	var shifted := true
+	var told := true
+	var example := ""
+	for n in 8:
+		var stage := cultures.stages[p]
+		var sound := cultures.language(p).change(stage)
+		var was_towns := towns.town_name.duplicate()
+		var was_houses := world.houses.duplicate()
+		var was_realms := history.realm_name.duplicate()
+		var was_people := cultures.people_name(p)
+		var was_tongue := cultures.tongue_name(p)
+		var was_other := cultures.people_name(towns.culture[other])
+		var entries := world.annals.size()
+		Names.shift(world, p, day)
+		var any := false
+		for o in towns.culture.size():
+			if towns.culture[o] < 0:
+				continue
+			var now := Language.changed(was_towns[o], sound)
+			if towns.culture[o] != p:
+				shifted = shifted and towns.town_name[o] == was_towns[o]
+			elif towns.town_name[o] == now and now != was_towns[o]:
+				any = true
+				renamed += 1
+				if example.is_empty():
+					example = "%s became %s" % [was_towns[o], now]
+			else:
+				shifted = shifted and towns.town_name[o] == was_towns[o] and (now == was_towns[o] or now in was_towns
+						or now in towns.town_name)
+		for k in world.houses.size():
+			shifted = shifted and world.houses[k] == (Language.changed(was_houses[k], sound) if world.house_culture[k] == p
+					else was_houses[k])
+		shifted = shifted and history.realm_name[r] == Language.changed(was_realms[r], sound)
+		shifted = shifted and history.realm_name[r2] == was_realms[r2]
+		shifted = shifted and cultures.stages[p] == stage + 1
+		shifted = shifted and cultures.people_name(p) == Language.changed(was_people, sound)
+		shifted = shifted and cultures.tongue_name(p) == Language.changed(was_tongue, sound)
+		shifted = shifted and cultures.people_name(towns.culture[other]) == was_other
+		any = any or cultures.people_name(p) != was_people or cultures.tongue_name(p) != was_tongue \
+				or history.realm_name[r] != was_realms[r] or world.houses[h] != was_houses[h]  # It rules a town.
+		var tells := world.annals.size() > entries
+		told = told and tells == any and (not tells or (world.annals.size() == entries + 1
+				and world.annals.kinds[entries] == Chronicle.Kind.TONGUE
+				and world.annals.texts[entries].begins_with("The tongue of the %s changed, as %s: " % [was_people,
+						Language.describe(sound)])))
+	var stage_now := cultures.stages[p]
+	var first := Language.new(cultures.seeds[p])
+	var newborn := people.names[people.add(world, t, towns.home[t], day, true, 9400)]
+	_check(shifted and told and renamed > 0 and stage_now == 8 and Artisans.favoured(towns, t) == favoured
+			and newborn == first.evolve(first.person_name(9400), 0, stage_now)
+			and Names.describe(world, p) == "Tongue: %s (8 sound changes since the world began)" % cultures.tongue_name(p),
+			"at a change, the people's names, their towns, standing realms and houses change with their tongue, and the annals tell of it; other peoples' names, fallen realms and favoured trades don't; the newborn are named as the tongue is now (%d towns renamed: %s; the %s speak %s)"
+			% [renamed, example, cultures.people_name(p), cultures.tongue_name(p)])
+
+	# A people whose ways moved changes its tongue sooner than one whose ways stood still.
+	var q := towns.culture[other]
+	var moved := PackedFloat32Array()
+	moved.resize(cultures.count())
+	moved.fill(0.0)
+	moved[p] = 0.1
+	var counts := PackedInt32Array()
+	counts.resize(cultures.count())
+	counts.fill(0)
+	counts[p] = 1
+	counts[q] = 1
+	cultures.change[p] = 0.99 - Names.CHANGE_BASE
+	cultures.change[q] = 0.99 - Names.CHANGE_BASE
+	var stage_q := cultures.stages[q]
+	Names.yearly(world, moved, counts, day)
+	_check(cultures.stages[p] == stage_now + 1 and cultures.stages[q] == stage_q
+			and is_equal_approx(cultures.change[q], 0.99) and cultures.change[p] < 0.1,
+			"a people whose ways moved changes its tongue sooner than one whose ways stood still")
+
+	world.name = "Names"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	var older_ok := false
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 25
+		parts[3].erase("tongues")
+		parts[3].erase("house_culture")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-25"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-25")
+		if older != null:
+			older_ok = older.house_culture.size() == older.houses.size() and older.cultures.stages.size() == cultures.count()
+			for k in older.houses.size():
+				older_ok = older_ok and older.house_culture[k] == -1 \
+						and Names.house_name(older, k) == "the house of " + older.houses[k]
+			for k in cultures.count():
+				older_ok = older_ok and older.cultures.stages[k] == 0 \
+						and older.cultures.people_name(k) == Language.new(cultures.seeds[k]).people_name
+		WorldSaves.delete("version-25")
+		WorldSaves.delete(world.save_id)
+	_check(back != null and back.cultures.stages == cultures.stages and back.cultures.change == cultures.change
+			and back.house_culture == world.house_culture and back.houses == world.houses
+			and back.towns.town_name == towns.town_name and back.history.realm_name == history.realm_name
+			and back.cultures.people_name(p) == cultures.people_name(p) and older_ok,
+			"tongues, houses' peoples and names load back exactly; a save from before names has tongues as they first were, and houses named the old way")
 
 
 ## The native core (Native), where it's built, does what the GDScript does: the same rolls,

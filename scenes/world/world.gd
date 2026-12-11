@@ -484,6 +484,7 @@ func _show_band() -> void:
 	var ways := Leanings.describe(data, t)
 	if not ways.is_empty():
 		lines.append(ways)
+	lines.append(Names.describe(data, towns.culture[t]))
 	var realm := Realms.describe(data, t)
 	if not realm.is_empty():
 		lines.append(realm)

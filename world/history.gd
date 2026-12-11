@@ -32,12 +32,13 @@ const SHOWN_REIGNS := 5
 ## A day long before any world began: for a realm never at war with another people.
 const NEVER := -(1 << 30)
 
-## The realms, by number: the name of the town they began in, their people, the town that is
-## their capital now (-1 once fallen) and the one they began in (their colour comes from
-## it, as on the map), the days they began, became a kingdom (-1 if never) and fell (-1
-## while they stand), who ruled them as they began, and how they fell ("submitted to
-## Kesh"). Their height: the most people they had at a yearly sample, with their towns
-## then, and the day.
+## The realms, by number: their name (the town they began in's, or once a kingdom the land
+## name it took: Names.land_name; changing with their people's tongue while they stand),
+## their people, the town that is their capital now (-1 once fallen) and the one they began
+## in (their colour comes from it, as on the map), the days they began, became a kingdom
+## (-1 if never) and fell (-1 while they stand), who ruled them as they began, and how they
+## fell ("submitted to Kesh"). Their height: the most people they had at a yearly sample,
+## with their towns then, and the day.
 var realm_name := PackedStringArray()
 var realm_culture := PackedInt32Array()
 var realm_capital := PackedInt32Array()
@@ -194,18 +195,20 @@ func fall(world: WorldData, t: int, day: int, fate: String, ended := "saw the re
 	_close_reign(r, day, ended)
 
 
-## The realm whose capital is town `t` has become a kingdom, and its ruler is crowned.
+## The realm whose capital is town `t` has become a kingdom, and its ruler is crowned: it
+## takes a land name in its people's tongue (Names.land_name).
 func proclaimed(world: WorldData, t: int, day: int) -> void:
 	var r := world.towns.realm_id[t]
 	if r < 0:
 		return
 	realm_kingdom[r] = day
+	realm_name[r] = Names.land_name(world, r, t)
 	var k := _reign(r)
 	if k >= 0:
 		reign_title[k] = Realms.ruler_title(world, t)
 
 
-## "the Kingdom of Ostra", or "the realm of Ostra".
+## "the Kingdom of Kavaria", or "the realm of Ostra".
 func name_of(r: int) -> String:
 	return ("the Kingdom of " if realm_kingdom[r] >= 0 else "the realm of ") + realm_name[r]
 

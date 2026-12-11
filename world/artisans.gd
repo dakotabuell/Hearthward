@@ -13,7 +13,7 @@ extends RefCounted
 ## fields, herds, stone, shore or treasure within reach, from none to plenty; a smith has the
 ## town's tools to mend even with no ore near, MENDING), times
 ## e^(weights · leanings) (Leanings.Choice, TAKE_UP_POTTERY on, in Trade's order), times
-## FAVOURED for the one trade the town favours (from its name and founding: favoured), times a
+## FAVOURED for the one trade the town favours (from its founding: favoured), times a
 ## fancy of its own for each (FANCY). So towns by clay pits make pots, towns on the shore smoke
 ## fish, warlike peoples keep smiths and devout ones chandlers, and two villages of one people
 ## side by side still differ. A village builds its first workshop at SHOP_SIZE people, and
@@ -194,16 +194,17 @@ static func offers(world: WorldData, t: int, trade: int) -> float:
 	return minf(plenty, 1.0)
 
 
-## The trade town `t` favours above the rest, from its name and the day it was founded.
+## The trade town `t` favours above the rest, from its place among the towns, the day it was
+## founded and the town it split from (not its name, which changes with its people's tongue).
 static func favoured(towns: Towns, t: int) -> int:
-	return hash([towns.town_name[t], towns.founded[t], "trade"]) % Trade.size()
+	return hash([t, towns.founded[t], towns.parent[t], "trade"]) % Trade.size()
 
 
 ## How readily town `t` takes up `trade` (see the top), with its leanings `lean`
 ## (Leanings.vector).
 static func weigh(world: WorldData, t: int, trade: int, lean: PackedFloat64Array) -> float:
 	var towns := world.towns
-	var fancy := 1.0 + FANCY * (2.0 * (hash([towns.town_name[t], towns.founded[t], trade]) % 1000) / 999.0 - 1.0)
+	var fancy := 1.0 + FANCY * (2.0 * (hash([t, towns.founded[t], towns.parent[t], trade]) % 1000) / 999.0 - 1.0)
 	return (0.5 + offers(world, t, trade)) * exp(Leanings.weigh(lean, Leanings.Choice.TAKE_UP_POTTERY + trade)) \
 			* (FAVOURED if trade == favoured(towns, t) else 1.0) * fancy
 
