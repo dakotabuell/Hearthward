@@ -23,13 +23,16 @@ const TEMPER_NAMES: Array[String] = ["bold", "cautious", "generous", "pious", "p
 
 ## The legitimacy each rule settles at, before anything else.
 const BASE_LEGITIMACY: Array[float] = [60.0, 65.0, 50.0]
-## What raises it: a shaman (or priest), a shrine, a temple, a pious leader, each of a
-## chief's years in power (up to MOST_REIGN of them), its treasure, a ruler's gifts (up to
-## TREASURE_LEGITIMACY, with RICH_TREASURE bars of silver's worth: Towns.treasure), and the
-## finery its artisans make (up to Artisans.FINERY_LEGITIMACY: Artisans.finery).
+## What raises it: a shaman (or priest), a shrine, a temple (a great temple more), its ruling
+## house's tomb (Tombs.LEGITIMACY, a royal tomb more), a ruler's statue in its square
+## (Decorations.STATUE_LEGITIMACY), a pious leader, each of a chief's years in power (up to
+## MOST_REIGN of them), its treasure, a ruler's gifts (up to TREASURE_LEGITIMACY, with
+## RICH_TREASURE bars of silver's worth: Towns.treasure), and the finery its artisans make
+## (up to Artisans.FINERY_LEGITIMACY: Artisans.finery).
 const SHAMAN_LEGITIMACY := 10.0
 const SHRINE_LEGITIMACY := 5.0
 const TEMPLE_LEGITIMACY := 15.0
+const GREAT_TEMPLE_LEGITIMACY := 20.0
 const PIOUS_LEGITIMACY := 5.0
 const MOST_REIGN := 10.0
 const TREASURE_LEGITIMACY := 10.0
@@ -320,6 +323,7 @@ static func _found_house(world: WorldData, t: int, chief: int) -> int:
 		people.house[chief] = world.houses.size()
 		world.houses.append(world.cultures.language(p).house_word(people.names[chief]) if p >= 0 else people.names[chief])
 		world.house_culture.append(p)
+		world.house_tomb.append(-1)
 	world.towns.ruling_house[t] = people.house[chief]
 	world.history.housed(world, t)
 	return people.house[chief]
@@ -396,8 +400,13 @@ static func _drift(world: WorldData, t: int, day: int) -> void:
 		level += SHAMAN_LEGITIMACY
 	if towns.has_shrine(t):
 		level += SHRINE_LEGITIMACY
-	if towns.has_temple(t):
+	if towns.temple(t) == WorldData.Structure.GREAT_TEMPLE:
+		level += GREAT_TEMPLE_LEGITIMACY
+	elif towns.has_temple(t):
 		level += TEMPLE_LEGITIMACY
+	level += Tombs.legitimacy(world, t)
+	if Decorations.has(towns, t, Decorations.Kind.STATUE):
+		level += Decorations.STATUE_LEGITIMACY
 	if led_by(world, t, Temper.PIOUS):
 		level += PIOUS_LEGITIMACY
 	if r == Rule.CHIEF:

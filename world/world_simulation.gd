@@ -88,12 +88,15 @@ enum FoodStage { GROWING, RIPE, SOWN_LATE }
 enum _Roll { STARTING_AGE, DEATH, REGROWTH, MEADOW, SEEDLING, MEADOW_GROWTH, RUIN, ROAD }
 ## Ruins crumble away with this chance a year, divided by how much longer than most the ruin
 ## of what stood there lasts (RUIN_LASTS, by WorldData.Structure, as WorldData.remains has it):
-## wattle, thatch and timber soon rot into the grass, while stone stands for generations.
+## wattle, thatch and timber soon rot into the grass, while stone stands for generations, and
+## a house's tomb longest of all (Tombs).
 const RUIN_FADES := 0.08
 const RUIN_LASTS := {
 	WorldData.Structure.HUT: 0.6, WorldData.Structure.DRYING_RACK: 0.5, WorldData.Structure.STORAGE_PIT: 0.5,
 	WorldData.Structure.HOUSE: 0.8, WorldData.Structure.STONE_TIMBER_HOUSE: 1.5,
 	WorldData.Structure.STONE_HOUSE: 2.5, WorldData.Structure.STONE_TEMPLE: 2.5, WorldData.Structure.KEEP: 3.0,
+	WorldData.Structure.GREAT_TEMPLE: 3.0, WorldData.Structure.TEMPLE_TOWER: 3.0, WorldData.Structure.PRIESTS_HOUSE: 1.5,
+	WorldData.Structure.TOMB: 5.0, WorldData.Structure.ROYAL_TOMB: 8.0, WorldData.Structure.FOUNTAIN: 2.5,
 }
 ## Leaf litter and roots: soil under trees makes up FOREST_SOIL of the gap each year to
 ## FOREST_RICHNESS above its natural fertility (as far as 1), and under meadows MEADOW_SOIL

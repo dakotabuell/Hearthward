@@ -10,13 +10,15 @@ extends SceneTree
 ##
 ## The building sheets (BuildingStyles.SHEETS): a row for each of BuildingStyles.KINDS, in
 ## that order (tents, huts, timber houses, stone-and-timber houses, stone houses, temples of
-## timber and of stone, inns, barns), and a block of columns for each BuildingStyles.State
-## (standing, burned, ruined, flooded), each with two columns for each people's style
-## (Cultures.STYLE_NAMES, in order), two variants of it, in cells of 16 × 24 as below. Each
-## style builds in its own shapes (Form: roundhouses, longhouses, courtyard houses, tall
-## houses), each region in its own way (_draw_building), in the colours of the first style
-## (thatch and timber), and then recoloured into each people's materials for the region
-## (_restyle, REGION_MATERIALS).
+## timber and of stone, inns, barns, then the workshops in Artisans.Trade's order and the works
+## they grow into, each its workshop with a hall rising behind it, then great temples, priests'
+## houses and temple towers, and ruling houses' stone and royal tombs), and a block of columns
+## for each BuildingStyles.State (standing,
+## burned, ruined, flooded), each with two columns for each people's style
+## (Cultures.STYLE_NAMES, in order), two variants of it, in cells of 16 × 24 as below. Each style builds in its own shapes (Form: roundhouses, longhouses,
+## courtyard houses, tall houses), each region in its own way (_draw_building), in the colours
+## of the first style (thatch and timber), and then recoloured into each people's materials
+## for the region (_restyle, REGION_MATERIALS).
 ##
 ## Layout of art/tiles.png (terrain.gdshader reads it the same way):
 ## - Each row is one kind of sprite (ROWS below), and each cell is 16 pixels wide and 24
@@ -46,6 +48,19 @@ extends SceneTree
 ##   sag. Ruins are what's left once a building is abandoned: low walls or rings of
 ##   stubs, a stone corner still standing, rubble and weeds. A keep, a mill or a dock
 ##   falls to its own ruin rows here (keep_ruin, mill_ruin, dock_ruin).
+## - Manufacturing stands out among the fields too: a brickworks, its bottle kiln smoking
+##   (four frames of smoke) by stacks of bricks and tiles; an oil press under its shed (four
+##   variants); a sawmill, a fulling mill and a hammer mill by the streams, their wheels
+##   turning (four frames each, the saw and the hammer moving with them); and a horse mill,
+##   its horse walking round (four frames). Their ruins are the mills'.
+## - A temple's sacred place (Modules) stands beside it, by its faith's spirit: a grove of dark
+##   evergreens round an offering stone, a pool ringed with stones, carved poles with heads
+##   on top, a cairn hung with cloths, and a fire altar, its flames flickering (four frames, as
+##   the campfire's).
+## - A ruling house's barrow (Tombs), a mound of turf over a stone chamber (four variants).
+##   (Its stone and royal tombs are in the building sheets.)
+## - What stands in a town's square (Decorations): a fountain, its water falling (four
+##   frames); a ruler's statue and a victory monument (four variants each).
 ## - Ground sprites shade the tile's own ground colour with see-through black and white,
 ##   so they suit every tile's soil, slope and season. Plants and peaks use solid colours.
 
@@ -82,6 +97,9 @@ const ROWS: Array[String] = [
 	"dock", "slipway",
 	"gold_ore", "silver_ore",
 	"keep_ruin", "mill_ruin", "dock_ruin",
+	"brickworks", "oil_press", "sawmill", "fulling_mill", "hammer_mill", "horse_mill",
+	"grove", "sacred_pool", "carved_poles", "cairn", "altar",
+	"barrow", "fountain", "statue", "monument",
 ]
 
 # Food plant stages, the number at the end of their rows.
@@ -290,9 +308,22 @@ const WAX := Color8(240, 232, 200)
 const SMOKED := Color8(196, 120, 60)
 const GOLD := Color8(255, 222, 96)
 const GOLD_DARK := Color8(196, 156, 58)
+const BRONZE := Color8(160, 116, 60)
+const VERDIGRIS := Color8(96, 146, 124)
 const TRADE_SIGNS: Array[Color] = [Color8(178, 64, 40), STEEL, Color8(212, 184, 96), Color8(52, 84, 160),
 		Color8(170, 40, 50), Color8(150, 96, 52), Color8(236, 226, 196), Color8(76, 132, 56), Color8(222, 186, 70), WAX,
 		GOLD, SMOKED]
+## The works a workshop grows into (BuildingStyles.KIND_LABELS, from the pottery works on, in
+## Artisans.Trade's order as WORKSHOP_LABELS): each drawn as its trade's workshop with a hall
+## rising behind it (_works_hall).
+const WORKS_LABELS: Array[String] = ["pottery_works", "ironworks", "joinery", "cloth_hall", "dyers_hall", "tanyard",
+		"masons_yard", "brewery", "bakery", "candle_works", "mint", "curing_house"]
+## A temple grown great, and the modules beside it (BuildingStyles.KIND_LABELS, from the great
+## temple on): drawn by _temple_complex.
+const TEMPLE_LABELS: Array[String] = ["great_temple", "priests_house", "temple_tower"]
+## A ruling house's stone tomb, and its royal tomb (BuildingStyles.KIND_LABELS, after them):
+## drawn by _tomb.
+const TOMB_LABELS: Array[String] = ["tomb", "royal_tomb"]
 ## The trades whose workshops keep a fire going (a kiln, a forge, a copper, an oven, a tallow
 ## pot, a crucible, a smoking fire), smoke rising from them.
 const FIRED: Array[String] = ["pottery", "smithy", "brewhouse", "bakehouse", "chandlery", "goldsmithy", "smokehouse"]
@@ -404,6 +435,15 @@ func _draw_building(label: String, region: int, style: int, variant: int, base: 
 	_parts.clear()
 	if WORKSHOP_LABELS.has(label):
 		_workshop(label, style, region, variant, base, rng)
+		return
+	if WORKS_LABELS.has(label):
+		_workshop(WORKSHOP_LABELS[WORKS_LABELS.find(label)], style, region, variant, base, rng, true)
+		return
+	if TEMPLE_LABELS.has(label):
+		_temple_complex(label, style, region, variant, base)
+		return
+	if TOMB_LABELS.has(label):
+		_tomb(label == "royal_tomb", style, region, variant, base)
 		return
 	match style:
 		Form.ROUND:
@@ -619,8 +659,206 @@ func _draw(row_name: String, variant: int, base: Image, layer: Image, rng: Rando
 			_mill_ruin(base, rng, variant)
 		"dock_ruin":
 			_dock_ruin(base, rng, variant)
+		"brickworks":
+			_brickworks(base, variant)
+		"oil_press":
+			_oil_press(base, rng, variant)
+		"sawmill":
+			_sawmill(base, variant)
+		"fulling_mill":
+			_fulling_mill(base, variant)
+		"hammer_mill":
+			_hammer_mill(base, variant)
+		"horse_mill":
+			_horse_mill(base, variant)
+		"grove":
+			_grove(base, rng, variant)
+		"sacred_pool":
+			_sacred_pool(base, rng, variant)
+		"carved_poles":
+			_carved_poles(base, rng, variant)
+		"cairn":
+			_cairn(base, rng, variant)
+		"altar":
+			_altar(base, variant)
+		"barrow":
+			_barrow(base, variant)
+		"fountain":
+			_fountain(base, variant)
+		"statue":
+			_statue(base, variant)
+		"monument":
+			_monument(base, variant)
 		_:
 			push_error("No drawing for sprite row " + row_name)
+
+
+# --- A temple's sacred place (Modules), by its faith's spirit ------------------------------------
+
+## A sacred grove: dark evergreens, old and young, round a flat offering stone, ribbons tied to
+## their branches. It stands on the grass.
+func _grove(base: Image, rng: RandomNumberGenerator, variant: int) -> void:
+	var trees := [[3, 13, 3, 9], [12, 12, 3, 10], [8, 9, 3, 8], [5, 18, 2, 6], [12, 19, 2, 5]]
+	if variant % 2 == 1:
+		trees = [[4, 11, 3, 9], [11, 10, 3, 9], [2, 18, 2, 6], [13, 18, 2, 7], [8, 8, 2, 6]]
+	trees.sort_custom(func(a: Array, b: Array) -> bool: return int(a[1]) < int(b[1]))  # Back to front.
+	# The offering stone in the middle, flowers laid on it.
+	_shadow(base, Vector2i(8, 17), 3.0, 1.0, 0.2)
+	_line(base, Vector2i(6, 16), Vector2i(10, 16), STONE_LIGHT)
+	_line(base, Vector2i(6, 17), Vector2i(10, 17), STONE)
+	_paint(base, 7, 15, PETALS[variant % PETALS.size()])
+	_paint(base, 9, 15, PETALS[(variant + 2) % PETALS.size()])
+	for tree: Array in trees:
+		var x: int = tree[0]
+		var foot: int = tree[1] + 2
+		var half: int = tree[2]
+		var high: int = tree[3]
+		_shadow(base, Vector2i(x + 1, foot), half + 1.0, 1.0, 0.22)
+		_paint(base, x, foot, TRUNK_DARK)
+		_paint(base, x, foot - 1, TRUNK)
+		for y in range(foot - 1 - high, foot - 1):
+			# A round-topped cone of dark needles, lit on its left.
+			var t := float(y - (foot - 1 - high)) / high
+			var reach := half * minf(sqrt(t) * 1.15, 1.0)
+			for dx in range(-roundi(reach), roundi(reach) + 1):
+				var color := PINE_LIGHT if dx < -reach * 0.3 else (PINE if dx < reach * 0.4 else PINE_DARK)
+				if rng.randf() < 0.1:
+					color = PINE_OUTLINE
+				_paint(base, x + dx, y, color)
+	# Ribbons tied to the branches.
+	_paint(base, trees[0][0] + 1, trees[0][1] - 2, BANNER)
+	_paint(base, trees[1][0] - 1, trees[1][1] - 1, DYES[variant % DYES.size()])
+
+
+## A sacred pool: still water in a ring of stones, an offering of gold glinting at its bottom,
+## and at its head a stone basin or a carved post. It lies on the grass.
+@warning_ignore("integer_division")
+func _sacred_pool(base: Image, rng: RandomNumberGenerator, variant: int) -> void:
+	var center := Vector2(8.0, 17.0 + variant % 2)
+	var rx := 5.5 - (variant / 2) * 0.5
+	var ry := 3.0
+	for y in range(9, CELL.y):
+		for x in CELL.x:
+			var offset := Vector2((x + 0.5 - center.x) / rx, (y + 0.5 - center.y) / ry)
+			var d := offset.length()
+			if d <= 0.82:
+				_paint(base, x, y, DITCH_WATER_DARK if offset.y < -0.35 else DITCH_WATER)  # In the bank's shade.
+			elif d <= 1.12:
+				var stone := STONE_LIGHT if offset.y < 0.0 else STONE
+				if rng.randf() < 0.25:
+					stone = STONE_DARK
+				_paint(base, x, y, stone)
+	_paint(base, roundi(center.x) + 1, roundi(center.y), FOAM)  # The light on the water,
+	_paint(base, roundi(center.x) - 2, roundi(center.y) + 1, GOLD)  # and gold under it.
+	if variant % 2 == 0:
+		# A stone basin on a step at its head, for drawing the water.
+		_line(base, Vector2i(6, 12), Vector2i(9, 12), STONE_LIGHT)
+		_line(base, Vector2i(6, 13), Vector2i(9, 13), STONE)
+		_paint(base, 7, 12, WELL_WATER)
+		_paint(base, 8, 12, WELL_WATER)
+	else:
+		# A carved post at its head, painted.
+		for y in range(8, 15):
+			_paint(base, 8, y, TRUNK_LIGHT if y % 3 != 0 else TRUNK_DARK)
+		_paint(base, 9, 9, OCHRE_PAINT)
+		_paint(base, 7, 11, OCHRE_PAINT)
+
+
+## Carved poles: tall posts carved in bands and painted, each topped with a head (a face,
+## horns, a wolf's ears, a horse's head: _pole_head), two or three of them in a row.
+@warning_ignore("integer_division")
+func _carved_poles(base: Image, rng: RandomNumberGenerator, variant: int) -> void:
+	var poles := [[4, 6], [8, 3], [12, 7]] if variant % 2 == 0 else [[5, 4], [11, 5]]
+	for k in poles.size():
+		var x: int = poles[k][0]
+		var top: int = poles[k][1] + variant / 2
+		_shadow(base, Vector2i(x + 1, 21), 2.0, 0.8, 0.22)
+		for y in range(top, 21):
+			_paint(base, x, y, TRUNK_LIGHT if (y - top) % 4 != 3 else TRUNK_DARK)
+			_paint(base, x + 1, y, TRUNK if (y - top) % 4 != 3 else TRUNK_DARK)
+		for y in range(top + 3, 20, 4):
+			_paint(base, x + (y / 4) % 2, y, OCHRE_PAINT)  # Painted bands.
+		_pole_head(base, x, top, (k + variant) % 4)
+	_paint(base, 2, 21, STONE)  # Stones packed round their feet.
+	_paint(base, 14, 21, STONE_LIGHT)
+
+
+## The head carved on top of a pole whose top is at (x, top), two pixels wide: a face, horns,
+## a wolf's ears, or a horse's head, by `kind`.
+func _pole_head(base: Image, x: int, top: int, kind: int) -> void:
+	match kind:
+		0:
+			_paint(base, x, top + 1, CHAR)  # Eyes.
+			_paint(base, x + 1, top + 1, CHAR)
+			_line(base, Vector2i(x - 1, top), Vector2i(x + 2, top), TRUNK_DARK)
+		1:
+			_paint(base, x - 1, top - 1, STONE_LIGHT)  # Horns.
+			_paint(base, x - 1, top - 2, STONE_LIGHT)
+			_paint(base, x + 2, top - 1, STONE_LIGHT)
+			_paint(base, x + 2, top - 2, STONE_LIGHT)
+		2:
+			_paint(base, x, top - 1, TRUNK_DARK)  # Ears.
+			_paint(base, x + 1, top - 1, TRUNK_DARK)
+			_paint(base, x, top + 1, OCHRE_PAINT)
+		_:
+			_line(base, Vector2i(x + 1, top - 2), Vector2i(x + 3, top - 1), TRUNK)  # A horse's head.
+			_paint(base, x + 3, top, TRUNK_DARK)
+			_paint(base, x + 1, top - 2, TRUNK_DARK)
+
+
+## A cairn: a heap of stones piled to a point, a tall stone set on top, and cloths tied to a
+## cord strung down from it, bright against the grey.
+@warning_ignore("integer_division")
+func _cairn(base: Image, rng: RandomNumberGenerator, variant: int) -> void:
+	var foot := 21
+	var high := 9 + variant % 2 * 2
+	var half := 5.5 - (variant / 2) * 0.5
+	_shadow(base, Vector2i(9, foot), half + 1.5, 1.4, 0.25)
+	for y in range(foot - high, foot + 1):
+		var reach := half * float(y - (foot - high) + 1) / float(high + 1)
+		for x in range(_from(8.0, reach), _to(8.0, reach) + 1):
+			# Rounded stones in courses, dark between them, lit on the left.
+			var row := (foot - y) / 2
+			var joint := (x + row * 2) % 3 == 0 or (foot - y) % 2 == 1 and _noise(x, y) < 0.4
+			var color := STONE_DARK if joint else (STONE_LIGHT if x < 8 else STONE)
+			if rng.randf() < 0.08:
+				color = Color8(132, 146, 104)  # Lichen.
+			_paint(base, x, y, color)
+	var top := foot - high - 1
+	_line(base, Vector2i(7, top - 3), Vector2i(7, top), STONE_LIGHT)  # The standing stone on top.
+	_line(base, Vector2i(8, top - 2), Vector2i(8, top), STONE)
+	for k in 4:  # Cloths on a cord from its top.
+		var x := 9 + k
+		var y := top + k
+		_paint(base, x, y, [BANNER, DYES[0], DYES[2], FOAM][(k + variant) % 4])
+
+
+## A fire altar: a block of stone on two steps, a bowl of fire burning on it, its flames
+## flickering (four frames, as a camp's fire), and a disc of the sun raised on a post behind.
+func _altar(base: Image, frame: int) -> void:
+	_shadow(base, Vector2i(8, 21), 6.0, 1.4, 0.25)
+	_line(base, Vector2i(2, 21), Vector2i(13, 21), STONE_DARK)  # The steps.
+	_line(base, Vector2i(3, 20), Vector2i(12, 20), STONE)
+	for y in range(15, 20):
+		for x in range(4, 12):
+			_paint(base, x, y, STONE_LIGHT if x < 7 else (STONE if x < 10 else STONE_DARK))
+	_line(base, Vector2i(4, 17), Vector2i(11, 17), OCHRE_PAINT)  # A painted band round it.
+	# The sun's disc on its post, behind.
+	_line(base, Vector2i(12, 6), Vector2i(12, 14), TRUNK_DARK)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			_paint(base, 12 + dx, 4 + dy, GOLD if dx + dy < 1 else GOLD_DARK)
+	# The bowl, and its fire.
+	_line(base, Vector2i(5, 14), Vector2i(10, 14), CHAR)
+	_line(base, Vector2i(6, 13), Vector2i(9, 13), STONE_DARK)
+	_paint(base, 7, 13, EMBER)
+	var heights: Array = [[4, 6, 3], [5, 4, 5], [3, 6, 4], [5, 5, 3]][frame]
+	for k in 3:
+		var x := 6 + k
+		for h in heights[k]:
+			var y: int = 12 - h
+			var color: Color = FLAME[0] if h < 2 else (FLAME[1] if h < heights[k] - 1 else FLAME[2])
+			_paint(base, x + (1 if h > 2 and (frame + k) % 2 == 0 else 0), y, color)
 
 
 # --- Trees and bushes: they stand up out of their tile -----------------------------------
@@ -1480,8 +1718,13 @@ func _watermill(base: Image, frame: int) -> void:
 		for x in range(0 + (4 - row) / 2, 11 - (4 - row) / 2):
 			_paint(base, x, y, THATCH if y < foot - 9 else THATCH_SHADE)
 	_line(base, Vector2i(2, foot - 12), Vector2i(8, foot - 12), THATCH_DARK)
-	# The wheel: a rim, four spokes turning, and paddles round it.
-	var hub := Vector2(12.0, foot - 4.0)
+	_mill_wheel(base, Vector2(12.0, foot - 4.0), frame)
+	_churned(base, 9, foot + 1, frame)
+
+
+## A mill's wheel turning at `hub`: a rim, four spokes, and paddles round it, turned a little
+## further in each of four frames.
+func _mill_wheel(base: Image, hub: Vector2, frame: int) -> void:
 	for step in 28:
 		var at := hub + Vector2.from_angle(step * TAU / 28.0) * 3.5
 		_paint(base, roundi(at.x), roundi(at.y), TIMBER_DARK)
@@ -1493,9 +1736,209 @@ func _watermill(base: Image, frame: int) -> void:
 		var paddle := hub + Vector2.from_angle(angle) * 4.6
 		_paint(base, roundi(paddle.x), roundi(paddle.y), TIMBER_DARK)
 	_paint(base, roundi(hub.x), roundi(hub.y), CHAR)
-	for x in range(9, 16):
+
+
+## The water churned white under a mill's wheel, from x `from` to the cell's edge at y.
+func _churned(base: Image, from: int, y: int, frame: int) -> void:
+	for x in range(from, 16):
 		if (x + frame) % 3 != 0:
-			_paint(base, x, foot + 1, FOAM)  # The water churned white.
+			_paint(base, x, y, FOAM)
+
+
+## A brickworks: a bottle kiln of brick, its fire glowing at its mouth and smoke curling from
+## its neck, stacks of new bricks beside it and roof tiles drying in rows; in each of four
+## frames the smoke has drifted on.
+@warning_ignore("integer_division")
+func _brickworks(base: Image, frame: int) -> void:
+	var foot := 21
+	_shadow(base, Vector2i(8, foot), 7.5, 1.5, 0.25)
+	# The kiln: a broad drum that narrows to a neck.
+	for y in range(foot - 13, foot + 1):
+		var up := float(foot - y)
+		var half := 4.0 if up < 7.0 else maxf(4.0 - (up - 7.0) * 0.5, 1.5)
+		for x in range(_from(5.0, half), _to(5.0, half) + 1):
+			var color := TILE_ROOF if x + 0.5 < 5.0 - half * 0.2 else TILE_ROOF_SHADE
+			if y % 2 == 0 and (x + y / 2) % 3 == 0:
+				color = TILE_ROOF_DARK  # The courses of brick.
+			_paint(base, x, y, color)
+	for x in range(4, 7):
+		_paint(base, x, foot - 13, TILE_ROOF_DARK)  # The neck's rim.
+	_door(base, 4, foot, 3, 2, CHAR, true)
+	_paint(base, 4, foot, FLAME[1])
+	_paint(base, 5, foot, EMBER)
+	_paint(base, 5, foot - 1, FLAME[0])
+	# Bricks stacked to dry: two piles, mortar-pale gaps between the courses.
+	for pile: int in [10, 13]:
+		for y in range(foot - 4, foot + 1):
+			for x in range(pile, pile + 3):
+				_paint(base, x, y, DAUB_SHADE if y % 2 == 0 and x == pile + (y / 2) % 2 \
+						else (TILE_ROOF if x < pile + 2 else TILE_ROOF_SHADE))
+	# Tiles drying in a row in front.
+	for x in range(9, 16, 2):
+		_paint(base, x, foot + 2, TILE_ROOF)
+		_paint(base, x + 1, foot + 2, TILE_ROOF_DARK)
+	for k in 8:
+		var y := foot - 14 - k
+		var x := 5 + roundi(sin((k + frame * 2.0) * 0.8) * minf(k * 0.4, 1.6))
+		var alpha := clampf(0.8 - k * 0.09, 0.1, 1.0)
+		_paint(base, x, y, Color(SMOKE, alpha))
+		if k >= 3:
+			_paint(base, x + 1, y, Color(SMOKE, alpha * 0.6))
+
+
+## An oil press: an open shed of timber under thatch, a press beam inside lowered on its post
+## and weighted with a stone, a stone basin below it gleaming with oil, and jars of oil set by
+## it (mirrored by variant).
+func _oil_press(base: Image, rng: RandomNumberGenerator, variant: int) -> void:
+	var flip := variant % 2 == 1
+	var foot := 21
+	_shadow(base, Vector2i(8, foot), 7.5, 1.5, 0.25)
+	var image := Image.create_empty(CELL.x, CELL.y, false, Image.FORMAT_RGBA8)
+	for x: int in [1, 10]:
+		_line(image, Vector2i(x, foot - 8), Vector2i(x, foot), TIMBER_DARK if x == 10 else TIMBER)  # Posts.
+	for y in range(foot - 12, foot - 8):
+		var inset := foot - 9 - y
+		for x in range(inset - 1, 13 - inset):
+			_paint(image, x, y, THATCH_DARK if y == foot - 9 else (THATCH if x < 6 else THATCH_SHADE))
+	_line(image, Vector2i(3, foot - 6), Vector2i(3, foot), TIMBER_DARK)  # The press's post,
+	_line(image, Vector2i(2, foot - 5), Vector2i(12, foot - 3), TIMBER)  # its beam,
+	_paint(image, 12, foot - 2, STONE)  # and the stone weighting it.
+	_paint(image, 13, foot - 2, STONE_DARK)
+	_paint(image, 12, foot - 1, STONE_DARK)
+	_paint(image, 13, foot - 1, STONE_DARK)
+	for x in range(4, 9):
+		_paint(image, x, foot, STONE if x > 4 else STONE_LIGHT)  # The basin,
+		if x > 4 and x < 8:
+			_paint(image, x, foot - 1, GOLD_DARK)  # the oil in it.
+	_paint(image, 6, foot - 2, CRATE_LIGHT)  # The fruit being pressed.
+	_paint(image, 7, foot - 2, CRATE)
+	for jar in 2 + rng.randi_range(0, 1):
+		var x: int = [9, 11, 14][jar]
+		var y := foot + 1 if jar == 2 else foot + 2
+		_line(image, Vector2i(x, y - 3), Vector2i(x, y), OCHRE_PAINT)  # A jar, its neck dark.
+		_paint(image, x, y - 4, CHAR)
+		_paint(image, x + 1, y - 2, OCHRE_PAINT.darkened(0.25))
+		_paint(image, x + 1, y - 1, OCHRE_PAINT.darkened(0.25))
+	if flip:
+		image.flip_x()
+	base.blend_rect(image, Rect2i(Vector2i.ZERO, CELL), Vector2i.ZERO)
+
+
+## A sawmill: a mill house of planks under shingles by the stream, its wheel turning, a saw
+## blade in its frame at the open end rising and falling, logs waiting before it and sawn
+## planks stacked beside them; in each of four frames the wheel has turned on and the saw has
+## moved.
+func _sawmill(base: Image, frame: int) -> void:
+	var foot := 21
+	_shadow(base, Vector2i(7, foot), 6.5, 1.4, 0.25)
+	_wall(base, 1, 9, foot - 7, foot, Walling.PLANKS)
+	_side_roof(base, 0, 10, foot - 12, foot - 7, Roofing.SHINGLES, false, 2)
+	_line(base, Vector2i(6, foot - 6), Vector2i(6, foot), TIMBER_DARK)  # The saw's frame, in the open end,
+	_line(base, Vector2i(8, foot - 6), Vector2i(8, foot), TIMBER_DARK)
+	var blade: int = foot - 5 + [0, 1, 2, 1][frame]
+	for y in range(foot - 6, foot + 1):
+		_paint(base, 7, y, STEEL if y >= blade and y <= blade + 3 else CHAR)  # and its blade.
+	for k in 3:
+		_line(base, Vector2i(0, foot + 1 - k), Vector2i(4, foot + 1 - k), TRUNK if k % 2 == 0 else TRUNK_LIGHT)  # Logs,
+		_paint(base, 0, foot + 1 - k, TRUNK_DARK)
+	_line(base, Vector2i(2, foot + 2), Vector2i(7, foot + 2), TRUNK_LIGHT)  # and sawn planks.
+	_paint(base, 8, foot + 1, CRATE_LIGHT)  # Sawdust.
+	_mill_wheel(base, Vector2(12.0, foot - 4.0), frame)
+	_churned(base, 9, foot + 1, frame)
+
+
+## A fulling mill: a mill house of stone under thatch by the stream, its wheel turning (it
+## drives the hammers that pound the cloth), and cloth stretched to dry on a tenter frame
+## before it; in each of four frames the wheel has turned on.
+@warning_ignore("integer_division")
+func _fulling_mill(base: Image, frame: int) -> void:
+	var foot := 21
+	_shadow(base, Vector2i(7, foot), 6.5, 1.4, 0.25)
+	for y in range(foot - 7, foot + 1):
+		for x in range(3, 10):
+			var color := STONE_LIGHT if x < 5 else (STONE if x < 8 else STONE_DARK)
+			if (y - foot) % 3 == 0 or (x + (y / 3) * 2) % 4 == 0:
+				color = color.darkened(0.12)  # Courses and joints.
+			_paint(base, x, y, color)
+	_door(base, 5, foot, 3, 2, TIMBER_DARK)
+	for y in range(foot - 12, foot - 7):
+		var row := y - (foot - 12)
+		for x in range(2 + (4 - row) / 2, 11 - (4 - row) / 2):
+			_paint(base, x, y, THATCH if y < foot - 9 else THATCH_SHADE)
+	# The tenter frame: two posts, rails, and cloth stretched between them.
+	_line(base, Vector2i(0, foot - 6), Vector2i(0, foot + 1), TIMBER_DARK)
+	_line(base, Vector2i(3, foot - 5), Vector2i(3, foot + 2), TIMBER_DARK)
+	for y in range(foot - 5, foot + 1):
+		for x in range(1, 3):
+			_paint(base, x, y, DYES[0] if y < foot - 2 else WAX)
+	_mill_wheel(base, Vector2(12.0, foot - 4.0), frame)
+	_churned(base, 9, foot + 1, frame)
+
+
+## A hammer mill: a forge of stone by the stream, its chimney smoking and its hearth aglow,
+## its wheel turning the shaft that lifts the hammer; the hammer's helve out at its side rises
+## and falls on the anvil in each of four frames.
+@warning_ignore("integer_division")
+func _hammer_mill(base: Image, frame: int) -> void:
+	var foot := 21
+	_shadow(base, Vector2i(7, foot), 6.5, 1.4, 0.25)
+	_wall(base, 3, 9, foot - 7, foot, Walling.STONE)
+	_side_roof(base, 2, 10, foot - 11, foot - 7, Roofing.SLATE, false, 2)
+	_wall(base, 4, 5, foot - 14, foot - 10, Walling.STONE)  # The chimney,
+	_paint(base, 4, foot - 15, Color(SMOKE, 0.7))  # smoking.
+	_paint(base, 5, foot - 17, Color(SMOKE, 0.45))
+	_door(base, 6, foot, 3, 2, CHAR)
+	_paint(base, 6, foot, FLAME[1])  # The hearth, through the door.
+	_paint(base, 7, foot, EMBER)
+	# The hammer: its helve pivoting on a post, its head over the anvil.
+	_line(base, Vector2i(2, foot - 4), Vector2i(2, foot), TIMBER_DARK)
+	var lift: int = [0, 1, 2, 1][frame]
+	_line(base, Vector2i(3, foot - 4), Vector2i(0, foot - 3 - lift), TIMBER)
+	_paint(base, 0, foot - 2 - lift, IRON)
+	_paint(base, 1, foot - 2 - lift, IRON)
+	_line(base, Vector2i(0, foot + 1), Vector2i(2, foot + 1), IRON)  # The anvil.
+	_mill_wheel(base, Vector2(12.0, foot - 4.0), frame)
+	_churned(base, 9, foot + 1, frame)
+
+
+## A horse mill: a round mill house of daub under a cone of thatch, and beside it a horse
+## walking its track round the post that turns the millstones, harnessed to the sweep; in
+## each of four frames the horse has gone a quarter of the way round (behind the house when
+## it's round the back).
+func _horse_mill(base: Image, frame: int) -> void:
+	var foot := 20
+	_shadow(base, Vector2i(8, foot + 1), 7.5, 2.0, 0.25)
+	var post := Vector2(11.5, foot - 0.5)
+	for step in 32:
+		var at := post + Vector2(cos(step * TAU / 32.0) * 3.5, sin(step * TAU / 32.0) * 1.5)
+		_paint(base, roundi(at.x), roundi(at.y + 1.0), TURF_EARTH)  # The track, worn bare.
+	var angle := frame * PI / 2.0 + PI / 4.0
+	var behind := sin(angle) < 0.0
+	if behind:
+		_harnessed(base, post, angle)
+	_wall(base, 1, 8, foot - 7, foot, Walling.DAUB, true)
+	_cone(base, 4.5, foot - 15, foot - 7, 5.0, Roofing.STRAW, false, 0.9)
+	_door(base, 4, foot, 3, 2, TIMBER_DARK)
+	_line(base, Vector2i(post.floor()), Vector2i(roundi(post.x - 0.5), roundi(post.y) - 3), TIMBER_DARK)  # The post.
+	if not behind:
+		_harnessed(base, post, angle)
+
+
+## A horse mill's sweep from its post at `post` out to its horse, a grey, at `angle` round its
+## track, facing the way it walks (right along the front, left round the back).
+func _harnessed(base: Image, post: Vector2, angle: float) -> void:
+	var horse := post + Vector2(cos(angle) * 3.5, sin(angle) * 1.5)
+	_line(base, Vector2i(roundi(post.x - 0.5), roundi(post.y) - 2), Vector2i(horse.round()) + Vector2i(0, -1), TIMBER)
+	var hx := roundi(horse.x)
+	var hy := roundi(horse.y)
+	var facing := 1 if sin(angle) > 0.0 else -1
+	for dx in range(-1, 2):
+		_paint(base, hx + dx, hy, STONE_LIGHT)  # Its body,
+	_paint(base, hx - 1, hy + 1, STONE_DARK)  # legs,
+	_paint(base, hx + 1, hy + 1, STONE_DARK)
+	_paint(base, hx + facing, hy - 1, STONE)  # head,
+	_paint(base, hx + facing * 2, hy - 1, STONE)
+	_paint(base, hx - facing * 2, hy, STONE_DARK)  # and tail.
 
 
 ## A windmill: a post mill, its timber body on a stout post above a trestle, under a pitched
@@ -3565,17 +4008,881 @@ func _mud_tower(base: Image, variant: int, left: int, right: int, top: int, ston
 	_note(Plan.BOX, left, right, 21, top - 1, Walling.STONE if stone_foot else Walling.MUD)
 
 
+# --- Temples grown great, and their modules ----------------------------------------------------
+
+## A great temple, a priests' house or a temple's tower (TEMPLE_LABELS), in a people's style
+## (`form`) and its region's way, its parts noted for its ruin.
+func _temple_complex(label: String, form: int, region: int, variant: int, base: Image) -> void:
+	match label:
+		"great_temple":
+			_great_temple(form, region, variant, base)
+		"priests_house":
+			_priests_house(form, region, variant, base)
+		_:
+			_temple_tower(form, region, variant, base)
+
+
+## A temple rebuilt as a great temple, filling its tile and rising high over the roofs round it,
+## gilded at its top: for roundhouse builders a great dome on a ring of columns (two drums
+## under two steep roofs in the mountains, a dome between half-domes in the desert); for
+## longhouse builders a long hall between two towers; for courtyard builders a temple of
+## columns under a pediment (behind two great pylons in the desert); for tall-house builders a
+## temple of four roofs, one above another (a stepped mound in the desert).
+@warning_ignore("integer_division")
+func _great_temple(form: int, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var roofing := Roofing.SHINGLES if alpine else (Roofing.SLATE if form == Form.LONG else Roofing.TILES)
+	match form:
+		Form.ROUND:
+			if desert:
+				# A great dome of red tiles on a plastered drum banded with ochre, half-domes over
+				# its two wings, a lantern and a gilded finial on top.
+				_shadow(base, Vector2i(8, 22), 8.0, 1.6, 0.32)
+				_steps(base, 0, 15, 22, 2)
+				_wall(base, 0, 15, 15, 20, Walling.PLASTER)
+				_dome(base, 2.0, 15, 2.0, 3.0, Roofing.TILES, true)
+				_dome(base, 14.0, 15, 2.0, 3.0, Roofing.TILES, true)
+				_wall(base, 3, 12, 11, 20, Walling.PLASTER, true)
+				for x in range(3, 13):
+					_paint(base, x, 13, OCHRE_PAINT if x % 2 == 0 else DAUB_SHADE)
+				_dome(base, 8.0, 11, 5.5, 6.5, Roofing.TILES, true)
+				_wall(base, 7, 8, 3, 4, Walling.PLASTER)
+				_line(base, Vector2i(7, 2), Vector2i(8, 2), GOLD_DARK)
+				_paint(base, 7 + variant, 1, GOLD)
+				_door(base, 6, 20, 4, 4, CHAR, true)
+				_note(Plan.ROUND, 3, 12, 21, 11, Walling.PLASTER, true)
+				_note(Plan.BOX, 0, 15, 21, 15, Walling.PLASTER)
+			elif alpine:
+				# A tall round temple of stone: two drums, one above the other, each under a steep
+				# cone of shingles, narrow windows round them, a gilded finial on top.
+				_shadow(base, Vector2i(8, 22), 8.0, 1.6, 0.32)
+				_steps(base, 0, 15, 22, 1)
+				_wall(base, 1, 14, 14, 21, Walling.STONE, true)
+				for x: int in [4, 11]:
+					_line(base, Vector2i(x, 16), Vector2i(x, 17), CHAR)
+				_door(base, 7, 21, 4, 2, TIMBER_DARK, true)
+				_cone(base, 8.0, 4, 13, 8.0, roofing, true, 1.0, 9)
+				_wall(base, 4, 11, 6, 9, Walling.STONE, true)
+				_line(base, Vector2i(6, 7), Vector2i(6, 8), CHAR)
+				_line(base, Vector2i(9, 7), Vector2i(9, 8), CHAR)
+				_cone(base, 8.0, 1, 6, 5.0, roofing, true)
+				_line(base, Vector2i(7, 0), Vector2i(8, 0), GOLD if variant == 0 else GOLD_DARK)
+				_note(Plan.ROUND, 1, 14, 21, 13, Walling.STONE, true)
+			else:
+				# A great dome of tiles on a ring of columns, a lantern on its top, gilded;
+				# stepped all round, its dim inside seen between the columns.
+				_shadow(base, Vector2i(8, 22), 8.0, 1.6, 0.32)
+				_steps(base, 0, 15, 22, 3)
+				for y in range(13, 20):
+					for x in range(1, 15):
+						_paint(base, x, y, STONE_DARK.darkened(0.25))
+				for x: int in [1, 3, 5, 10, 12, 14]:
+					_line(base, Vector2i(x, 13), Vector2i(x, 19), STONE_LIGHT if x < 8 else STONE)
+				_door(base, 7, 19, 4, 2, GOLD_DARK)
+				_line(base, Vector2i(0, 12), Vector2i(15, 12), STONE_LIGHT)
+				_line(base, Vector2i(1, 11), Vector2i(14, 11), STONE)
+				_wall(base, 2, 13, 9, 10, Walling.STONE)
+				_dome(base, 8.0, 9, 6.0, 6.0, Roofing.TILES, true)
+				if variant == 1:
+					_line(base, Vector2i(3, 9), Vector2i(12, 9), GOLD_DARK)  # A gilded band round its foot.
+				_wall(base, 7, 8, 1, 2, Walling.STONE)
+				_line(base, Vector2i(7, 0), Vector2i(8, 0), GOLD)
+				_note(Plan.ROUND, 1, 14, 21, 9, Walling.STONE, true)
+		Form.LONG:
+			# A long hall between two towers at its ends, a great arched door in its middle and
+			# tall windows; spires on the towers (domes over parapets in the desert), gilded.
+			var hall := Walling.PLASTER if desert else Walling.STONE
+			_shadow(base, Vector2i(8, 22), 8.5, 1.6, 0.32)
+			_steps(base, 0, 15, 22, 1)
+			_wall(base, 3, 12, 14, 21, hall)
+			var ridge := 7 if alpine else 9
+			if desert:
+				_flat_roof(base, 3, 12, 13, true, false)
+			else:
+				_side_roof(base, 3, 12, ridge, 13, roofing, true, 1)
+			for x: int in [5, 10]:
+				_line(base, Vector2i(x, 15), Vector2i(x, 17), CHAR)
+			_door(base, 6, 21, 5, 4, CHAR, true)
+			_paint(base, 7, 15, GOLD_DARK)  # Its round window.
+			_paint(base, 8, 15, GOLD_DARK)
+			var top := 6 if desert else 5
+			for left: int in [0, 12]:
+				_wall(base, left, left + 3, top, 21, hall)
+				_line(base, Vector2i(left + 1, top + 2), Vector2i(left + 1, top + 3), CHAR)
+				_line(base, Vector2i(left + 2, top + 2), Vector2i(left + 2, top + 3), CHAR)
+				_line(base, Vector2i(left + 1, top + 8), Vector2i(left + 1, top + 9), CHAR)
+				if desert:
+					_flat_roof(base, left, left + 3, top - 1, true, false)
+					_dome(base, left + 2.0, top - 1, 1.5, 2.0, Roofing.TILES, true)
+					_paint(base, left + 1 + variant, top - 4, GOLD)
+				else:
+					_cone(base, left + 2.0, 1, top - 1, 2.5, roofing, true, 0.8 if variant == 1 else 1.0)
+					_paint(base, left + 1 + (1 if left > 8 else 0), 0, GOLD)
+			if variant == 1 and not desert:
+				_line(base, Vector2i(7, ridge - 4), Vector2i(7, ridge - 1), GOLD_DARK)  # A gilded spirelet on its ridge.
+				_line(base, Vector2i(8, ridge - 3), Vector2i(8, ridge - 1), GOLD)
+			_note(Plan.BOX, 3, 12, 21, 13, hall, not desert)
+			_note(Plan.BOX, 0, 3, 21, top - 1, hall, not desert)
+			_note(Plan.BOX, 12, 15, 21, top - 1, hall, not desert)
+		Form.COURT:
+			if desert:
+				# Two great pylons either side of a tall gate, sloping in as they rise, painted in
+				# bands, a gilded disc over the gate, banners flying from their tops.
+				_shadow(base, Vector2i(8, 22), 8.5, 1.6, 0.32)
+				_steps(base, 0, 15, 22, 1)
+				for y in range(5, 22):
+					var inset := (21 - y) / 6
+					for x in range(inset, 7):
+						_paint(base, x, y, _wall_px(Walling.MUD, x, y, true))
+					for x in range(9, 16 - inset):
+						_paint(base, x, y, _wall_px(Walling.MUD, x, y, false))
+				_flat_roof(base, 2, 6, 5, false, false)
+				_flat_roof(base, 9, 13, 5, false, false)
+				for x in range(0, 16):
+					if x < 7 or x > 8:
+						_paint(base, x, 9, OCHRE_PAINT if x % 2 == 0 else DAUB_SHADE)
+						_paint(base, x, 15, OCHRE_PAINT if x % 2 == 1 else DAUB_SHADE)
+				_door(base, 7, 21, 10)
+				_line(base, Vector2i(6, 11), Vector2i(9, 11), THATCH_SHADE)
+				_paint(base, 7, 10, GOLD)
+				_paint(base, 8, 10, GOLD_DARK)
+				for x: int in [3, 12]:
+					_line(base, Vector2i(x, 0), Vector2i(x, 3), TIMBER_DARK)
+					_paint(base, x + 1, 0, BANNER if variant == 0 else GOLD_DARK)
+					_paint(base, x + 1, 1, BANNER_SHADE if variant == 0 else GOLD_DARK)
+				_note(Plan.MOUND, 0, 6, 21, 5, Walling.MUD)
+				_note(Plan.MOUND, 9, 15, 21, 5, Walling.MUD)
+			else:
+				# A temple of columns on a stepped base, a painted frieze over them, under a
+				# pediment roofed with tiles (steep, of slate, in the mountains), gilded at its
+				# peak and corners, a gilded disc in its gable.
+				_shadow(base, Vector2i(8, 22), 8.5, 1.6, 0.32)
+				_steps(base, 0, 15, 22, 3)
+				for y in range(12, 20):
+					for x in range(1, 15):
+						_paint(base, x, y, STONE_DARK.darkened(0.25))
+				for x: int in [1, 3, 5, 10, 12, 14]:
+					_line(base, Vector2i(x, 12), Vector2i(x, 19), STONE_LIGHT if x < 8 else STONE)
+				_door(base, 7, 19, 4, 2, GOLD_DARK)
+				_line(base, Vector2i(0, 11), Vector2i(15, 11), STONE_LIGHT)
+				for x in range(0, 16):
+					_paint(base, x, 10, OCHRE_PAINT if x % 2 == 0 else STONE)
+				var apex := 2 if alpine else 4
+				_gable_end(base, 8.0, apex, 9, 8.0, Walling.STONE, Roofing.SLATE if alpine else Roofing.TILES, true)
+				_paint(base, 7, 7 if alpine else 8, GOLD)
+				_paint(base, 8, 7 if alpine else 8, GOLD_DARK)
+				_paint(base, 7, apex - 1, GOLD)
+				_paint(base, 8, apex - 1, GOLD)
+				if variant == 1:
+					_paint(base, 0, 8, GOLD)
+					_paint(base, 15, 8, GOLD)
+				_note(Plan.BOX, 1, 14, 21, 9, Walling.STONE, true)
+		_:
+			if desert:
+				# A stepped mound of mud brick, four stages each narrower, painted along their
+				# edges, a stair up its middle to a small domed shrine on top, gilded.
+				_shadow(base, Vector2i(8, 22), 8.5, 1.6, 0.32)
+				var stages := [Vector3i(0, 15, 18), Vector3i(2, 13, 14), Vector3i(4, 11, 10), Vector3i(6, 9, 6)]
+				for k in stages.size():
+					var stage: Vector3i = stages[k]
+					_wall(base, stage.x, stage.y, stage.z, stage.z + 3 + (1 if k == 0 else 0), Walling.MUD)
+					for x in range(stage.x, stage.y + 1):
+						_paint(base, x, stage.z, OCHRE_PAINT if x % 2 == k % 2 else THATCH)
+				for y in range(7, 22):
+					_paint(base, 7, y, THATCH if y % 2 == 0 else DAUB_SHADE)  # The stair.
+					_paint(base, 8, y, THATCH_SHADE if y % 2 == 0 else DAUB_SHADE)
+				_dome(base, 8.0, 5, 2.5, 2.5, Roofing.TILES, true)
+				_paint(base, 7 + variant, 1, GOLD)
+				_paint(base, 7 + variant, 2, GOLD_DARK)
+				_note(Plan.MOUND, 0, 15, 21, 6, Walling.MUD)
+			else:
+				# A temple of four roofs, one above another, each smaller, on a storey of stone;
+				# its doorway's posts painted, a gilded spire on top.
+				var storeys := Walling.STAVES if alpine else Walling.STONE
+				_shadow(base, Vector2i(8, 22), 8.0, 1.6, 0.32)
+				_steps(base, 0, 15, 22, 1)
+				_wall(base, 2, 13, 17, 21, Walling.STONE)
+				_door(base, 7, 21, 4, 2, CHAR, true)
+				_line(base, Vector2i(6, 18), Vector2i(6, 21), OCHRE_PAINT)
+				_line(base, Vector2i(9, 18), Vector2i(9, 21), OCHRE_PAINT)
+				var halves := [8.0, 6.5, 5.0, 3.5]
+				for k in 4:
+					var eave: int = 16 - k * 4
+					var half: float = halves[k]
+					if k < 3:
+						_cone(base, 8.0, eave - 6, eave, half, roofing, not alpine, 1.0, eave - 2)
+					else:
+						_cone(base, 8.0, 1, eave, half, roofing, not alpine)
+					if k > 0:
+						var reach := roundi(halves[k - 1] - 3.0)
+						_wall(base, 8 - reach, 7 + reach, eave + 1, eave + 1, storeys)
+				_line(base, Vector2i(7, 0), Vector2i(8, 0), GOLD if variant == 0 else GOLD_DARK)
+				_note(Plan.BOX, 2, 13, 21, 16, Walling.STONE)
+
+
+## A temple's priests' house (Modules.Kind.PRIESTS_HOUSE): a modest house in its people's
+## style, a sign of their faith on it, and the priests' herb garden fenced beside it; for
+## courtyard builders, a house round a cloister, its arcade along the yard's front.
+@warning_ignore("integer_division")
+func _priests_house(form: int, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var right := variant == 1  # The garden to the left, the house to the right.
+	var house := Vector2i(5, 15) if right else Vector2i(0, 10)
+	var garden := Vector2i(0, 4) if right else Vector2i(11, 15)
+	match form:
+		Form.ROUND:
+			# A round house, its drum of stone (of mud in the desert, under a dome), under a cone
+			# of thatch (of shingles in the mountains), the faith's sign on top.
+			var walling := Walling.MUD if desert else (Walling.FIELDSTONE if alpine else Walling.STONE)
+			var center := (house.x + house.y + 1) / 2.0
+			_shadow(base, Vector2i(roundi(center), 21), 6.0, 1.5, 0.26)
+			_wall(base, house.x + 1, house.y - 1, 15, 21, walling, true)
+			_door(base, roundi(center) - 1, 21, 3, 2, TIMBER_DARK)
+			if desert:
+				_dome(base, center, 15, 4.5, 5.0, Roofing.MUD, false, true)
+				_spirit(base, roundi(center) - 1, 9, variant + 1)
+			else:
+				_cone(base, center, 6, 15, 5.5, Roofing.SHINGLES if alpine else Roofing.STRAW)
+				_spirit(base, roundi(center) - 1, 5, variant + 1)
+			_note(Plan.ROUND, house.x + 1, house.y - 1, 21, 15, walling)
+		Form.LONG:
+			# A long house of two storeys, timber over stone (all of mud in the desert, its roof
+			# flat), a bell hung in a little turret on its roof.
+			var lower := Walling.MUD if desert else Walling.STONE
+			_shadow(base, Vector2i(house.x + 5, 21), 6.5, 1.5, 0.26)
+			_wall(base, house.x, house.y, 17, 21, lower)
+			_wall(base, house.x, house.y, 13, 16, Walling.MUD if desert else Walling.FRAME)
+			_door(base, house.x + 4, 21, 3, 2, TIMBER_DARK)
+			_paint(base, house.x + 2, 15, CHAR)
+			_paint(base, house.x + 8, 15, CHAR)
+			var bell := house.x + 5
+			if desert:
+				_flat_roof(base, house.x, house.y, 12, true, false)
+				_line(base, Vector2i(bell - 1, 8), Vector2i(bell - 1, 10), DAUB_SHADE)
+				_line(base, Vector2i(bell + 1, 8), Vector2i(bell + 1, 10), DAUB_SHADE)
+				_line(base, Vector2i(bell - 1, 7), Vector2i(bell + 1, 7), DAUB)
+			else:
+				_side_roof(base, house.x, house.y, 9 if alpine else 10, 12, Roofing.SHINGLES if alpine else Roofing.TURF,
+						false, 2)
+				_line(base, Vector2i(bell - 1, 6), Vector2i(bell - 1, 8), TIMBER_DARK)
+				_line(base, Vector2i(bell + 1, 6), Vector2i(bell + 1, 8), TIMBER_DARK)
+				_line(base, Vector2i(bell - 2, 5), Vector2i(bell + 2, 5), TIMBER_DARK)
+				_paint(base, bell, 4, TIMBER_DARK)
+			_paint(base, bell, 8 if desert else 7, GOLD_DARK)  # The bell.
+			_note(Plan.BOX, house.x, house.y, 21, 12, lower)
+		Form.COURT:
+			# A house round a cloister: the arcade along the front of its yard, columns and
+			# arches, and the house behind under its roof (flat in the desert, steep and of
+			# slate in the mountains), a bell hung in the cote on its gable.
+			var walls := Walling.MUD if desert else Walling.PLASTER
+			_shadow(base, Vector2i(8, 21), 8.0, 1.6, 0.28)
+			_wall(base, 2, 13, 11, 16, walls)
+			if desert:
+				_flat_roof(base, 2, 13, 10, true, false)
+			else:
+				_gable(base, 7.5, 5 if alpine else 7, 11, 6.5, Roofing.SLATE if alpine else Roofing.TILES, true)
+			var shade := DAUB_SHADE if desert else PLASTER_SHADE
+			var top := 9 if desert else (5 if alpine else 7)  # The top of its roof.
+			_line(base, Vector2i(6, top - 3), Vector2i(6, top), shade)
+			_line(base, Vector2i(9, top - 3), Vector2i(9, top), shade)
+			_line(base, Vector2i(6, top - 4), Vector2i(9, top - 4), DAUB if desert else PLASTER)
+			_paint(base, 7, top - 2, GOLD_DARK)  # The bell.
+			_wall(base, 0, 15, 16, 21, walls)
+			for x in range(0, 16):
+				_paint(base, x, 16, STONE_LIGHT if desert else PLASTER)
+			for x: int in [2, 6, 10, 13]:
+				for y in range(18, 22):
+					_paint(base, x, y, Color(0, 0, 0, 0.35))  # The arches,
+					_paint(base, x + 1, y, Color(0, 0, 0, 0.35))
+				_paint(base, x, 17, shade)  # rounded.
+			_paint(base, 8, 18 + variant, LEAF)  # A green glimpse of the garden in the cloister.
+			_note(Plan.BOX, 2, 13, 16, 10, walls)
+			_note(Plan.YARD, 0, 15, 21, 16, walls)
+			return  # Its garden is the cloister's.
+		_:
+			# A narrow house of three storeys, its timbers showing (of mud in the desert, with a
+			# flat roof), under a steep roof, the faith's sign at its peak, a gallery high up.
+			var walling := Walling.MUD if desert else Walling.FRAME
+			var left := house.x + 1
+			var right_edge := house.y - 1
+			_shadow(base, Vector2i((left + right_edge) / 2 + 1, 21), 5.0, 1.4, 0.26)
+			_wall(base, left, right_edge, 9, 21, walling)
+			_line(base, Vector2i(left, 15), Vector2i(right_edge, 15), TIMBER_DARK if not desert else DAUB_SHADE)
+			_door(base, (left + right_edge) / 2, 21, 3, 2, TIMBER_DARK)
+			_paint(base, left + 2, 12, CHAR)
+			_paint(base, right_edge - 2, 17, CHAR)
+			var middle := (left + right_edge + 1) / 2.0
+			if desert:
+				_flat_roof(base, left, right_edge, 8, true, false)
+				_spirit(base, roundi(middle) - 1, 5, variant + 1)
+			else:
+				_gable(base, middle, 2, 8, (right_edge - left + 3) / 2.0, Roofing.SHINGLES if alpine else Roofing.REED)
+				_spirit(base, roundi(middle) - 1, 1, variant + 1)
+			_line(base, Vector2i(left - 1, 13), Vector2i(right_edge + 1, 13), TIMBER)  # The gallery.
+			_note(Plan.BOX, left, right_edge, 21, 8, walling)
+	_herb_garden(base, garden.x, garden.y, desert, variant)
+
+
+## The priests' herb garden, from x `left` to `right`: a low fence (a mud wall in the desert)
+## round rows of herbs, and a straw beehive or a small tree.
+func _herb_garden(base: Image, left: int, right: int, desert: bool, variant: int) -> void:
+	for x in range(left, right + 1):
+		_paint(base, x, 21, DAUB_SHADE if desert else TIMBER_DARK)
+		if (x - left) % 2 == 0 and not desert:
+			_paint(base, x, 20, TIMBER)
+	for y: int in [17, 19]:
+		for x in range(left + 1, right):
+			_paint(base, x, y, (LEAF_LIGHT if (x + y) % 3 == 0 else LEAF) if not desert or x % 2 == 0 else VEG_LEAF_DARK)
+	if variant == 0:
+		_haystack(base, left + 1.5, 16, 1.5, 2.0)  # A straw hive.
+	elif desert:
+		_yard_tree(base, left + 1, 10, true)
+	else:
+		_yard_tree(base, (left + right) / 2, 13)
+
+
+## A temple's tower (Modules.Kind.TOWER), standing high beside it, seen from far off: for
+## roundhouse builders a round tower under a cone (a dome in the desert); for longhouse
+## builders a square bell tower, its bell in the arches at its top, under a spire (a parapet
+## and a dome in the desert); for courtyard builders a gate tower, an arched way through its
+## foot, under a low pyramid of tiles (flat, behind a parapet, in the desert); for tall-house
+## builders a tower in stages under a needle spire.
+@warning_ignore("integer_division")
+func _temple_tower(form: int, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var walling := Walling.MUD if desert else (Walling.FIELDSTONE if alpine else Walling.STONE)
+	var roofing := Roofing.SHINGLES if alpine else Roofing.SLATE
+	match form:
+		Form.ROUND:
+			_shadow(base, Vector2i(8, 22), 4.5, 1.3, 0.3)
+			_wall(base, 5, 10, 7, 21, walling, true)
+			_line(base, Vector2i(7, 9), Vector2i(7, 10), CHAR)
+			_paint(base, 8, 14, CHAR)
+			_door(base, 7, 19, 3, 2, TIMBER_DARK, true)  # Its door up off the ground.
+			_line(base, Vector2i(6, 20), Vector2i(9, 20), STONE_LIGHT)
+			if desert:
+				_dome(base, 8.0, 6, 3.5, 3.5, Roofing.TILES, true)
+				_paint(base, 7 + variant, 1, GOLD)
+			else:
+				_cone(base, 8.0, 0, 6, 3.5 if variant == 0 else 4.0, roofing, true)
+			_note(Plan.ROUND, 5, 10, 21, 6, walling, true)
+		Form.LONG:
+			_shadow(base, Vector2i(8, 22), 5.0, 1.3, 0.3)
+			_wall(base, 4, 11, 8, 21, walling)
+			for x: int in [5, 9]:  # The arches its bell hangs in.
+				for y in range(9, 12):
+					_paint(base, x, y, CHAR)
+					_paint(base, x + 1, y, CHAR)
+				_paint(base, x, 9, STONE_LIGHT if desert else _wall_px(walling, x, 9, true))
+			_paint(base, 6 if variant == 0 else 9, 11, GOLD_DARK)  # The bell.
+			_line(base, Vector2i(7, 15), Vector2i(7, 16), CHAR)
+			_door(base, 7, 21, 3, 2, TIMBER_DARK, true)
+			if desert:
+				_flat_roof(base, 4, 11, 7, true, false)
+				_dome(base, 8.0, 6, 2.0, 2.5, Roofing.TILES, true)
+				_line(base, Vector2i(7, 2), Vector2i(8, 2), GOLD)
+			else:
+				_cone(base, 8.0, 1, 7, 4.5, roofing, true, 1.3 if variant == 1 else 1.0)
+				_line(base, Vector2i(7, 0), Vector2i(8, 0), GOLD_DARK)
+			_note(Plan.BOX, 4, 11, 21, 7, walling, true)
+		Form.COURT:
+			var walls := Walling.MUD if desert else (Walling.STONE if alpine else Walling.PLASTER)
+			_shadow(base, Vector2i(8, 22), 6.5, 1.4, 0.3)
+			_wall(base, 2, 13, 8, 21, walls)
+			for y in range(16, 22):
+				for x in range(6, 10):
+					_paint(base, x, y, Color(0, 0, 0, 0.45))  # The way through,
+			_paint(base, 6, 16, _wall_px(walls, 6, 16, true))  # arched.
+			_paint(base, 9, 16, _wall_px(walls, 9, 16, false))
+			for x: int in [4, 11]:
+				_line(base, Vector2i(x, 10), Vector2i(x, 11), CHAR)
+			_line(base, Vector2i(2, 14), Vector2i(13, 14), OCHRE_PAINT if variant == 0 else STONE_LIGHT)
+			if desert:
+				_flat_roof(base, 2, 13, 7, true, false)
+				_spirit(base, 7, 4, variant + 1)
+			else:
+				_cone(base, 8.0, 2 if alpine else 3, 7, 6.5, Roofing.SLATE if alpine else Roofing.TILES, true, 0.9)
+				_line(base, Vector2i(7, 1 if alpine else 2), Vector2i(8, 1 if alpine else 2), GOLD)
+			_note(Plan.BOX, 2, 13, 21, 7, walls)
+		_:
+			_shadow(base, Vector2i(8, 22), 4.5, 1.3, 0.3)
+			if desert:
+				_wall(base, 4, 11, 15, 21, walling)
+				_wall(base, 5, 10, 9, 14, walling)
+				_wall(base, 6, 9, 5, 8, walling)
+				for ledge: Vector3i in [Vector3i(4, 11, 15), Vector3i(5, 10, 9), Vector3i(6, 9, 5)]:
+					_line(base, Vector2i(ledge.x - 1, ledge.z), Vector2i(ledge.y + 1, ledge.z), OCHRE_PAINT)
+				_cone(base, 8.0, 1, 4, 1.5, Roofing.TILES, true)
+				_line(base, Vector2i(7, 0), Vector2i(8, 0), GOLD)
+			else:
+				_wall(base, 5, 10, 8, 21, walling)
+				for y: int in [12, 16]:
+					_line(base, Vector2i(4, y), Vector2i(11, y), STONE_LIGHT)  # Its stages' ledges.
+				_line(base, Vector2i(7, 10), Vector2i(7, 11), CHAR)
+				_line(base, Vector2i(8, 14), Vector2i(8, 15), CHAR)
+				_door(base, 7, 21, 3, 2, CHAR, true)
+				_cone(base, 8.0, 1, 7, 3.0, Roofing.SHINGLES if alpine else Roofing.TILES, true, 1.4)
+				if variant == 1:
+					for x: int in [5, 10]:
+						_line(base, Vector2i(x, 5), Vector2i(x, 7), STONE_DARK)  # Pinnacles.
+				_line(base, Vector2i(7, 0), Vector2i(8, 0), GOLD)
+			_note(Plan.BOX, 4, 11, 21, 7, walling, true)
+
+
+## Steps along the foot of a building, from `left` to `right`: the lowest at y `foot`, `count`
+## of them, each a pixel in from the one below at both ends.
+func _steps(base: Image, left: int, right: int, foot: int, count: int) -> void:
+	for k in count:
+		for x in range(left + k, right - k + 1):
+			var color := STONE_DARK if k == 0 else (STONE if (x + k) % 2 == 0 else STONE_LIGHT)
+			_paint(base, x, foot - k, color)
+
+
+# --- Rulers' tombs (Tombs) ---------------------------------------------------------------------
+
+## A ruling house's stone tomb or royal tomb (TOMB_LABELS), in its people's style (`form`) and
+## its region's way, its parts noted for its ruin.
+func _tomb(royal: bool, form: int, region: int, variant: int, base: Image) -> void:
+	if royal:
+		_royal_tomb(form, region, variant, base)
+	else:
+		_stone_tomb(form, region, variant, base)
+
+
+## A ruling house's stone tomb, out among its town's fields: for roundhouse builders a beehive
+## tomb, its corbelled dome turfed over, a lintel over its door (under a steep stone cone in
+## the mountains; a whitewashed cube under a dome in the desert); for longhouse builders a long
+## chamber of great slabs under a roof of stone (a mastaba in the desert, low and battered,
+## with a false door); for courtyard builders a little temple, columns under a pediment, on a
+## stepped base (a painted cornice over its door in the desert); for tall-house builders a
+## tower tomb, its door high up and bands of carving round it, its top stepped (crenellated in
+## the desert).
+@warning_ignore("integer_division")
+func _stone_tomb(form: int, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var walling := Walling.MUD if desert else (Walling.FIELDSTONE if alpine else Walling.STONE)
+	match form:
+		Form.ROUND:
+			_shadow(base, Vector2i(8, 21), 6.0, 1.4, 0.3)
+			if desert:
+				_wall(base, 4, 11, 15, 21, Walling.PLASTER)
+				_dome(base, 8.0, 14, 4.0, 4.5, Roofing.TILES, true)
+				_paint(base, 7, 9, GOLD)
+				_door(base, 7, 21, 3, 2, CHAR, true)
+				_note(Plan.BOX, 4, 11, 21, 15, Walling.PLASTER, true)
+			else:
+				_wall(base, 3, 12, 17, 21, walling, true)
+				if alpine:
+					_cone(base, 8.0, 8, 17, 5.5, Roofing.SLATE)
+				else:
+					_mound(base, 8.0, 17, 5.0, 6.0)
+				_door(base, 7, 21, 3, 2, CHAR)
+				_line(base, Vector2i(6, 18), Vector2i(9, 18), STONE_LIGHT)  # Its lintel,
+				_paint(base, 7, 17, CHAR)  # and the gap over it.
+				if variant == 1:
+					_line(base, Vector2i(13, 15), Vector2i(13, 21), STONE_LIGHT)  # A stone at its door.
+					_paint(base, 13, 14, STONE)
+				_note(Plan.ROUND, 3, 12, 21, 17, walling)
+		Form.LONG:
+			_shadow(base, Vector2i(8, 21), 7.5, 1.4, 0.3)
+			if desert:
+				for y in range(14, 22):
+					var inset := (21 - y) / 4
+					for x in range(1 + inset, 15 - inset):
+						_paint(base, x, y, _wall_px(Walling.MUD, x, y, x < 6))
+				_flat_roof(base, 3, 12, 14, false, false)
+				var door := 7 if variant == 0 else 10
+				_line(base, Vector2i(door, 16), Vector2i(door, 21), CHAR)  # Its false door,
+				_line(base, Vector2i(door + 1, 16), Vector2i(door + 1, 21), DAUB_SHADE)
+				_line(base, Vector2i(door - 1, 16), Vector2i(door + 2, 16), OCHRE_PAINT)  # painted over.
+				_note(Plan.MOUND, 1, 14, 21, 14, Walling.MUD)
+			else:
+				_wall(base, 1, 14, 16, 21, walling)
+				for x: int in [4, 8, 11]:
+					_line(base, Vector2i(x, 16), Vector2i(x, 21), STONE_DARK)  # Its great slabs.
+				_side_roof(base, 1, 14, 12, 15, Roofing.SLATE)
+				var door := 2 if variant == 0 else 12
+				_door(base, door, 21, 3, 2, CHAR)
+				_line(base, Vector2i(door - 1, 18), Vector2i(door + 2, 18), STONE_LIGHT)
+				_note(Plan.BOX, 1, 14, 21, 15, walling)
+		Form.COURT:
+			_shadow(base, Vector2i(8, 21), 6.5, 1.4, 0.3)
+			if desert:
+				_steps(base, 2, 13, 21, 1)
+				for y in range(13, 21):
+					var inset := (20 - y) / 5
+					for x in range(3 + inset, 13 - inset):
+						_paint(base, x, y, _wall_px(Walling.MUD, x, y, x < 7))
+				_line(base, Vector2i(2, 12), Vector2i(13, 12), OCHRE_PAINT)  # Its cornice, painted.
+				_line(base, Vector2i(3, 13), Vector2i(12, 13), THATCH_SHADE)
+				_door(base, 7, 20, 4, 2, CHAR)
+				_paint(base, 7, 15, GOLD)  # A gilded disc over the door.
+				_paint(base, 8, 15, GOLD_DARK)
+				_note(Plan.BOX, 3, 12, 20, 13, Walling.MUD)
+			else:
+				_steps(base, 2, 13, 21, 2)
+				for y in range(14, 20):
+					for x in range(3, 13):
+						_paint(base, x, y, STONE_DARK.darkened(0.25))
+				var columns: Array = [3, 6, 9, 12] if variant == 0 else [3, 5, 10, 12]
+				for x: int in columns:
+					_line(base, Vector2i(x, 14), Vector2i(x, 19), STONE_LIGHT if x < 8 else STONE)
+				_door(base, 7, 19, 3, 2, TIMBER_DARK)
+				_line(base, Vector2i(2, 13), Vector2i(13, 13), STONE_LIGHT)
+				_gable_end(base, 8.0, 9 if alpine else 10, 12, 6.5, Walling.STONE,
+						Roofing.SLATE if alpine else Roofing.TILES, true)
+				_paint(base, 7, 11, GOLD_DARK)  # A gilded wreath in its gable.
+				_note(Plan.BOX, 2, 13, 21, 13, Walling.STONE, true)
+		_:
+			_shadow(base, Vector2i(8, 21), 4.5, 1.3, 0.3)
+			if desert:
+				_wall(base, 5, 10, 8, 21, Walling.MUD)
+				_flat_roof(base, 5, 10, 8, true, false)
+				for y: int in [12, 16]:
+					_line(base, Vector2i(5, y), Vector2i(10, y), OCHRE_PAINT)
+				_door(base, 7, 14, 2, 2, CHAR)
+				_note(Plan.BOX, 5, 10, 21, 8, Walling.MUD)
+			else:
+				var top := 7 if variant == 0 else 6
+				_wall(base, 5, 10, top, 21, walling)
+				for y: int in [11, 15]:
+					_line(base, Vector2i(4, y), Vector2i(11, y), STONE_LIGHT)  # Bands of carving,
+				_door(base, 7, 14, 2, 2, CHAR)  # its door high up,
+				_line(base, Vector2i(7, 18), Vector2i(8, 18), STONE_DARK)  # and a carved panel.
+				_line(base, Vector2i(5, top - 1), Vector2i(10, top - 1), STONE_LIGHT)  # Its top, stepped.
+				_line(base, Vector2i(6, top - 2), Vector2i(9, top - 2), STONE)
+				_line(base, Vector2i(7, top - 3), Vector2i(8, top - 3), STONE_LIGHT)
+				_note(Plan.BOX, 5, 10, 21, top, walling)
+
+
+## A royal tomb, the stone tomb of a house that rules a kingdom rebuilt to fill its tile and
+## rise over the land round it, gilded: for roundhouse builders a great drum of stone, a mound
+## of turf on it crowned by a little drum (a steep cone in the mountains; a great dome on a
+## square base in the desert); for longhouse builders a great mound ringed by standing stones
+## in a ship's shape, a carved stone at its prow and stern (a stepped pyramid in the desert);
+## for courtyard builders a mausoleum, a colonnade on a high base under a stepped roof, a
+## gilded chariot at its top (a pyramid behind a gate of pylons in the desert); for tall-house
+## builders a great tower in stages, statues in its niches, a gilded spire on top (a stepped
+## tower, its stair up the front, in the desert).
+@warning_ignore("integer_division")
+func _royal_tomb(form: int, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var walling := Walling.MUD if desert else (Walling.FIELDSTONE if alpine else Walling.STONE)
+	_shadow(base, Vector2i(8, 22), 8.5, 1.6, 0.32)
+	match form:
+		Form.ROUND:
+			if desert:
+				_wall(base, 1, 14, 13, 22, Walling.PLASTER)
+				_flat_roof(base, 1, 14, 13, true, false)
+				_dome(base, 8.0, 12, 6.0, 8.0, Roofing.TILES, true)
+				_line(base, Vector2i(7, 2), Vector2i(8, 2), GOLD)
+				_paint(base, 7, 1, GOLD)
+				_door(base, 6, 22, 6, 4, CHAR, true)
+				for x: int in [3, 12]:
+					_door(base, x - 1, 19, 3, 2, CHAR, true)  # Its arched windows.
+				_note(Plan.BOX, 1, 14, 22, 13, Walling.PLASTER, true)
+			else:
+				_wall(base, 0, 15, 15, 22, walling, true)
+				_line(base, Vector2i(0, 15), Vector2i(15, 15), STONE_LIGHT)  # Its cornice.
+				if alpine:
+					_cone(base, 8.0, 3, 14, 7.5, Roofing.SLATE)
+				else:
+					_mound(base, 8.0, 14, 7.5, 8.0)
+					for x: int in [3, 12]:  # Cypresses planted on it.
+						_line(base, Vector2i(x, 9), Vector2i(x, 12), LEAF_DARK)
+				_wall(base, 6, 9, 4, 6, walling, true)
+				_line(base, Vector2i(7, 3), Vector2i(8, 3), GOLD)
+				_paint(base, 7, 2, GOLD if variant == 0 else GOLD_DARK)
+				_door(base, 7, 22, 4, 2, GOLD_DARK)
+				_line(base, Vector2i(6, 18), Vector2i(9, 18), STONE_LIGHT)
+				_note(Plan.ROUND, 0, 15, 22, 15, walling)
+		Form.LONG:
+			if desert:
+				for k in 5:  # A pyramid in five steps.
+					for y in range(18 - k * 4, 23 - k * 4):
+						for x in range(k * 2, 16 - k * 2):
+							_paint(base, x, y, _wall_px(Walling.MUD, x, y, x < 8))
+					_line(base, Vector2i(k * 2, 18 - k * 4), Vector2i(15 - k * 2, 18 - k * 4), THATCH)
+				_line(base, Vector2i(7, 1), Vector2i(8, 1), GOLD)
+				_line(base, Vector2i(7, 2), Vector2i(8, 2), GOLD_DARK)
+				_door(base, 7, 22, 3, 2, CHAR)
+				_note(Plan.MOUND, 0, 15, 22, 2, Walling.MUD)
+			else:
+				_mound(base, 8.0, 21, 7.0, 11.0)
+				for x in range(1, 15, 2):  # Its stones, round its foot in a ship's shape.
+					var y := 22 - absi(x - 8) / 4
+					_line(base, Vector2i(x, y - 2), Vector2i(x, y), STONE_LIGHT if x < 8 else STONE)
+				for x: int in [0, 15]:  # The tall stones at its prow and stern, carved.
+					_line(base, Vector2i(x, 13), Vector2i(x, 20), STONE_LIGHT if x == 0 else STONE)
+					_paint(base, x, 12, GOLD_DARK if variant == 0 else STONE_DARK)
+				_door(base, 7, 21, 3, 2, CHAR)
+				_line(base, Vector2i(6, 18), Vector2i(9, 18), STONE_LIGHT)
+				_note(Plan.MOUND, 0, 15, 22, 10, walling)
+		Form.COURT:
+			if desert:
+				for y in range(3, 20):  # The pyramid, behind,
+					var half := float(y - 3) * 0.47
+					for x in range(_from(8.0, half), _to(8.0, half) + 1):
+						_paint(base, x, y, _wall_px(Walling.MUD, x, y, x < 8))
+				_line(base, Vector2i(7, 3), Vector2i(8, 3), GOLD)  # gilded at its tip,
+				_line(base, Vector2i(7, 4), Vector2i(8, 4), GOLD_DARK)
+				for y in range(15, 23):  # and its gate before it, between two pylons.
+					var inset := (22 - y) / 4
+					for x in range(1 + inset, 6):
+						_paint(base, x, y, _wall_px(Walling.MUD, x, y, true))
+					for x in range(10, 15 - inset):
+						_paint(base, x, y, _wall_px(Walling.MUD, x, y, false))
+				_flat_roof(base, 2, 5, 15, false, false)
+				_flat_roof(base, 10, 13, 15, false, false)
+				_door(base, 6, 22, 5, 4, CHAR)
+				_line(base, Vector2i(1, 18), Vector2i(14, 18), OCHRE_PAINT if variant == 0 else STONE_LIGHT)
+				_note(Plan.MOUND, 0, 15, 22, 3, Walling.MUD)
+			else:
+				_wall(base, 1, 14, 16, 22, walling)  # Its high base,
+				_line(base, Vector2i(0, 16), Vector2i(15, 16), STONE_LIGHT)
+				for y in range(10, 16):  # the colonnade on it,
+					for x in range(2, 14):
+						_paint(base, x, y, STONE_DARK.darkened(0.25))
+				for x: int in [2, 4, 6, 9, 11, 13]:
+					_line(base, Vector2i(x, 10), Vector2i(x, 15), STONE_LIGHT if x < 8 else STONE)
+				_line(base, Vector2i(1, 9), Vector2i(14, 9), STONE_LIGHT)
+				for k in 4:  # its roof in steps,
+					_line(base, Vector2i(2 + k * 2, 8 - k), Vector2i(13 - k * 2, 8 - k), STONE if k % 2 == 0 else STONE_LIGHT)
+				_line(base, Vector2i(7, 3), Vector2i(8, 3), GOLD)  # and a gilded chariot on top.
+				_line(base, Vector2i(6, 2), Vector2i(9, 2), GOLD_DARK)
+				_paint(base, 8, 1, GOLD)
+				_door(base, 7, 22, 3, 2, GOLD_DARK)
+				_note(Plan.BOX, 1, 14, 22, 9, walling)
+		_:
+			if desert:
+				for k in 3:  # Three stages, each set back,
+					var left := 1 + k * 3
+					var right := 14 - k * 3
+					var top := 16 - k * 6
+					for y in range(top, top + 7):
+						for x in range(left, right + 1):
+							_paint(base, x, y, _wall_px(Walling.MUD, x, y, x < 8))
+					_flat_roof(base, left, right, top, true, false)
+				for y in range(5, 23):  # a stair up their front,
+					_paint(base, 7, y, DAUB_SHADE if y % 2 == 0 else THATCH_SHADE)
+					_paint(base, 8, y, DAUB_SHADE if y % 2 == 1 else THATCH_SHADE)
+				_line(base, Vector2i(6, 2), Vector2i(9, 2), GOLD)  # and a gilded shrine on top.
+				_line(base, Vector2i(7, 1), Vector2i(8, 1), GOLD_DARK)
+				_note(Plan.MOUND, 1, 14, 22, 4, Walling.MUD)
+			else:
+				_wall(base, 3, 12, 16, 22, walling)
+				_wall(base, 4, 11, 10, 15, walling)
+				_wall(base, 5, 10, 6, 9, walling)
+				for ledge: Vector3i in [Vector3i(2, 13, 16), Vector3i(3, 12, 10), Vector3i(4, 11, 6)]:
+					_line(base, Vector2i(ledge.x, ledge.z), Vector2i(ledge.y, ledge.z), STONE_LIGHT)
+				for x: int in [5, 10]:  # Statues in its niches.
+					_line(base, Vector2i(x, 12), Vector2i(x, 14), CHAR)
+					_paint(base, x, 13, GOLD_DARK if variant == 0 else STONE_LIGHT)
+				_door(base, 7, 22, 4, 2, CHAR, true)
+				_cone(base, 8.0, 0, 6, 2.5, Roofing.SHINGLES if alpine else Roofing.TILES, true, 1.4)
+				_line(base, Vector2i(7, 0), Vector2i(8, 0), GOLD)
+				_note(Plan.BOX, 3, 12, 22, 16, walling)
+				_note(Plan.BOX, 4, 11, 15, 10, walling)
+
+
+## A mound of turf, the top half of an ellipse standing on y `foot`, `rx` wide to each side of
+## `center` and `ry` high: grass, lit from the upper left, flecked lighter and darker. (Grass
+## isn't recoloured for each people, as roofs are: turf over a tomb is green for everyone.)
+func _mound(base: Image, center: float, foot: int, rx: float, ry: float) -> void:
+	for y in range(foot - ceili(ry), foot + 1):
+		var dy := float(foot - y) / ry
+		var reach := rx * sqrt(maxf(0.0, 1.0 - dy * dy))
+		for x in range(_from(center, reach), _to(center, reach) + 1):
+			var lit := (x + 0.5 - center) / rx - dy * 0.6
+			var color := LEAF_LIGHT if lit < -0.35 else (LEAF if lit < 0.3 else LEAF_DARK)
+			if _noise(x, y) < 0.12:
+				color = LEAF_SHINE if lit < -0.35 else LEAF_DARK
+			_paint(base, x, y, color)
+
+
+## A ruling house's barrow (Tombs), of earth: a mound of turf over a chamber of stone,
+## kerbstones round its foot, its door framed by two uprights and a lintel; round, or long (the
+## second and fourth variants), with a stone set on its top (the third), or its door at the
+## end (the fourth).
+@warning_ignore("integer_division")
+func _barrow(base: Image, variant: int) -> void:
+	var long := variant % 2 == 1
+	var foot := 21
+	var rx := 7.0 if long else 5.5
+	var ry := 5.0 if long else 6.5
+	_shadow(base, Vector2i(8, foot), rx + 1.0, 1.5, 0.28)
+	_mound(base, 8.0, foot, rx, ry)
+	for x in range(_from(8.0, rx), _to(8.0, rx) + 1, 2):  # Its kerbstones.
+		_paint(base, x, foot, STONE_LIGHT if x < 8 else STONE)
+	var door := 7 if variant < 3 else 2
+	for y in range(foot - 2, foot + 1):
+		_paint(base, door, y, CHAR)
+		_paint(base, door + 1, y, CHAR)
+	_line(base, Vector2i(door - 1, foot - 2), Vector2i(door - 1, foot), STONE_LIGHT)  # Its uprights,
+	_line(base, Vector2i(door + 2, foot - 2), Vector2i(door + 2, foot), STONE)
+	_line(base, Vector2i(door - 1, foot - 3), Vector2i(door + 2, foot - 3), STONE_LIGHT)  # and lintel.
+	if variant == 2:
+		var top := foot - ceili(ry)
+		_line(base, Vector2i(8, top - 3), Vector2i(8, top), STONE_LIGHT)  # A stone set on its top.
+		_line(base, Vector2i(9, top - 2), Vector2i(9, top), STONE)
+
+
+# --- What stands in a town's square (Decorations) ----------------------------------------------
+
+## A fountain: a round basin of stone with water in it, a column in its middle with a bowl on
+## top, and water falling from the bowl either side into the basin, its drops moving down
+## (four frames, as a camp's fire).
+func _fountain(base: Image, frame: int) -> void:
+	_shadow(base, Vector2i(8, 21), 7.0, 1.5, 0.25)
+	for x in range(1, 15):
+		var reach := 2.5 * sqrt(maxf(0.0, 1.0 - pow((x + 0.5 - 8.0) / 6.5, 2.0)))
+		var top := roundi(17.5 - reach)
+		var bottom := roundi(17.5 + reach)
+		for y in range(top, bottom + 1):
+			var rim := y == top or y == bottom or x == 1 or x == 14
+			var water := DITCH_WATER_DARK if y < 17 else DITCH_WATER
+			_paint(base, x, y, (STONE_LIGHT if x < 8 else STONE) if rim else water)
+		for y in range(bottom + 1, bottom + 3):  # Its outer face, in shade to the right.
+			_paint(base, x, y, STONE if x < 8 else STONE_DARK)
+	_line(base, Vector2i(7, 10), Vector2i(7, 17), STONE_LIGHT)  # Its column,
+	_line(base, Vector2i(8, 10), Vector2i(8, 17), STONE)
+	_line(base, Vector2i(5, 9), Vector2i(10, 9), STONE_LIGHT)  # its bowl,
+	_line(base, Vector2i(6, 10), Vector2i(9, 10), STONE)
+	_line(base, Vector2i(7, 8), Vector2i(8, 8), FOAM)  # the water welling up in it,
+	var stream: Array[Vector2i] = [Vector2i(4, 10), Vector2i(4, 11), Vector2i(3, 12), Vector2i(3, 13), Vector2i(3, 14)]
+	for k in stream.size():  # falling from it either side,
+		var color := FOAM if (k + 4 - frame) % 4 == 0 else DITCH_WATER
+		_paint(base, stream[k].x, stream[k].y, color)
+		_paint(base, 15 - stream[k].x, stream[k].y, color)
+	_paint(base, 3 + frame % 2, 16, FOAM)  # and rippling where it falls.
+	_paint(base, 12 - frame % 2, 16, FOAM)
+
+
+## A statue of a town's ruler on a plinth of stone, a gilded inscription on it: of bronze,
+## standing with a spear (the first variant) or a hand raised (the second); of gilded bronze,
+## seated on a throne (the third); or of bronze on horseback (the fourth).
+func _statue(base: Image, variant: int) -> void:
+	_shadow(base, Vector2i(8, 21), 4.5, 1.3, 0.25)
+	for y in range(17, 21):
+		for x in range(5, 11):
+			_paint(base, x, y, STONE_LIGHT if x < 7 else (STONE if x < 10 else STONE_DARK))
+	_line(base, Vector2i(4, 21), Vector2i(11, 21), STONE_DARK)  # Its foot,
+	_line(base, Vector2i(4, 16), Vector2i(11, 16), STONE_LIGHT)  # its cornice,
+	_line(base, Vector2i(6, 18), Vector2i(9, 18), GOLD_DARK)  # and its inscription.
+	var metal := GOLD if variant == 2 else BRONZE
+	var shade := GOLD_DARK if variant == 2 else VERDIGRIS
+	match variant:
+		0, 1:
+			_line(base, Vector2i(7, 9), Vector2i(7, 15), metal)  # Standing,
+			_line(base, Vector2i(8, 9), Vector2i(8, 15), shade)
+			_line(base, Vector2i(7, 7), Vector2i(7, 8), metal)  # its head,
+			_paint(base, 8, 8, shade)
+			if variant == 0:
+				_line(base, Vector2i(10, 4), Vector2i(10, 15), TRUNK_DARK)  # a spear in its hand,
+				_paint(base, 10, 3, STEEL)
+				_paint(base, 9, 10, metal)
+			else:
+				_line(base, Vector2i(6, 6), Vector2i(6, 9), metal)  # or its hand raised.
+				_paint(base, 9, 11, shade)
+		2:
+			_line(base, Vector2i(10, 7), Vector2i(10, 15), STONE_DARK)  # Its throne's back,
+			_line(base, Vector2i(5, 13), Vector2i(10, 13), STONE)  # and seat.
+			_line(base, Vector2i(8, 9), Vector2i(8, 12), shade)  # Seated,
+			_line(base, Vector2i(9, 9), Vector2i(9, 12), shade.darkened(0.2))
+			_line(base, Vector2i(6, 12), Vector2i(7, 12), metal)  # its knees,
+			_line(base, Vector2i(6, 13), Vector2i(6, 15), metal)  # its legs,
+			_line(base, Vector2i(8, 7), Vector2i(8, 8), metal)  # its head, crowned.
+			_paint(base, 9, 8, shade)
+			_line(base, Vector2i(8, 6), Vector2i(9, 6), GOLD)
+		_:
+			_line(base, Vector2i(4, 11), Vector2i(10, 11), metal)  # The horse's back,
+			_line(base, Vector2i(4, 12), Vector2i(10, 12), shade)
+			for x: int in [4, 5, 9, 10]:
+				_line(base, Vector2i(x, 13), Vector2i(x, 15), shade if x % 2 == 0 else metal)  # its legs,
+			_line(base, Vector2i(11, 9), Vector2i(11, 11), metal)  # its neck and head,
+			_paint(base, 12, 9, shade)
+			_line(base, Vector2i(3, 11), Vector2i(3, 13), shade)  # its tail;
+			_line(base, Vector2i(7, 7), Vector2i(7, 10), metal)  # and its rider.
+			_line(base, Vector2i(8, 8), Vector2i(8, 10), shade)
+			_paint(base, 7, 6, metal)
+
+
+## A monument to a realm's victories, on steps of stone: a column carved round with the
+## battle, a gilded winged victory on top (the first variant); an obelisk tipped with gold (the
+## second); a tall stone carved with the battle, a gilded disc over it (the third); or a
+## trophy, the beaten foe's helmet, armour, shield and spears set up on a post (the fourth).
+@warning_ignore("integer_division")
+func _monument(base: Image, variant: int) -> void:
+	_shadow(base, Vector2i(8, 21), 4.5, 1.3, 0.25)
+	_steps(base, 4, 11, 21, 2)
+	match variant:
+		0:
+			_line(base, Vector2i(7, 5), Vector2i(7, 19), STONE_LIGHT)
+			_line(base, Vector2i(8, 5), Vector2i(8, 19), STONE)
+			for y in range(7, 19, 3):
+				_paint(base, 8, y, STONE_DARK)  # Its carving, winding round it.
+				_paint(base, 7, y + 1, STONE)
+			_line(base, Vector2i(6, 4), Vector2i(9, 4), STONE_LIGHT)
+			_line(base, Vector2i(7, 1), Vector2i(7, 3), GOLD)  # Victory, winged.
+			_line(base, Vector2i(8, 2), Vector2i(8, 3), GOLD_DARK)
+			_paint(base, 6, 2, GOLD)
+			_paint(base, 9, 2, GOLD_DARK)
+		1:
+			for y in range(4, 20):
+				var half := 1 if y < 10 else 2
+				for x in range(8 - half, 8 + half):
+					_paint(base, x, y, STONE_LIGHT if x < 8 else STONE)
+			for y in range(6, 18, 3):
+				_paint(base, 7, y, STONE_DARK)  # Its writing.
+			_line(base, Vector2i(7, 3), Vector2i(8, 3), GOLD)
+			_paint(base, 7, 2, GOLD)
+		2:
+			for y in range(9, 20):
+				for x in range(5, 11):
+					if y == 9 and (x == 5 or x == 10):
+						continue  # Its rounded top.
+					_paint(base, x, y, STONE_LIGHT if x < 8 else STONE)
+			for band: int in [13, 17]:  # The battle, carved in two bands of little figures,
+				_line(base, Vector2i(6, band + 1), Vector2i(9, band + 1), STONE_DARK)
+				for x in range(6 + (band / 17), 10, 2):
+					_paint(base, x, band, STONE_DARK)
+				_paint(base, 6 + (band / 17), band - 1, STONE_DARK)  # a spear raised among them.
+			_line(base, Vector2i(7, 11), Vector2i(8, 11), GOLD)
+		_:
+			_line(base, Vector2i(7, 6), Vector2i(7, 19), TRUNK_DARK)  # The post,
+			_line(base, Vector2i(4, 9), Vector2i(11, 9), TRUNK_DARK)  # its crossbar,
+			_line(base, Vector2i(3, 5), Vector2i(12, 17), STEEL)  # two spears behind,
+			_line(base, Vector2i(12, 5), Vector2i(3, 17), STEEL)
+			_line(base, Vector2i(6, 4), Vector2i(8, 4), BRONZE)  # the helmet,
+			_line(base, Vector2i(6, 5), Vector2i(8, 5), VERDIGRIS)
+			for y in range(10, 14):  # the armour,
+				_paint(base, 7, y, BRONZE)
+				_paint(base, 8, y, VERDIGRIS)
+			for y in range(10, 13):  # and a shield.
+				_paint(base, 4, y, BANNER)
+				_paint(base, 5, y, BANNER_SHADE)
+
+
 # --- Workshops ---------------------------------------------------------------------------------
 
 ## A workshop (WORKSHOP_LABELS): its building to one side, in its people's style (`form`) for the
 ## region (_workshop_body), its sign over the door in its trade's colour (TRADE_SIGNS), smoke
 ## from its roof if it keeps a fire (FIRED), and its yard to the other side (the right, or the
-## left in the second variant) with what its trade works with (_trade_yard).
-func _workshop(label: String, form: int, region: int, variant: int, base: Image, rng: RandomNumberGenerator) -> void:
+## left in the second variant) with what its trade works with (_trade_yard). Grown into a
+## works (`works`), its hall rises behind it (_works_hall).
+func _workshop(label: String, form: int, region: int, variant: int, base: Image, rng: RandomNumberGenerator,
+		works := false) -> void:
 	var trade := WORKSHOP_LABELS.find(label)
 	var left := 0 if variant == 0 else 6
 	var yard := 10 if variant == 0 else 0
 	_shadow(base, Vector2i(8, 21), 8.5, 1.6, 0.28)
+	if works:
+		_works_hall(form, region, variant, base, label in FIRED)
 	var body := _workshop_body(form, region, variant, base, left, left + 9)
 	var door := body.x
 	for x in range(door - 1, door + 3):
@@ -3585,6 +4892,40 @@ func _workshop(label: String, form: int, region: int, variant: int, base: Image,
 	if label in FIRED:
 		_smoke(base, left + 4 + variant, body.y - 2)
 	_trade_yard(base, rng, trade, yard, region)
+
+
+## A works' hall, behind its workshop and across nearly the whole cell, in its people's style
+## (`form`) for the region: a long hall of daub under straw, of planks under turf, of plaster
+## under tiles, or timber-framed under reed (of stone under slate in the mountains, of logs
+## under turf for longhouses there; a block of mud with a parapet in the desert), a row of
+## windows high under its eaves, and a tall chimney smoking over the yard if its trade keeps a
+## fire (`fired`).
+func _works_hall(form: int, region: int, variant: int, base: Image, fired: bool) -> void:
+	var left := 1
+	var right := 14
+	var foot := 18
+	var eave := 11
+	var walling: int = [Walling.DAUB, Walling.PLANKS, Walling.PLASTER, Walling.FRAME][form]
+	if region == BuildingStyles.Region.DESERT:
+		walling = Walling.MUD
+		eave = 9
+		_wall(base, left, right, eave + 1, foot, walling)
+		_flat_roof(base, left, right, eave, true)
+	else:
+		var roofing: int = [Roofing.STRAW, Roofing.TURF, Roofing.TILES, Roofing.REED][form]
+		if region == BuildingStyles.Region.ALPINE:
+			walling = Walling.LOGS if form == Form.LONG else Walling.STONE
+			roofing = Roofing.TURF if form == Form.LONG else Roofing.SLATE
+		_wall(base, left, right, eave + 1, foot, walling)
+		_side_roof(base, left - 1, right + 1, 4, eave, roofing, false, 3, 1 if form == Form.LONG else 0)
+	for x in range(left + 2, right - 1, 3):
+		_paint(base, x, eave + 3, CHAR)  # Windows, high under the eaves.
+	if fired:
+		var x := 12 if variant == 0 else 2  # Over the yard.
+		_wall(base, x, x + 1, 2, eave + 1, Walling.STONE)
+		_paint(base, x, 1, Color(SMOKE, 0.6))
+		_paint(base, x + 1, 0, Color(SMOKE, 0.4))
+	_note(Plan.BOX, left, right, foot, eave, walling)
 
 
 ## A workshop's building, from `left` to `right`, in its people's style (`form`) for the region,

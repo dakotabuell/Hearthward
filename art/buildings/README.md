@@ -1,6 +1,7 @@
 # Building sheets
 
-Tents, dwellings, temples, inns, barns and the artisans' workshops, drawn for each
+Tents, dwellings, temples (with their priests' houses and towers), inns, barns and the
+artisans' workshops, drawn for each
 **region** and in each **people's style**, standing, burned, ruined and flooded
 (docs/humans-plan.md, Phases 8k and 10; `world/building_styles.gd`). Everything else on the map, including the unstyled
 buildings and their ruins, is in `art/tiles.png`.
@@ -27,7 +28,7 @@ covers half of it, **alpine** where mountains (and pine woods on hills) cover ov
 
 Each cell is 16 × 24 pixels, as in `art/tiles.png`. The tile's hexagon fills the bottom
 16 × 16, and a building can stand up into the 8 rows above it. A sheet is 32 cells wide
-(512 px) and 21 tall (504 px).
+(512 px) and 38 tall (912 px).
 
 ## Rows: kinds of building (`BuildingStyles.KINDS`, `KIND_LABELS`)
 
@@ -54,6 +55,23 @@ Each cell is 16 × 24 pixels, as in `art/tiles.png`. The tile's hexagon fills th
 | 18  | `chandlery`          | Candles hung to dry, a tallow pot on its fire                       |
 | 19  | `goldsmithy`         | A goldsmith's shop: a strongbox bound in gold, a crucible           |
 | 20  | `smokehouse`         | Fish hung on a rack over a smoking fire                             |
+| 21  | `pottery_works`      | The pottery grown into a works                                      |
+| 22  | `ironworks`          | The smithy grown into a works                                       |
+| 23  | `joinery`            | The carpentry grown into a works                                    |
+| 24  | `cloth_hall`         | The weavery grown into a works                                      |
+| 25  | `dyers_hall`         | The dyeworks grown into a works                                     |
+| 26  | `tanyard`            | The tannery grown into a works                                      |
+| 27  | `masons_yard`        | The lodge grown into a works                                        |
+| 28  | `brewery`            | The brewhouse grown into a works                                    |
+| 29  | `bakery`             | The bakehouse grown into a works                                    |
+| 30  | `candle_works`       | The chandlery grown into a works                                    |
+| 31  | `mint`               | The goldsmithy grown into a works                                   |
+| 32  | `curing_house`       | The smokehouse grown into a works                                   |
+| 33  | `great_temple`       | The stone temple grown great in a big town, gilded at its top       |
+| 34  | `priests_house`      | A temple's priests' house, its herb garden beside it                |
+| 35  | `temple_tower`       | A temple's tower, standing high beside it                           |
+| 36  | `tomb`               | A ruling house's stone tomb, past its town's fields                 |
+| 37  | `royal_tomb`         | The tomb of a house that rules a kingdom, rebuilt great and gilded  |
 
 Rows 1 to 4 are dwellings of the ages: a town rebuilds its old dwellings as it learns to
 build better ones, and its temple in stone. What a dwelling is built of decides how it
@@ -67,6 +85,44 @@ trade's colour, and smoke from those that keep a fire. The yard's things are dra
 the first style's colours too, so they take each style's materials (a kiln of white
 plaster in whitewash and terracotta); the dyes, the gold, the iron and the wax keep their
 own.
+
+Rows 21 to 32 are the works the workshops grow into in big towns, in the same order: each
+is its trade's workshop and yard with a long hall rising behind it, across nearly the
+whole cell, in the style's way (daub under straw, planks under turf, plaster under tiles,
+timber framing under reed; stone under slate in the mountains, a parapeted block of mud in
+the desert), a row of windows under its eaves, and a tall chimney smoking over the yard
+for the trades that keep a fire. Its ruin is the hall's footprint as well as the
+workshop's.
+
+Rows 33 to 35 are a temple's (`world/modules.gd`). Row 33 is a great temple, the stone
+temple rebuilt bigger in a town of 150, filling its cell and rising high over the roofs
+round it, gilded at its top: a great dome on a ring of columns for roundhouse builders
+(two drums under steep roofs in the mountains, a dome between half-domes in the desert),
+a long hall between two towers for longhouse builders, a temple of columns under a
+pediment for courtyard builders (behind two great pylons in the desert), and a temple of
+four roofs one above another for tall-house builders (a stepped mound in the desert).
+Rows 34 and 35 are its modules, built on the tiles beside it. Row 34 is a priests'
+house: a modest house with a sign of the faith on it and the priests' herb garden fenced
+beside it, or for courtyard builders a house round a cloister. Row 35 is a tower, seen
+from far off: round under a cone, a bell tower under a spire, a gate tower over an arched
+way, or a tower in stages under a needle spire. The faith's sacred places beside a temple
+aren't styled, and are in `art/tiles.png`.
+
+Rows 36 and 37 are rulers' tombs (`world/tombs.gd`), out past a town's fields. Row 36 is
+a stone tomb: for roundhouse builders a beehive tomb, its corbelled dome turfed over, a
+lintel over its door (under a steep stone cone in the mountains, a whitewashed cube under
+a dome in the desert); for longhouse builders a long chamber of great slabs under a roof
+of stone (a mastaba with a false door in the desert); for courtyard builders a little
+temple, columns under a pediment on a stepped base; for tall-house builders a tower tomb,
+its door high up, bands of carving round it. Row 37 is a royal tomb, a house's tomb
+rebuilt once it rules a kingdom, filling its cell and rising over the land round it,
+gilded: a great drum of stone under a mound of turf, crowned by a little drum (a great
+dome on a square base in the desert); a great mound ringed by standing stones in a ship's
+shape (a stepped pyramid in the desert); a mausoleum, a colonnade on a high base under a
+stepped roof, a gilded chariot at its top (a pyramid behind pylons in the desert); or a
+great tower in stages, statues in its niches, a gilded spire on top (a stepped tower in
+the desert). Turf is green for every people, not recoloured as roofs are. A house's first
+tomb, before it knows masonry, is a barrow of earth, unstyled, in `art/tiles.png`.
 
 ## Column blocks: states (`BuildingStyles.State`, `STATE_LABELS`)
 

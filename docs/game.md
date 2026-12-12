@@ -331,6 +331,13 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | Barns                   | Farming, taming, building        | The plough, axes       | Barns: food kept dry, more milk and eggs (below)  |
     | Watermills              | Farming, building, making tools  | Grinding stones, iron  | Watermills by the streams grind the grain (below) |
     | Windmills               | Farming, building                | Watermills, masonry    | Windmills on open ground grind the grain (below)  |
+    | Brick and tile kilns    | Digging clay, building, making tools, potters' shifts | Pottery, charcoal, roads | A brickworks: roofs of tile (below) |
+    | Horse mills             | Farming, taming, building        | Grinding stones, horses, roads | A horse mill turned by its horses or cattle (below) |
+    | Oil presses             | Farming, gathering, making tools | Grinding stones, pottery, iron | Oil pressed from the harvest for lamps (below) |
+    | Sawmills                | Fetching wood, building, carpenters' shifts | Watermills, forestry | A sawmill: planks, and more furniture (below) |
+    | Fulling mills           | Building, weavers' shifts        | Watermills, weaving    | A fulling mill: more cloth (below)                |
+    | Hammer mills            | Mining, building, smiths' shifts | Watermills, charcoal   | A hammer mill: more metalware, tools sooner (below) |
+    | Guilds                  | Living together, trading, workshop shifts | Town planning, fulling mills | Workshops grow into works (below) |
     | Dugout canoes           | Fishing, fetching wood           | Axes, nets, rafts      | Canoes: cross water, fish out on it (1.8 × catch) |
     | Plank boats             | Fishing, fetching wood, making tools | Canoes, bronze     | A dock, and boats of planks to fish from (below)  |
     | Sailing ships           | Sailing, fishing, trading        | Plank boats, weaving   | Ships under sail: bigger, faster, further (below) |
@@ -355,7 +362,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     Old Stone Age. One that knows three of nets, bows, drying, storage pits, baskets, huts,
     grinding stones, fish traps, fishing rods and rafts is in the Middle Stone Age. One that
     knows plots and two of hoes, sickles, pottery, irrigation, grinding stones, hens, cattle
-    and the plough is in the New Stone Age.
+    and the plough is in the New Stone Age. (There are more techs than one number's 64 bits
+    hold, so a town keeps the last of them, the Medieval mills and guilds, in a second.)
   - **Homesteads and building.** A band of 12 or more that knows huts and how to keep
     food (drying or storage pits) settles down as a homestead, if there's enough food and
     wood around its camp. A homestead stays put unless it starves, and builds one thing at a time
@@ -376,16 +384,24 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       tents, falling as they're housed (never under 0.5).
     - Walls score 3 at war, 1 while only threatened; an inn 2 once the town grumbles, 1
       otherwise; barns, mills, docks and ships 1; shrines, standing stones and temples 0.8;
-      the next trade's workshop 0.7 (see Trades and workshops); storage pits up to 0.6; a
-      drying rack, a pen and a smelter 0.5; old dwellings or the temple rebuilt finer 0.3;
-      ditches 0.25. So once half its people are housed, a town's walls, inn, barns and mills
+      the next trade's workshop 0.7 (see Trades and workshops); a brickworks, an oil press
+      and the trades' mills 0.6 (see Manufacturing); storage pits up to 0.6; a tomb owed to its
+      ruling house 0.6 (see Tombs); a workshop grown into a works, a drying rack, a pen and a
+      smelter 0.5; a temple's priests' house, tower and sacred place 0.4 (see Temples
+      spread); a fountain, a statue and a victory monument in its square 0.35 (see Roads and
+      growing towns); old dwellings rebuilt finer, the temple in stone or as a great temple, or the
+      ruling house's tomb as a royal tomb, 0.3; ditches 0.25. So once half its people are housed, a town's walls, inn, barns and mills
       come before more dwellings, its workshops once two thirds are, and its racks and pens
       before the last few.
     - Its ways move them: a devout town builds its temple before its huts (a temple scores
       2.1 at devout 0.8), a worldly one after its barns; the warlike and insular wall
       themselves in sooner; the mercantile and open build docks, ships and inns sooner (and
-      the mercantile workshops), the self-sufficient and close-knit barns, racks and pits;
-      the hierarchical rebuild their dwellings and temple finer sooner.
+      the mercantile workshops and works); the warlike and mercantile their smelters,
+      brickworks, presses and mills; the self-sufficient and close-knit barns, racks and pits;
+      the hierarchical rebuild their dwellings and temple finer sooner, and raise its
+      towers, their rulers' tombs, statues and monuments sooner; the devout build its
+      priests' house and sacred place sooner; the mercantile, open and worldly their
+      fountains.
   - **Gardens, plots and villages.** Farming grows gradually.
     - **Gardens.** A band that knows gardens sows a few near its camp each spring, from
       the seed of wild wheat, beans and vegetables, and reaps them when they ripen. A
@@ -465,8 +481,21 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       fighters, who fight a tenth harder, and chiefs and shamans don't do the everyday
       work.
     - **Legitimacy** (0–100) is how far a town accepts its rule. A shaman, a shrine or
-      temple and a chief's years raise it; hunger and paying tribute lower it, and raids
-      won or lost move it. A hungry band with weak rule is likelier to split in a quarrel.
+      temple, its ruling house's tomb, a statue of its chief and a chief's years raise it;
+      hunger and paying tribute lower it, and raids won or lost move it. A hungry band with
+      weak rule is likelier to split in a quarrel.
+    - **Tombs** ([tombs.gd](../world/tombs.gd)). When the first of a ruling house's chiefs
+      dies in power, their town raises the house a tomb, where its dead are laid. It stands
+      a little way off, past the town's rings, among or beyond its fields: on a rise if
+      there's one, and beside the tombs already there, so a town that has had several
+      houses has a burial ground. It's a **barrow**, a mound of turf over a chamber of
+      stone, or, once the town knows masonry, with stone near its camp, a **stone tomb** in
+      its people's style. A house that comes to rule a kingdom rebuilds its tomb as a
+      **royal tomb**, where it stands. While its tomb stands, the house holds its town the
+      more firmly, whatever its fortunes: 5 legitimacy, 10 for a royal tomb. The chronicle
+      tells of each ("Ostra raised a barrow for the dead of the house of Tamo"). A tomb
+      outlasts its house: a barrow stands on when its town is gone, and a stone tomb falls
+      into a ruin that lasts longer than any other.
   - **Faiths.** A band that learns of spirits and totems takes up its kin's faith, or its
     teacher's, or begins one of its own, honouring what it lives with: the deer mother
     for hunters, the spirit of the waters by a lake, the earth mother for farmers, the
@@ -482,6 +511,35 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - A town that knows shamans has a shaman (a priest, with temples), who heals its
       people and holds them to their faith. Towns raise **standing stones** at a sacred
       place, a **shrine** in camp and, in villages, a **temple**.
+    - **Temples grow** ([modules.gd](../world/modules.gd)). A town that knows masonry, with
+      stone near its camp, rebuilds its temple in stone, and once it has 150 people, its
+      stone temple as a **great temple**, the biggest building it has. A great temple holds
+      its town to its faith harder than a temple (6 against 4, where a shrine adds 2), pulls
+      on the towns that know it harder than a temple (twice, against half again), and lends
+      its chief 20 legitimacy, against a temple's 15.
+    - **Temples spread.** One at a time, as the town grows and can spare it, a temple takes
+      buildings beside it, and the bigger it has grown, the more:
+      - a **priests' house**, from 60 people once it knows priests: the temple's priests
+        live there and keep the town's learning, so it forgets its fragile techs half as
+        often, and it holds the town to its faith 1 more;
+      - a **tower**, from 100 people once its temple is of stone (a great temple takes
+        two): seen from far off, each makes the faith pull a quarter harder on the towns
+        that know the town;
+      - its faith's **sacred place**, from 40 people once it knows sacred places, as its
+        spirit has it: a grove for the old forest and the deer mother; a pool for the
+        spirit of the waters; carved poles for the ancestors, the wolf, the bull and the
+        horse; a cairn for the mountain; and a fire altar for the earth and the sun. It
+        holds the town to its faith 1 more, and its festivals draw one more guest from each
+        town that comes.
+
+      A temple stands at the edge of its town, so they go on open ground beside it, or a
+      field just past the town's rings, cleared for them, or else where a house stood, its
+      household building again elsewhere (a priests' house's becomes the priests'). They
+      weigh against the town's other buildings at 0.4 (see Choosing what to build): the
+      devout build a priests' house and sacred place sooner, the hierarchical a tower. The
+      chronicle tells of the first of each ("Ostra planted a sacred grove beside their
+      temple, for Kesha, the Deer Mother"), and of a great temple. Other buildings will
+      take modules of their own later.
     - **Festivals.** At midsummer and after the harvest, a town with standing stones, a
       shrine or a temple hosts the towns of its faith nearby. They feast and come to like
       each other more, and now and then a guest marries into the host's town.
@@ -643,10 +701,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     builds better): a hut or timber house for half of what building it took, a
     stone-and-timber house for 40%, a stone house for 30%, its walls having stood through
     the fire; flood damage for 60% of that, with only the silt to dig out and the daub to
-    lay on again. A homestead or village that moves away or dies out leaves its buildings
-    to fall into ruin: its dwellings, racks and pits, and its temples, smelters, keep,
-    inns, barns, mills and docks. The ruins crumble over the years, those of wattle and
-    timber within a few, those of stone over generations.
+    lay on again. The chronicle told of it as it first went up, and doesn't again as it's
+    mended. A homestead or village that moves away or dies out leaves its buildings to fall
+    into ruin: its dwellings, racks and pits, and its temples (with their priests' houses and
+    towers), smelters, keep, inns, barns, mills and docks, its rulers' stone tombs and its
+    fountain. Its standing stones, its temple's sacred place, its rulers' barrows, and the
+    statue and monument in its square stand on. The ruins crumble over the years, those of
+    wattle and timber within a few, those of stone over generations, and a tomb's longest
+    of all.
   - **Moving, splitting and joining.** A band moves camp when it's going hungry, or the
     land around has been stripped, and there is better land near. A band that grows too
     big, or big and hungry, splits: a party leaves to make camp under a new name, and the
@@ -738,7 +800,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       - too many vassals (more than five);
       - towns of other peoples, and of other faiths;
       - famine or sickness in its capital;
-      - battles and sieges won and lost.
+      - battles and sieges won and lost;
+      - a victory monument in its capital's square (+5).
 
       The band panel shows it, with its reasons ("Cohesion 62 · a new house +18, a foreign
       foe +15, legitimacy +9"). The higher it is, the more men and tribute the realm's
@@ -807,7 +870,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     timber houses once a town works bronze; houses of stone below and timber above once it
     knows masonry, or works iron, with a little stone near camp; and stone houses once it
     knows masonry with stone enough near camp (60 tiles of hills, mountains or gravel within
-    reach, as about half the camps near any stone have). A town rebuilds its old dwellings one at a time, and its temple in stone. What a
+    reach, as about half the camps near any stone have). A town rebuilds its old dwellings one at a time, and its temple in stone, and later as
+    a great temple (see Temples grow). What a
     dwelling is built of decides how readily it burns (a timber house four fifths as
     readily as a hut, a stone-and-timber house about half, a stone house under a third),
     how a flood harms it, what mending it costs, how warm it keeps, and how long its ruin
@@ -871,7 +935,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     quick, and raiders, traders and armies going far take the roads where that's quicker.
     A town that knows town planning paves a square round its fire, puts its temple, well
     and keep by the square and its smelter, pens and stores at its edge, and as a city
-    lays out six streets. Where a street runs out through the walls stands a **gate**: in a
+    lays out six streets. Once it knows masonry too, its square paved in stone, it puts up
+    one of each in the square ([decorations.gd](../world/decorations.gd)), on the paving
+    and off its main streets, so they take no room from its houses: a **fountain**, which
+    cheers its people; a **statue** of its chief, once they've ruled it ten years, which
+    lends their rule 5 legitimacy; and, as a
+    realm's capital with its glory high from battles and sieges won (three within a year
+    and a half, about), a **monument** to its victories, which holds the realm together
+    (cohesion +5) after the glory has faded. People walk round them. Where a street runs out through the walls stands a **gate**: in a
     siege, rams make for the gates and half the defenders hold them, and a broken gate
     lets attackers in until it's mended.
 
@@ -884,8 +955,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     **out of work**; with full stores they're at their leisure, and in autumn and winter
     idleness is the slack of the year that the stores are for. Each month a town counts the
     share of its asks that found no work, and its **cheer**: stories, songs and dances by
-    the fire, ale once it brews, a festival held or gone to in the last three months, and
-    its inns. Want of work (and of bread) stirs **unrest**, less the cheer, and unrest
+    the fire, ale once it brews, a festival held or gone to in the last three months, its
+    inns, and a fountain in its square. Want of work (and of bread) stirs **unrest**, less the cheer, and unrest
     wears down legitimacy. Past half, a village's out-of-work leave for the nearest town of
     their people or realm that has work ("For want of work, 33 of Shudia left for
     Nairviar"); past three-quarters it may **riot**: the stores looted, a building set on
@@ -893,8 +964,9 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     another (or a new chief, of a new house) in their place.
   - **Eras** ([eras.gd](../world/eras.gd)). The Ancient era gives way to the Classical, and
     that to the Medieval, with no year between them: each town moves on as it learns the
-    next era's hallmarks (for the Classical roads, kingship and iron working; for the
-    Medieval masonry, siege engines and town planning), a third of the way with each,
+    next era's hallmarks (for the Classical roads, kingship, iron working and brick and
+    tile kilns, a quarter of the way with each; for the Medieval masonry, siege engines,
+    town planning, fulling mills, hammer mills and guilds, a sixth of the way with each),
     turning from one era to the next on the way ("Ancient era, turning Classical"). The
     world's era is its people's, on the whole. The HUD names the world's era, the town
     panel each town's (beside its age: Stone, Copper, Bronze or Iron), and the chronicle
@@ -906,7 +978,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     most of the world's people no longer live in towns of the Medieval era"), and of the
     era's return.
   - **Lost knowledge.** Some advanced techs need enough people to keep them alive:
-    masonry, siege engines, town planning, watermills, windmills, plank boats and sails.
+    masonry, siege engines, town planning, watermills, windmills, plank boats, sails, brick
+    and tile kilns, sawmills, fulling mills, hammer mills and guilds.
     - A town keeps one while the towns it's in touch with that know it have 400 people or
       more between them. Those towns are itself, its realm, its allies and its trading
       partners.
@@ -980,8 +1053,9 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       cloth into dyed cloth, hides into leather, stone into carvings, grain into ale or
       bread, tallow rendered from the herds into candles, gold and silver into jewellery,
       fish into smoked fish. With too little to hand it makes less, and a town sends for
-      clay, stone or wood when it has less than a month's work of them. Goods wear out, a
-      tenth a month.
+      clay, stone or wood when it has less than a month's work of them. Brewers, bakers and
+      fish smokers work only from a surplus: they use none of the food a town needs for its
+      next 30 days, as brewing stopped in a dearth. Goods wear out, a tenth a month.
     - **What goods do.** Two and a half loads a head is plenty. Everyday goods in plenty
       cheer a town, more the more kinds (10 with four kinds); cloth and leather keep up to
       30% of the winter coughs away; and the fine goods, dyed cloth, carvings and jewellery,
@@ -990,12 +1064,26 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       one, half as fast again: metal tools and swords at the smithy, wooden ones at the
       carpenter's, nets, baskets and traps at the weaving shed, pots at the pottery, stone
       axes and grinding stones at the masons' lodge, hide armour at the tannery.
+    - **What shifts teach.** A shift teaches the town a lesson towards its trade's next
+      step, once it could learn it: the potters' brick and tile kilns, the smiths' hammer
+      mills, the carpenters' sawmills, the weavers' fulling mills (see Manufacturing).
+    - **Works.** A village of 150 that knows guilds grows one of its workshops into a
+      **works**, and another for every 75 people more: the trade it weighs best first. The
+      workshop is rebuilt bigger where it stands, as a **pottery works**, an **ironworks**, a
+      **joinery**, a **cloth hall**, a **dyers' hall**, a **tanyard**, a **masons' yard**, a
+      **brewery**, a **bakery**, a **candle works**, a **mint** or a **curing house**, and the
+      chronicle tells of it ("Ostra's pottery grew into a pottery works"). A works takes on
+      three times the hands a workshop does, so it makes three times the goods and uses
+      three times the materials, and the town sends for them sooner. It burns, floods and
+      is mended as its workshop does.
     - **Drawn** as a small building in the town's style, its yard beside it with its trade's
       work: a beehive kiln and pots, a forge under a lean-to and an anvil, stacked planks,
       a loom, dye vats and coloured cloth on a line, a hide on a frame, dressed stone and a
       carving, barrels, a domed oven, candles hung to dry, a strongbox and a crucible, fish
       over a smoking fire; its sign over the door in its trade's colour, smoke from those
-      that keep a fire. Its artisans are seen at work in the yard. Workshops burn by what
+      that keep a fire. Its artisans are seen at work in the yard. A works is its workshop
+      with a long hall rising behind it in the town's style, and a tall chimney smoking over
+      the yard for the trades that keep a fire. Workshops burn by what
       they're built of and what's in them (a carpenter's shavings and a chandler's tallow
       like thatch, a stone smithy hardly), flood, and are repaired as they were.
     - The town panel lists its trades and goods ("Trades: potters and smiths · pots in
@@ -1023,8 +1111,10 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Light.** Through the long winter evenings, a town that knows how burns lamps of fish
     oil and candles of tallow: a tenth of a load a hearth each winter day, lamps first. Its
     fishers bring home oil from the fish, its hunters tallow from the game, and each beast
-    culled from its herds some tallow, until it has two winters' worth put by. So fishing
-    towns burn lamps, herding towns candles, and towns with neither sit in the dark. With
+    culled from its herds some tallow, until it has two winters' worth put by; a town with
+    an oil press burns lamps whether it fishes or not, its farmers bringing oil home with
+    the harvest (see Manufacturing). So fishing towns burn lamps, herding towns candles,
+    and towns with neither sit in the dark. With
     all its hearths lit, its craftsmen get 30% more done in a winter day, it learns a fifth
     faster from living together, and it's the cheerier; with some of them lit, that share
     of it.
@@ -1034,7 +1124,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     winter. In a drought's summer months its cooking fires may too, up to half as often.
     The home catches by what it's built of, and the fire spreads to each dwelling or
     workshop beside a burning one with a 25% chance, as readily as that one catches (a
-    planned town's firebreaks halve it); in a drought everything catches more readily.
+    planned town's firebreaks halve it, and roofs of tile from a brickworks quarter it); in
+    a drought everything catches more readily.
     Each one burnt is left damaged, and may take one of its people with it. The chronicle
     tells of it, on a winter's night or a dry summer's day.
   - **Barns and mills.** A village builds as many as its fields need. Knowing barns, with
@@ -1042,10 +1133,31 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     2,000 days of its food dry, spoiling half as fast, and its byre and hay keep the herds
     in a quarter more milk and eggs. Knowing watermills, it builds a mill for every 20
     fields (none before it has 20), among them, beside a stream; knowing windmills, where
-    there's no stream, a windmill on open ground, on a rise if it can. A mill grinds the
-    grain and beans of 20 fields, which give half as much food again (grinding stones a
-    third). Once half its people are housed, a village builds its barns and mills before
-    more dwellings (see Choosing what to build).
+    there's no stream, a windmill on open ground, on a rise if it can; and knowing horse
+    mills, with horses or cattle to turn one, a horse mill among its fields. Where it could
+    build either, it builds the one its land and herds suit: a windmill on a rise to catch
+    the wind, a horse mill on the flat once it keeps six horses and cattle, and otherwise a
+    windmill. A mill grinds the grain and beans of 20 fields, which give half as much food
+    again (grinding stones a third). Once half its people are housed, a village builds its
+    barns and mills before more dwellings (see Choosing what to build).
+  - **Manufacturing** ([industry.gd](../world/industry.gd)). The crafts of the Classical and
+    Medieval eras build out among a village's fields, as its mills stand, and are left as
+    ruins when it goes. Each is weighed with the rest of what it would build, for industry.
+    - **Brickworks.** Knowing brick and tile kilns, with clay pits within reach, a village
+      builds a brickworks, and roofs its houses and workshops with its tiles: a fire spreads
+      from one to the next a quarter as often. The chronicle tells of it ("Ostra built a
+      brickworks, and roofed their houses with its tiles").
+    - **Oil press.** Knowing oil presses, with ten fields, a village builds an oil press:
+      its farmers bring home oil from the harvest (a hundredth of a load for each day of
+      food they reap) until it has its two winters' store, and it lights its lamps with it.
+    - **Mills turned by water.** By a stream among its fields, as a watermill stands, a
+      village builds a **sawmill** for its carpenters (knowing sawmills), a **fulling mill**
+      for its weavers (fulling mills) and a **hammer mill** for its smiths (hammer mills),
+      once it has their workshop. A shift at a workshop with its mill makes half as much
+      again; planks sawn at the sawmill go further, so building takes three quarters of the
+      wood; and toolmakers at a smithy with a hammer mill get on half as fast again.
+    - The town panel tells of it ("Industry: Roofs of tile · lamps of pressed oil · the
+      smiths' and carpenters' mills · a works").
   - **Watching.** The HUD counts the people, bands and peoples. Point at a person to see
     who they are and what they're doing ("Ilun, a woman of the Kavari, 24 · foraging ·
     Ostra (band of 23) · well fed", or "raiding Tamu", "reaping wheat", "making a hoe",
@@ -1118,13 +1230,38 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     drying racks, storage pits, wells, pens, shrines, temples and buildings going up, with
     standing stones at the sacred place nearby. Later, timber houses, then houses of stone
     below and timber above, then stone houses, stone temples, and the stone keep of a
-    capital; and inns,
+    capital. Great temples rise over the roofs round them, gilded at the top, each people's
+    its own way: a great dome on a ring of columns, a long hall between two towers, a
+    temple of columns under a pediment (behind great pylons in the desert), or four roofs
+    one above another (a stepped mound in the desert). Beside a temple stand its priests'
+    house, its herb garden fenced beside it, its towers (round under a cone, a bell tower
+    under a spire, a gate tower, or a tower in stages under a needle spire), and its sacred
+    place: a grove of dark evergreens round an offering stone, ribbons in their branches;
+    a still pool in a ring of stones, gold glinting at its bottom; painted poles topped with
+    faces, horns, wolves' ears and horses' heads; a cairn with cloths strung down from its
+    top stone; or a fire altar, its flames flickering before a disc of the sun. And inns,
     two storeys of timber, the upper jutting over the street, a sign hanging out. Out in
     the woods, charcoal burners' clamps smoulder: low mounds of turf, smoke curling from
     their tops. Among the fields stand barns, long and dark under steep thatch, their doors
     open on the hay; watermills by the streams, wheels turning; and windmills, their sails
-    going round. On the shore, docks: landing stages of planks on posts, with barrels,
-    crates and nets; and beside them ships going up on the stocks, ribs standing.
+    going round. Later, brickworks, their bottle kilns smoking by stacks of bricks and
+    tiles; oil presses under their sheds, jars of oil beside them; sawmills, fulling mills
+    (cloth stretched on tenter frames) and hammer mills (a forge's chimney smoking, the
+    hammer rising and falling) by the streams, wheels turning; and horse mills, a horse
+    walking round the sweep. Past the fields, rulers' tombs: barrows, grassy mounds ringed
+    by kerbstones, a doorway of three great stones in their sides; stone tombs in each
+    people's style (a beehive tomb, its dome turfed over; a long chamber of great slabs; a
+    little temple on a stepped base; a tower tomb, its door high up); and royal tombs
+    rising over the land round them, gilded (a great drum of stone under a mound of turf; a
+    great mound ringed by standing stones in a ship's shape; a mausoleum, a colonnade under
+    a stepped roof, a chariot on top; a great tower in stages, statues in its niches), each
+    its region's way too, a pyramid or a mastaba in the desert. In a town's square, a
+    fountain, water falling from its bowl into its basin; a statue of its chief on a
+    plinth, in bronze, standing, seated on a throne or on horseback; and a victory
+    monument: a carved column under a gilded winged victory, an obelisk, a stone carved
+    with the battle, or a trophy of the beaten foe's arms. On the shore, docks: landing
+    stages of planks on posts, with barrels, crates and nets; and beside them ships going
+    up on the stocks, ribs standing.
   - Ships on the water: plank boats rowed by their crews, and sailing ships under a
     striped square sail, their wake behind them; moored by the dock, or out fishing with a
     net over the side.

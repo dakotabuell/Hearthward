@@ -4,7 +4,8 @@ The plan for the people of Hearthward: how they live, organise, progress and
 fight, and the order they're built in. Update the status of each phase as work lands.
 
 **Status:** Phases 1 to 8g, 8i to 8k, 9, 9b and 9c done, Phase 8h's seas, ships and
-ports, and names that change, 2026-12-11:
+ports, names that change, and Phase 10's manufacturing and mills, and its temples, tombs
+and decorations, 2026-12-12:
 - people and bands;
 - knowledge and building;
 - relations and conflict;
@@ -58,7 +59,16 @@ ports, and names that change, 2026-12-11:
 - names that change (after Phase 10's part 3): each people's tongue changing its sounds,
   sooner the more its ways drift, and the names of its people, tongue, towns, realms and
   houses changing with it; kingdoms taking land names, and houses named after their
-  founders, in their people's tongue.
+  founders, in their people's tongue;
+- manufacturing and mills (Phase 10's part 4): brickworks whose tiles slow fires, oil
+  presses, sawmills, fulling mills and hammer mills by the streams, horse mills where no
+  other mill can turn, and workshops grown into works in big towns, with seven Classical
+  and Medieval techs kept in a second number;
+- temples, tombs and decorations (Phase 10's part 5): temples rebuilt in place from timber
+  to stone to great temples, taking modules beside them (a priests' house, towers and
+  their faith's sacred place); rulers' barrows and stone tombs, rebuilt as royal tombs
+  for a kingdom's house, which outlast their houses; and a fountain, a ruler's statue and
+  a victory monument in a planned town's square.
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
@@ -70,7 +80,11 @@ workshops, manufacturing and mills, and temples, monuments and decorations. The 
 are done (with dwellings of four materials that stand up to fire and flood as they're
 built), and of the third the workshops: twelve trades, each town taking up its own mix,
 each workshop its artisans' home too. People's lifelong trades, goods traded between towns
-and markets are still to come in it.
+and markets are still to come in it. The fourth is done: brickworks, oil presses, the
+trades' mills turned by water, horse mills, and works. So is the fifth: temples that grow
+and take modules (other buildings' modules are a ticket for later), rulers' tombs, and
+what a town puts up in its square. Monasteries, market crosses, gardens and carved posts
+are left for later.
 
 "Long runs" (below the roadmap) measures worlds over 150 years, and sets out the
 designer's choices on how big a world should grow and how to run it faster. "Scale"
@@ -3181,6 +3195,23 @@ as one ring of daub.
    wealth and ways: carved posts, rulers' statues, victory monuments, fountains and paved
    squares, market crosses, gardens and banners, for cheer and prestige.
 
+   Asked for as it began (2026-12-11): "Let make temples a structure that can grow and
+   expand. I want to set the stage to let buildings have modules, but for a future ticket."
+   So temples come first, and they both grow and spread:
+   - **Grow.** A temple is rebuilt bigger in place as its town rises, as a workshop grows
+     into its works: of timber, then of stone, then a **great temple** in a big town.
+   - **Spread.** A temple takes **modules**, smaller buildings on the tiles beside it that
+     belong to it, one at a time as the town can afford them. They are a **priests'
+     house**, whose priests keep the town's learning; a **tower**, once the temple is of
+     stone, seen from afar; and its faith's **sacred place**, by the faith's spirit. A
+     bigger temple takes more of them.
+   - **The stage for modules.** Modules are a table of their own (Modules): what each
+     belongs to, needs and does, and where it goes. For now only temples have any; giving
+     other buildings theirs (a keep's towers and hall, a farmstead's byre and granary, an
+     inn's stables, a works' yards) is a ticket for later (build/issues/building-modules.md).
+
+   Tombs for rulers, and decorations, follow the temples.
+
 Each part ends as the phases before did: the smoke test with and without the native core,
 the benchmark on a Large map, a 300-year Medium run, and the docs.
 
@@ -3420,6 +3451,320 @@ lifelong trades, goods traded between towns and markets are still to come.
   covers Parts 2 and 3 together (Part 1 was measured before), but its two years come
   before any village builds a workshop. The late game is no slower either: the 300-year
   Medium run took 1,942 s with Part 3 against 2,099 s with Part 2, on a shared machine.
+
+#### Part 4 as built: manufacturing and mills
+
+See `world/industry.gd` (Industry), with changes in `world/knowledge.gd`, `world/towns.gd`,
+`world/artisans.gd`, `world/people.gd`, `world/eras.gd`, `world/world_saves.gd`,
+`world/world_checks.gd`, `tools/draw_tiles.gd` and `scenes/world/terrain.gdshader`.
+
+- **A second number of techs.** 61 of the 64 bits of `Towns.known` were taken. Techs from
+  `Knowledge.WORD` (64) on are bits of a second number, `Towns.known_more` (and
+  `forgotten_more`), with their needs in that number in `Knowledge.NEEDS_MORE` and the
+  fragile ones in `FRAGILE_MORE`. GDScript's `1 << 64` silently wraps round to 1, so
+  nothing shifts by a tech's number any more: `Knowledge.has`, `bit`, `needs`,
+  `is_fragile` and `can_learn(known, known_more, tech)` read the right number, and the
+  loops that run often test each number's bits themselves. Saves keep the second number
+  since format 27; towns in older saves know none of it.
+- **Seven techs**, Classical and Medieval:
+
+  | Tech                 | Needs                          | Taught by                               | Lessons | Fragile | Gives                          |
+  | -------------------- | ------------------------------ | --------------------------------------- | ------- | ------- | ------------------------------ |
+  | Brick and tile kilns | pottery, charcoal, roads       | clay, building, toolmaking, potters' shifts | 500 | yes     | a brickworks                   |
+  | Horse mills          | grinding, horses, roads        | farming, taming, building               | 300     |         | a horse mill                   |
+  | Oil presses          | grinding, pottery, iron        | farming, gathering, toolmaking          | 350     |         | an oil press                   |
+  | Sawmills             | watermills, forestry           | wood, building, carpenters' shifts      | 500     | yes     | a sawmill                      |
+  | Fulling mills        | watermills, weaving            | building, weavers' shifts               | 500     | yes     | a fulling mill                 |
+  | Hammer mills         | watermills, charcoal           | mining, building, smiths' shifts        | 600     | yes     | a hammer mill                  |
+  | Guilds               | town planning, fulling mills   | living together, trading, shifts        | 600     | yes     | works                          |
+
+  The last four need a fragile tech, so they're fragile too (WorldChecks holds that
+  closure); kilns are fragile of their own (roof tiles were a lost art after Rome). A
+  shift at a workshop teaches a lesson of its trade's next step, once the town could
+  learn it (`Artisans.TEACHES`).
+- **Eras** (decision 22). The Classical era's hallmarks gained kilns (four, a quarter of the
+  step each), the Medieval era's fulling mills, hammer mills and guilds (six, a sixth each),
+  so a town needs water mills (behind iron) and guilds (behind town planning and fulling)
+  to be wholly Medieval.
+- **The buildings** (Structure 48 to 65, appended): twelve works (48 to 59, one for each
+  trade, in `Artisans.Trade`'s order), then the brickworks, oil press, sawmill, fulling
+  mill, hammer mill and horse mill.
+
+  | Building     | Wood | Stone | Clay | Days | Where                          | Wanted                                          |
+  | ------------ | ---- | ----- | ---- | ---- | ------------------------------ | ----------------------------------------------- |
+  | Brickworks   | 8    | 4     | 16   | 30   | among the fields               | kilns, clay pits within reach                   |
+  | Oil press    | 14   | 8     | 2    | 25   | among the fields               | oil presses, 10 fields                          |
+  | Sawmill      | 24   | 10    | 0    | 45   | by a stream among the fields   | sawmills, a carpenter's shop                    |
+  | Fulling mill | 20   | 12    | 0    | 45   | by a stream among the fields   | fulling mills, a weaving shed                   |
+  | Hammer mill  | 20   | 16    | 0    | 50   | by a stream among the fields   | hammer mills, a smithy                          |
+  | Horse mill   | 16   | 8     | 2    | 30   | among the fields               | horse mills, horses or cattle, a mill short     |
+  | A works      | 12–30 | 4–30 | 0–16 | 32–50 | where its workshop stood   | guilds, 150 people (one more each 75)           |
+
+  The first five score 0.6 in the weighing (for industry: warlike and mercantile 0.3); the
+  horse mill scores as the other mills do (1, for the harvest), and ties go to a watermill
+  by a stream first; a works scores 0.5 (as workshops, for trade). What stands among the
+  fields is left a ruin when a town goes. (As first built, the horse mill was listed after
+  the windmill, so a town that knew windmills never built one; see After the run.)
+- **What they do.** A brickworks roofs a town in tile: a fire spreads from one building to
+  the next a quarter as often (`TILED_SPREAD`). An oil press: farmers bring home 0.01 of
+  oil for each day of food they reap, until the town has its two winters' store, and the
+  town burns lamps fish or no fish. A shift at a workshop with its trade's mill makes 1.5
+  loads; building with a sawmill's planks takes 0.75 of the wood; toolmakers at a smithy
+  with a hammer mill get on 1.5 times as fast again. A horse mill grinds as other mills.
+- **Works.** `Industry.works_wanted`: none before guilds and 150 people, then one, and one
+  more for every 75, never more than its workshops. The workshop it weighs best
+  (`Artisans.weigh`) is rebuilt in place as its works (`Towns._outdated`, as an old
+  dwelling is: the tile is a site meanwhile, and the town builds nothing else). A works
+  takes WORKS_HANDS (3) turns in each round of the town's shifts, fetches three times the
+  materials, burns and floods as its workshop, and is mended as a works.
+- **Drawn.** `art/tiles.png` rows 89 to 94 (four frames each: the kiln's smoke, the wheels
+  turning with the saw and the hammer, the horse walking round; the press four variants),
+  ruins as a mill's. The building sheets gained rows 21 to 32: each works is its workshop
+  with a hall rising behind it in the style, and a chimney for the fired trades. The far
+  view roofs works, and a brickworks in tile.
+- **The panel**: "Industry: Roofs of tile · lamps of pressed oil · the smiths' and
+  carpenters' mills · a works". The chronicle: "Ostra built a brickworks, and roofed their
+  houses with its tiles", "Ostra's pottery grew into a pottery works".
+- **Tests**: `_check_manufacturing`: the tables and the closure of fragile techs over both
+  numbers; a village of 150 wanting each building and a works, placed among its fields and
+  the sawmill by a stream; what each does; a works rebuilt, told of, taking three times the
+  shifts and materials, burned and mended (and not told of again); a horse mill built with
+  horses and no other mill; sawmills taught by shifts and felling, learned, and forgotten
+  before the watermills; guilds needing bits of both numbers; both numbers, and what's
+  being mended, saved, and a version-26 save loading with none of either; and fires under
+  tile against thatch.
+- **Cost.** The benchmark against the last commit, alternately: at first Large 19.10 and
+  19.25 ms a day against 18.90 and 18.84, about 1.5% slower in both, though its two years
+  come before any village builds any of this. The second number had made the monthly
+  lessons from neighbours call `Knowledge.has` for every tech of every town a town knows;
+  testing each number's bits there instead, Large 18.88 and 18.85 against 18.34 and 19.04,
+  Medium 4.30 and 4.33 against 4.27 and 4.49: within the noise.
+- **Mending isn't told again.** A building mended after a fire, a flood or a sack went up
+  through a site as a new one does, and the chronicle told of it again when it was done: a
+  works in a town taken in war "grew into" its works once more, and a town's only storage
+  pit, burned and mended, was its "first" again. A site now keeps whether it mends what
+  stood there (`Towns.site_repair`: it's built for less than building anew,
+  `repair_share`), saved since format 27, and what's mended isn't told of again. On seed
+  4321, 43 of 200 years' 977 tellings of a town's first building were repeats (a building
+  lost for good and built again), against 254 of 1,110 before; the 300-year run below,
+  made before the fix, told of 133 works growing for 86 that grew.
+- **The 300-year run** (seed 1234, Medium), against the last commit's (Part 3, with
+  names), with the deaths from hunger in the 25 years before each line:
+
+  | Year | People (before / now) | Towns (before / now) | Villages | Died of hunger |
+  | ---- | --------------------- | -------------------- | -------- | -------------- |
+  | 126  | 2,346 / 2,275         | 49 / 48              | 33 / 31  | 36 / 43        |
+  | 176  | 5,356 / 5,198         | 89 / 91              | 54 / 66  | 154 / 445      |
+  | 226  | 8,170 / 9,036         | 105 / 119            | 69 / 87  | 586 / 883      |
+  | 276  | 10,040 / 11,117       | 125 / 125            | 77 / 81  | 1,898 / 2,720  |
+  | 301  | 11,284 / 10,904       | 121 / 127            | 80 / 76  | 2,638 / 3,355  |
+
+  The worlds part ways from about year 80, as the new techs come in, and grow alike: this
+  one ahead from year 201 to 276, and behind at 301 after a hungrier, more warlike last
+  quarter century. Hunger climbs through the last century in both, as the land fills.
+  Here a third more died of it over the 300 years (9,939 against 7,481), but on seed 4321
+  a quarter fewer over 200 (1,323 against 1,740, with 6,897 people at year 201 against
+  7,448), so the difference is each world's own history. The one new draw on food is the
+  works of the bakers, brewers and fish smokers, with three times a workshop's shifts: a
+  brewery takes about 4% of what a town of 160 eats, while it has ten days a head put by.
+- **What stood at year 301**: 50 brickworks (and 5 burned or ruined), 77 oil presses, 125
+  horse mills, 7 fulling mills, 6 hammer mills and 4 sawmills, beside 38 watermills and
+  198 windmills. 56 towns were roofed in tile and 85 pressed oil; 13 had the weavers'
+  mill, 9 the smiths' and 5 the carpenters' (what stands among the fields serves every
+  town whose field_far reaches it, so neighbours share). 70 works stood in 43 towns: 11
+  bakeries, 10 tanyards, 10 candle works, 9 ironworks, 7 joineries, 7 dyers' halls, 6
+  curing houses, 5 breweries, 3 masons' yards, a pottery works and a cloth hall. Only 13
+  villages then had 150 people (all of them knowing guilds): most towns with works had
+  grown to 150 and shrunk since, and a works stands once it's built.
+- **Horse mills come first.** They need grinding, horses and roads, and aren't fragile,
+  while watermills wait for iron (and a stream) and windmills for masonry, and both are
+  lost in dark ages. So most towns build a horse mill long before they could build another
+  (the first in year 74, the first watermill in 90 and windmill in 94), and keep it, as it
+  grinds as well. By year 176 the chronicle had told of 42 towns' first horse mills, 5
+  watermills and 22 windmills, against 12 watermills and 30 windmills before. Mills for
+  the trades are rare, needing a stream among the fields and fragile knowledge: the first
+  fulling mill in year 131, sawmill in 151 and hammer mill in 191. The first works grew in
+  year 104, in the first Medieval town.
+- **Eras** (decision 22). On seed 1234 the first town came into the Classical era in year
+  83 (89 before) and most of the world's people by 88 (91); the first Medieval town in 103
+  (101), and most by 163 (154). On seed 4321: Classical 82 and 89 (85 and 90), Medieval
+  105 and 147 (106 and 122). So most of the world now spends 75 and 58 years Classical,
+  against 63 and 32. The era starts a little sooner, as a town with roads, iron and kilns
+  (three of the four hallmarks) is Classical before it has a king.
+- **Lost knowledge.** Over the 300 years towns forgot kilns 240 times, sawmills 226, hammer
+  mills 166, fulling mills 163 and guilds 137: as often as the old fragile techs (sails
+  215, catapults 202, windmills 198). Those were forgotten as often as before all told
+  (1,165 times, against 1,176), but watermills (114 against 173) and town planning (145
+  against 215) less: a town loses what needs a tech before the tech itself, and the
+  trades' mills and guilds now go first. At year 301, 116 of the 127 towns knew kilns and
+  10 had forgotten them; 114 knew sawmills, 112 fulling and hammer mills, 111 guilds, and
+  all 127 horse mills and oil presses. 16 towns (921 people) were Classical and 111 (9,983)
+  Medieval.
+- WorldChecks found no problems in either run. This one took 1,865 s; the last commit's
+  2,055 s, alongside two other runs.
+- **After the run** (the designer's answers, 2026-12-11).
+  - "Horse mills or windmills should be an option." A town that could build either builds
+    the one its land and herds suit (`Industry.prefers_horse_mill`). A windmill goes on a
+    rise among its fields, where the wind blows. A horse mill goes on the flat once the
+    town keeps `BEASTS_FOR_MILL` (6) horses and cattle. Otherwise it builds a windmill.
+    The one it would rather is listed first, so it wins the tie.
+  - For food, "do what makes sense". Brewers, bakers and fish smokers work only from a
+    surplus: they draw on a town's food beyond `Artisans.SURPLUS_FOOD` (30) days a head,
+    as brewing stopped in a dearth. So a works of theirs can't eat into the stores that
+    see a town through the winter, and nor can their workshops.
+  - Both are checked in the smoke test. They change no save.
+
+#### Part 5 as built: temples that grow and spread, rulers' tombs and town squares
+
+Temples came first, then tombs and the square (below).
+
+See `world/modules.gd` (Modules), with changes in `world/towns.gd`, `world/faiths.gd`,
+`world/leaders.gd`, `world/humans.gd`, `world/world_data.gd`,
+`world/world_simulation.gd`, `world/building_styles.gd`, `tools/draw_tiles.gd`,
+`scenes/world/terrain_layer.gd` and `scenes/world/terrain.gdshader`.
+
+- **Eight new kinds of structure** (66 to 73): `GREAT_TEMPLE`, its modules
+  `PRIESTS_HOUSE` and `TEMPLE_TOWER`, and the five sacred places `GROVE`, `SACRED_POOL`,
+  `CARVED_POLES`, `CAIRN` and `ALTAR`. The first three are styled (building sheet rows 33
+  to 35) and solid. The sacred places are rows 95 to 99 of `art/tiles.png`, aren't solid,
+  and the fire altar's flames flicker in four frames. Saves needed nothing new: a temple's
+  stage and its modules are counted from what stands (format 27 still).
+- **Grow.** `Towns.TEMPLES` lists a temple's stages: `TEMPLE`, `STONE_TEMPLE`,
+  `GREAT_TEMPLE`. `Towns._temple` holds the town's stage (0 for none) and `_temple_at` its
+  tile. A town that knows masonry, with stone near camp, rebuilds a timber temple in stone,
+  and a stone temple as a great temple once it has `Humans.GREAT_TEMPLE_SIZE` (150) people.
+  Both rebuilds go in place (`_outdated`), at `PRIORITY_PRESTIGE`. A great temple costs 20
+  wood, 70 stone and 12 clay, over 90 days. It holds its town to its faith 6
+  (`Faiths.HOLD_GREAT_TEMPLE`, against a temple's 4), pulls on others 2 (against 1.5), and
+  lends 20 legitimacy (against 15).
+- **Spread** (`Modules`). Each kind of module is a row of the tables:
+
+  | Module        | Takes it (by `CORES`)                      | Needs                     | From | Weighed for | Does                                    |
+  | ------------- | ------------------------------------------ | ------------------------- | ---- | ----------- | --------------------------------------- |
+  | Priests' house | any temple, one                           | priests                   | 60   | faith       | forgetting × 0.5, hold +1; a home        |
+  | Tower         | a stone temple one, a great temple two     | masonry, stone near camp  | 100  | prestige    | pull × 1.25 each                         |
+  | Sacred place  | any temple, one                            | sacred places, a faith    | 40   | faith       | hold +1; festival guests +1 a town      |
+
+  The sacred place is built as its faith's spirit has it (`SACRED_PLACES`): carved poles
+  for the ancestors, the wolf, the bull and the horse; a grove for the deer and the forest;
+  a pool for the waters; a cairn for the mountain; an altar for the earth and the sun. Each
+  module is wanted at `Towns.PRIORITY_MODULE` (0.4) while its temple has room for more.
+- **Belonging by where it stands.** A module belongs to the temple it stands beside.
+  `Towns._count_buildings` counts the modules on the six tiles round the town's temple
+  into `Towns._modules`, so a temple rebuilt in place keeps its modules, and nothing new
+  is saved. A priests' house counts as one of the town's homes.
+- **Room.** A probe at year 221 of the Part 4 run (seed 1234) looked at the 32 temples
+  standing. Every one stood on its town's edge ring, and none had an open tile within two
+  of it inside the rings. So `Modules.spot` takes a tile beside the temple, off lanes and
+  streets, in this order: open ground; a field just past the rings (cleared as the site
+  begins: `Towns._begin_site`, `_clear_field`); or a dwelling within them, whose household
+  builds again elsewhere. Counting those, the 32 temples had 0 such tiles for 7 of them,
+  1 for 8, 2 for 8, 3 for 6, 4 for 2 and 5 for 1.
+- **Ruins.** The great temple, priests' house and tower are `LASTING`: they fall to ruin
+  with their town, even past its rings, remembered as what they were. The great temple's
+  and the tower's ruins last as long as a keep's, the priests' house's half as long
+  (`WorldSimulation.RUIN_LASTS`). The sacred places stand on, as
+  standing stones do (`Towns.LEFT_STANDING`).
+- **The chronicle** tells of a town's first of each module ("Ostra planted a sacred grove
+  beside their temple, for Kesha, the Deer Mother.") and of its great temple ("Ostra's
+  stone temple grew into a great temple to Kesha, the Deer Mother.").
+- **Modules for other buildings** are a ticket for later (`build/issues/building-modules.md`):
+  a keep's towers and hall, a farmstead's byre and granary, an inn's stables, a works'
+  yards, a dock's slipway, each a row of the tables.
+- **Checked** in the smoke test (`_check_temples`): the tables; what a town with a temple
+  wants and where it finds room (open ground, then a field, then a house); the grove
+  planted on a cleared field and the priests' house where a house stood; the rebuilds in
+  stone and as a great temple, its modules kept; the hold, pull and festival guests; half
+  the forgetting over a thousand years; and the ruins when the town goes, the grove left
+  standing.
+
+Then rulers' tombs, in `world/tombs.gd` (Tombs), and what a town puts up in its square,
+in `world/decorations.gd` (Decorations), with changes in `world/towns.gd`,
+`world/leaders.gd`, `world/people.gd`, `world/unrest.gd`, `world/realms.gd`,
+`world/world_saves.gd` and `world/world_checks.gd`, and the files above.
+
+- **Six more kinds of structure** (74 to 79): `BARROW`, `TOMB`, `ROYAL_TOMB`, `FOUNTAIN`,
+  `STATUE` and `MONUMENT`. The stone and royal tombs are styled (building sheet rows 36
+  and 37) and solid. The barrow and the three in the square are rows 100 to 103 of
+  `art/tiles.png` and aren't solid: people walk over a barrow and round the rest. The
+  fountain's water falls in four frames.
+
+  | Kind       | Wood | Stone | Clay | Days |
+  | ---------- | ---- | ----- | ---- | ---- |
+  | Barrow     | 4    | 6     | 0    | 40   |
+  | Stone tomb | 4    | 40    | 4    | 60   |
+  | Royal tomb | 8    | 90    | 8    | 120  |
+  | Fountain   | 0    | 20    | 4    | 30   |
+  | Statue     | 0    | 10    | 0    | 40   |
+  | Monument   | 0    | 25    | 0    | 45   |
+
+- **A tomb for each ruling house** (`WorldData.house_tomb`, its tile, or -1). When a chief
+  dies in power (`People.remove`, `Tombs.died`) and their house has no tomb standing, the
+  town owes it one (`Towns.tomb_owed`). It's wanted at `Tombs.PRIORITY` (0.6), for
+  prestige: a stone `TOMB` once the town knows masonry, with stone near its camp, or else
+  a `BARROW`. A kingdom's capital (`kingdom_since`) that knows masonry rebuilds its
+  house's barrow or tomb as a `ROYAL_TOMB` in place (`Towns._outdated`), at
+  `PRIORITY_PRESTIGE`. A house that loses its tomb (crumbled, or built over) owes itself
+  another at its next chief's death.
+- **Where.** `Tombs.spot` takes open ground past the rings, from `field_near` to
+  `field_far`, off the roads, on the land the town stands on: beside another tomb first
+  (+4), then on a hill (+2), nearest first. So a town that has had several houses has a
+  burial ground.
+- **What a tomb does.** While its tomb stands, the ruling house holds its town the more
+  firmly whatever its fortunes: its legitimacy drifts towards 5 more (`Tombs.LEGITIMACY`;
+  `ROYAL_LEGITIMACY` 10, in `Leaders._drift`).
+- **The square** (`Decorations`). A town that knows town planning paves the six tiles
+  round its fire once it has three rings (Roads), in stone once it knows masonry. Then it
+  wants one of each Kind at `Decorations.PRIORITY` (0.35), each on a square tile paved in
+  stone with nothing on it, one its main streets don't run out from if it can
+  (`Decorations.spot`). So they take no room from its houses, and the streets stay clear.
+  - A **fountain**: cheer +5 (`FOUNTAIN_CHEER`, in `Unrest.cheer_of`). Weighed for cheer,
+    so the mercantile, open and worldly build it sooner.
+  - A **statue** of its chief, once they've ruled it `STATUE_REIGN` (10) years, as long as
+    a chief's years go on adding to their legitimacy (`Leaders.MOST_REIGN`): legitimacy +5
+    (`STATUE_LEGITIMACY`). It first asked for 30 bars of silver's worth in the treasury
+    (`Towns.treasure`), but the first runs with it raised only one and two statues in 276
+    years: by year 301 no town on either seed held a bar, the gold and silver within reach
+    long dug out and spent.
+  - A **monument** to its victories, as a realm's capital with `MONUMENT_GLORY` (12, three
+    battles or sieges won within a year and a half, about): cohesion +5 to its realm
+    (`MONUMENT_COHESION`, "a victory monument" in `Realms.cohesion_reasons`), lasting after
+    the glory fades.
+
+  The statue and the monument are weighed for prestige, so the hierarchical build them
+  sooner. What stands is counted (`Towns._decorations`, a bit for each Kind), so nothing
+  new is saved.
+- **Ruins.** A barrow, a statue and a monument stand on when their town is gone
+  (`Towns.LEFT_STANDING`). A stone tomb, a royal tomb and a fountain fall into ruin
+  (`LASTING`), tombs even past the rings (`FAR`). Their ruins last longest of all
+  (`WorldSimulation.RUIN_LASTS`): a royal tomb's 8, a tomb's 5, against a keep's 3 and a
+  fountain's 2.5.
+- **Saves.** `house_tomb` and `tomb_owed`, in format 27, unreleased, so it isn't bumped. A
+  format-27 save without them (from part 4) loads with no tombs. `WorldChecks` checks that
+  each `tomb_owed` is a house or -1, that `house_tomb` has a slot for each house with its
+  tiles on the map, and that no two houses share a standing tomb.
+- **The chronicle** tells of each: "Oshori raised a barrow for the dead of the house of
+  Werhouyai." "… built a stone tomb for the dead of …", "… rebuilt the tomb of … as a
+  royal tomb." "Ostra built a fountain in their square." "Ostra raised a statue of Tamo,
+  their chief, in their square." "Ostra raised a monument to their victories in their
+  square."
+- **Left for later** from the plan: monasteries (with building modules), market crosses
+  (with markets), gardens, carved posts, and banners beyond the realms' own.
+- **Checked** in the smoke test. `_check_tombs` covers:
+  - the tables;
+  - a chief's death leaving a barrow owed, wanted on a hill and raised, with the chronicle,
+    the drawing and the legitimacy;
+  - a kingdom's capital rebuilding it as a royal tomb;
+  - a second house's stone tomb beside it, `WorldChecks` content;
+  - a save's round trip, and a format-27 save without tombs;
+  - the ruins when the town goes, the barrow standing.
+
+  `_check_decorations` covers:
+  - the tables;
+  - the fountain on the paved square, off the main streets, and its cheer;
+  - the statue once its chief has ruled ten years, and its legitimacy;
+  - the monument once there's glory, and its cohesion after the glory has gone;
+  - the ruins: the fountain falls, and the statue and monument stand.
 
 ### Names: tongues that change, and the kingdoms and houses named in them (done)
 

@@ -3,15 +3,15 @@ extends RefCounted
 ## How buildings look (docs/humans-plan.md, Phases 8k and 10): by region, and by people.
 ##
 ## Every styled building (KINDS: tents, huts, timber and stone houses, temples of timber and
-## of stone, inns, barns, and the artisans' workshops) is drawn for its town's region
-## (Region: the lie of the land round
-## its camp, region_at) and in its people's style (Cultures.style). Each style builds in
-## shapes of its own (FORMS), in colours of its own: thatch and timber builds roundhouses,
-## turf and tar longhouses, whitewash and terracotta courtyard houses, and ochre and reed
-## tall houses. The region sets the materials (the grassland's thatch, timber and tiles, the
-## desert's mud brick, flat roofs and domes, the mountains' stone and steep roofs), and the
-## age which building it is (huts, then timber houses, then houses of stone below and timber
-## above, then stone houses).
+## of stone, inns, barns, the artisans' workshops and works, great temples with their
+## priests' houses and towers, and ruling houses' stone and royal tombs) is drawn for its
+## town's region (Region: the lie of the land round its camp, region_at) and in its people's
+## style (Cultures.style). Each style builds in shapes of its own (FORMS), in colours of its
+## own: thatch and timber builds roundhouses, turf and tar longhouses, whitewash and
+## terracotta courtyard houses, and ochre and reed tall houses. The region sets the
+## materials (the grassland's thatch, timber and tiles, the desert's mud brick, flat roofs and
+## domes, the mountains' stone and steep roofs), and the age which building it is (huts, then
+## timber houses, then houses of stone below and timber above, then stone houses).
 ##
 ## Each region has a sprite sheet of its own (SHEETS, drawn by tools/draw_tiles.gd; their
 ## legend is art/buildings/README.md): a row for each of KINDS, in that order, labelled by
@@ -35,10 +35,18 @@ const KINDS: Array[int] = [WorldData.Structure.TENT, WorldData.Structure.HUT, Wo
 		WorldData.Structure.POTTERY, WorldData.Structure.SMITHY, WorldData.Structure.CARPENTRY,
 		WorldData.Structure.WEAVERY, WorldData.Structure.DYEWORKS, WorldData.Structure.TANNERY,
 		WorldData.Structure.LODGE, WorldData.Structure.BREWHOUSE, WorldData.Structure.BAKEHOUSE,
-		WorldData.Structure.CHANDLERY, WorldData.Structure.GOLDSMITHY, WorldData.Structure.SMOKEHOUSE]
+		WorldData.Structure.CHANDLERY, WorldData.Structure.GOLDSMITHY, WorldData.Structure.SMOKEHOUSE,
+		WorldData.Structure.POTTERY_WORKS, WorldData.Structure.IRONWORKS, WorldData.Structure.JOINERY,
+		WorldData.Structure.CLOTH_HALL, WorldData.Structure.DYERS_HALL, WorldData.Structure.TANYARD,
+		WorldData.Structure.MASONS_YARD, WorldData.Structure.BREWERY, WorldData.Structure.BAKERY,
+		WorldData.Structure.CANDLE_WORKS, WorldData.Structure.MINT, WorldData.Structure.CURING_HOUSE,
+		WorldData.Structure.GREAT_TEMPLE, WorldData.Structure.PRIESTS_HOUSE, WorldData.Structure.TEMPLE_TOWER,
+		WorldData.Structure.TOMB, WorldData.Structure.ROYAL_TOMB]
 const KIND_LABELS: Array[String] = ["tent", "hut", "house", "stone_timber_house", "stone_house", "temple",
 		"stone_temple", "inn", "barn", "pottery", "smithy", "carpentry", "weavery", "dyeworks", "tannery", "lodge",
-		"brewhouse", "bakehouse", "chandlery", "goldsmithy", "smokehouse"]
+		"brewhouse", "bakehouse", "chandlery", "goldsmithy", "smokehouse", "pottery_works", "ironworks", "joinery",
+		"cloth_hall", "dyers_hall", "tanyard", "masons_yard", "brewery", "bakery", "candle_works", "mint",
+		"curing_house", "great_temple", "priests_house", "temple_tower", "tomb", "royal_tomb"]
 ## Two variants of each style in a sheet: in each State's block, columns 2 × style and
 ## 2 × style + 1.
 const VARIANTS := 2
@@ -55,20 +63,36 @@ const NAMES: Array = [
 	["conical tent", "round hut", "roundhouse", "stone-and-timber roundhouse", "stone roundhouse", "round temple",
 			"round stone temple", "round inn", "pair of round granaries", "round pottery", "round smithy",
 			"round carpenter's shop", "round weaving shed", "round dye works", "round tannery", "round masons' lodge",
-			"round brewhouse", "round bakehouse", "round chandlery", "round goldsmith's shop", "round smokehouse"],
+			"round brewhouse", "round bakehouse", "round chandlery", "round goldsmith's shop", "round smokehouse",
+			"round pottery works", "round ironworks", "round joinery", "round cloth hall", "round dyers' hall",
+			"round tanyard", "round masons' yard", "round brewery", "round bakery", "round candle works",
+			"round mint", "round curing house", "great round temple", "round priests' house", "round tower",
+			"beehive tomb", "great drum tomb"],
 	["ridge tent", "long hut", "longhouse", "stone-and-timber longhouse", "stone longhouse", "hall temple",
 			"towered stone hall", "long inn", "long barn", "long pottery", "long smithy", "long carpenter's shop",
 			"long weaving shed", "long dye works", "long tannery", "long masons' lodge", "long brewhouse",
-			"long bakehouse", "long chandlery", "long goldsmith's shop", "long smokehouse"],
+			"long bakehouse", "long chandlery", "long goldsmith's shop", "long smokehouse",
+			"long pottery works", "long ironworks", "long joinery", "long cloth hall", "long dyers' hall",
+			"long tanyard", "long masons' yard", "long brewery", "long bakery", "long candle works",
+			"long mint", "long curing house", "great towered hall", "long priests' house", "bell tower",
+			"long stone tomb", "great ship mound"],
 	["domed tent", "walled hut", "courtyard house", "galleried courtyard house", "courtyard villa", "walled temple",
 			"columned temple", "courtyard inn", "walled farmyard", "courtyard pottery", "courtyard smithy",
 			"courtyard carpenter's shop", "courtyard weaving shed", "courtyard dye works", "courtyard tannery",
 			"courtyard masons' lodge", "courtyard brewhouse", "courtyard bakehouse", "courtyard chandlery",
-			"courtyard goldsmith's shop", "courtyard smokehouse"],
+			"courtyard goldsmith's shop", "courtyard smokehouse",
+			"courtyard pottery works", "courtyard ironworks", "courtyard joinery", "courtyard cloth hall",
+			"courtyard dyers' hall", "courtyard tanyard", "courtyard masons' yard", "courtyard brewery",
+			"courtyard bakery", "courtyard candle works", "courtyard mint", "courtyard curing house",
+			"great columned temple", "cloistered priests' house", "gate tower", "temple tomb", "mausoleum"],
 	["tall tent", "raised hut", "tall house", "stone-and-timber tall house", "tower house", "tiered temple",
 			"spired temple", "tall inn", "tall barn", "tall pottery", "tall smithy", "tall carpenter's shop",
 			"tall weaving shed", "tall dye works", "tall tannery", "tall masons' lodge", "tall brewhouse",
-			"tall bakehouse", "tall chandlery", "tall goldsmith's shop", "tall smokehouse"],
+			"tall bakehouse", "tall chandlery", "tall goldsmith's shop", "tall smokehouse",
+			"tall pottery works", "tall ironworks", "tall joinery", "tall cloth hall", "tall dyers' hall",
+			"tall tanyard", "tall masons' yard", "tall brewery", "tall bakery", "tall candle works",
+			"tall mint", "tall curing house", "great tiered temple", "tall priests' house", "spired tower",
+			"tower tomb", "great tower tomb"],
 ]
 ## What's remembered of a burned or ruined building (WorldData.remains): its Structure, plus
 ## 256 times one more than its look, plus FLOOD_DAMAGE if a flood damaged it, not fire.

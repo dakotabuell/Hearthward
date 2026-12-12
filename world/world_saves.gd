@@ -39,35 +39,39 @@ const EXTENSION := "save"
 ## built in (WorldData.remains), version 25 each town's goods (Artisans), and version 26
 ## names that change: how many sound changes each people's tongue has been through, and how
 ## far it has come towards its next (Cultures.stages and change), and the people each ruling
-## house was founded among (WorldData.house_culture). Saves from
-## before version 3 start the simulation afresh, saves from before version 5 get new
-## animals, saves from version 5 get wolves, saves from before version 7 get bands of
-## people, the bands of version 7 saves know nothing new yet, those of version 8 saves are
-## at peace, those of version 9 saves get the tools their knowledge allows, the animals of
+## house was founded among (WorldData.house_culture). Version 27 added what each town knows and
+## has forgotten of the techs past the first Knowledge.WORD (Towns.known_more and
+## forgotten_more), and rulers' tombs: each house's tomb (WorldData.house_tomb) and the house
+## each town owes one (Towns.tomb_owed). Saves from before version 3 start the simulation afresh, saves from before
+## version 5 get new animals, saves from version 5 get wolves, saves from before version 7 get
+## bands of people, the bands of version 7 saves know nothing new yet, those of version 8 saves
+## are at peace, those of version 9 saves get the tools their knowledge allows, the animals of
 ## saves before version 11 are all wild, the towns of saves before version 12 choose their
-## leaders afresh, and follow no faith until they learn of the spirits, and the people of
-## saves before version 13 are all well and immune to nothing, worlds saved before version 14
-## get their ore laid from their seed, as a new world would, those saved before version 15
-## have no walls, kingdoms or armies, those saved before version 16 no roads, with every
-## town in two rings round its fire, those saved before version 17 have nobody out of work
-## or restless, those saved before version 18 have plain arms, made with plain skill, those
-## saved before version 19 no charcoal, tallow or lamp oil, those saved before version 20 no
-## ships, and those saved before version 21 no annals or history: their realms are numbered
-## afresh as they load (History.prepare), with nothing forgotten and nobody nursing. (The
-## first version 21 saves have nothing forgotten either.) Worlds saved before version 22
-## get their gold and silver laid from their seed, where a new world would have them, on
-## tiles with no ore, and their towns have no treasure and have found none. The peoples of
-## worlds saved before version 23 have the ways they were born with, as yet unmoved by what
-## has befallen them (Leanings). Worlds saved before version 24 don't know what stood where
-## their buildings burned or fell into ruin: those are drawn as any burned hut or ruin. The
-## towns of worlds saved before version 25 have made no goods. The tongues of worlds saved
-## before version 26 have been through no sound changes yet, and their houses keep the names
-## they had, as "the house of Tamo", for good (Names).
+## leaders afresh, and follow no faith until they learn of the spirits, and the people of saves
+## before version 13 are all well and immune to nothing, worlds saved before version 14 get
+## their ore laid from their seed, as a new world would, those saved before version 15 have no
+## walls, kingdoms or armies, those saved before version 16 no roads, with every town in two
+## rings round its fire, those saved before version 17 have nobody out of work or restless,
+## those saved before version 18 have plain arms, made with plain skill, those saved before
+## version 19 no charcoal, tallow or lamp oil, those saved before version 20 no ships, and those
+## saved before version 21 no annals or history: their realms are numbered afresh as they load
+## (History.prepare), with nothing forgotten and nobody nursing. (The first version 21 saves
+## have nothing forgotten either.) Worlds saved before version 22 get their gold and silver laid
+## from their seed, where a new world would have them, on tiles with no ore, and their towns
+## have no treasure and have found none. The peoples of worlds saved before version 23 have the
+## ways they were born with, as yet unmoved by what has befallen them (Leanings). Worlds saved
+## before version 24 don't know what stood where their buildings burned or fell into ruin: those
+## are drawn as any burned hut or ruin. The towns of worlds saved before version 25 have made no
+## goods. The tongues of worlds saved before version 26 have been through no sound changes yet,
+## and their houses keep the names they had, as "the house of Tamo", for good (Names). Towns in
+## worlds saved before version 27 know none of the techs from Knowledge.WORD on (the Medieval
+## mills and guilds), and what they were mending is told of as new once it's done. Their houses
+## (and those of the first version 27 saves) have no tombs, and no town owes one.
 ##
 ## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
 ## per trade, so a save from before some were added holds fewer: they're spread out to the
 ## current count as it loads (see _per_town).
-const FORMAT_VERSION := 26
+const FORMAT_VERSION := 27
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -165,6 +169,13 @@ const TOWN_LAYERS_21 := {"realm_id": TYPE_PACKED_INT32_ARRAY, "forgotten": TYPE_
 ## Each town's treasure, and the gold and silver it has found (version 22).
 const TOWN_LAYERS_22 := {"gold": TYPE_PACKED_FLOAT32_ARRAY, "silver": TYPE_PACKED_FLOAT32_ARRAY,
 		"found": TYPE_PACKED_BYTE_ARRAY}
+## What each town knows and has forgotten of the techs from Knowledge.WORD on (version 27).
+const TOWN_LAYERS_27 := {"known_more": TYPE_PACKED_INT64_ARRAY, "forgotten_more": TYPE_PACKED_INT64_ARRAY}
+## The sites' layer added in version 27: which mend what stood there.
+const SITE_LAYERS_27 := {"site_repair": TYPE_PACKED_BYTE_ARRAY}
+## Rulers' tombs, also version 27 (but the first version 27 saves have none): the house each
+## town owes a tomb (Towns.tomb_owed), and each house's tomb (WorldData.house_tomb).
+const TOWN_LAYERS_TOMBS := {"tomb_owed": TYPE_PACKED_INT32_ARRAY}
 const PEOPLE_LAYERS_21 := {"last_child": TYPE_PACKED_INT32_ARRAY}
 const ANNAL_LAYERS := {
 	"days": TYPE_PACKED_INT32_ARRAY, "kinds": TYPE_PACKED_BYTE_ARRAY, "texts": TYPE_PACKED_STRING_ARRAY,
@@ -521,6 +532,11 @@ static func load_world(id: String) -> WorldData:
 	if version >= 22:
 		for layer: String in TOWN_LAYERS_22:
 			world.towns.set(layer, society.towns[layer])
+	if version >= 27:
+		for layer: String in TOWN_LAYERS_27:
+			world.towns.set(layer, society.towns[layer])
+		for layer: String in SITE_LAYERS_27:
+			world.towns.set(layer, society.sites[layer])
 	world.cultures.seeds = society.cultures
 	if version >= 23:
 		world.cultures.drift = society.ways.drift
@@ -534,6 +550,13 @@ static func load_world(id: String) -> WorldData:
 		world.house_culture = PackedInt32Array()
 		world.house_culture.resize(world.houses.size())
 		world.house_culture.fill(-1)
+	if version >= 27 and society.has("house_tomb"):
+		world.house_tomb = society.house_tomb
+		world.towns.tomb_owed = society.towns.tomb_owed
+	else:
+		world.house_tomb = PackedInt32Array()  # No tombs yet; and no town owes one (Towns.prepare).
+		world.house_tomb.resize(world.houses.size())
+		world.house_tomb.fill(-1)
 	world.cultures.fit()  # The ways each was born with; and for older saves, no drift yet.
 	if version >= 24:
 		for k in society.remains.tiles.size():
@@ -565,7 +588,7 @@ static func _society(world: WorldData) -> Dictionary:
 	for layer: String in TOWN_LAYERS.keys() + TOWN_LAYERS_8.keys() + TOWN_LAYERS_9.keys() + TOWN_LAYERS_10.keys() \
 			+ TOWN_LAYERS_12.keys() + TOWN_LAYERS_13.keys() + TOWN_LAYERS_14.keys() + TOWN_LAYERS_15.keys() \
 			+ TOWN_LAYERS_16.keys() + TOWN_LAYERS_17.keys() + TOWN_LAYERS_18.keys() + ARMS_LAYERS \
-			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys() + TOWN_LAYERS_22.keys():
+			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys() + TOWN_LAYERS_22.keys() + TOWN_LAYERS_27.keys():
 		society.towns[layer] = world.towns.get(layer)
 	society.towns["metals"] = world.towns.metals
 	society.towns["metal_items"] = world.towns.metal_items
@@ -645,13 +668,18 @@ static func _society(world: WorldData) -> Dictionary:
 	society.ships["crew_sizes"] = crew_sizes
 	society.ships["crew_people"] = crew_people
 	society.towns["lessons"] = world.towns.lessons
-	for layer: String in SITE_LAYERS:
+	for layer: String in SITE_LAYERS.keys() + SITE_LAYERS_27.keys():
 		society.sites[layer] = world.towns.get(layer)
 	society["cultures"] = world.cultures.seeds
 	world.cultures.fit()
 	society["ways"] = {"drift": world.cultures.drift, "felt": world.cultures.felt, "noted": world.cultures.noted}
 	society["tongues"] = {"stages": world.cultures.stages, "change": world.cultures.change}
 	society["house_culture"] = world.house_culture
+	society.towns["tomb_owed"] = world.towns.tomb_owed
+	var house_tomb := world.house_tomb.duplicate()
+	while house_tomb.size() < world.houses.size():
+		house_tomb.append(-1)
+	society["house_tomb"] = house_tomb
 	var remains := {"tiles": PackedInt32Array(), "values": PackedInt32Array()}
 	for tile: int in world.remains:
 		remains.tiles.append(tile)
@@ -796,6 +824,15 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 				return false
 	if version >= 26 and not _valid_tongues(society, peoples):
 		return false
+	if version >= 27:
+		for layer: String in TOWN_LAYERS_27:
+			if not _is_array(towns.get(layer), TOWN_LAYERS_27[layer], town_slots):
+				return false
+		for layer: String in SITE_LAYERS_27:
+			if not _is_array(society.sites.get(layer), SITE_LAYERS_27[layer], society.sites.site_tile.size()):
+				return false
+		if society.has("house_tomb") and not _valid_tombs(society, town_slots, tiles):
+			return false
 	for t in town_slots:
 		if towns.culture[t] >= peoples or towns.culture[t] < -1 \
 				or (towns.culture[t] >= 0 and (towns.home[t] < 0 or towns.home[t] >= tiles)):
@@ -1132,6 +1169,24 @@ static func _valid_tongues(society: Dictionary, peoples: int) -> bool:
 			return false
 	for p: int in society.house_culture:
 		if p < -1 or p >= peoples:
+			return false
+	return true
+
+
+## Whether a save's rulers' tombs hold together (version 27 on): each house's tomb on the
+## map or -1, and the house each town owes one a house there is, or -1.
+static func _valid_tombs(society: Dictionary, town_slots: int, tiles: int) -> bool:
+	var houses: int = society.get("houses", PackedStringArray()).size()
+	if not _is_array(society.get("house_tomb"), TYPE_PACKED_INT32_ARRAY, houses):
+		return false
+	for layer: String in TOWN_LAYERS_TOMBS:
+		if not _is_array(society.towns.get(layer), TOWN_LAYERS_TOMBS[layer], town_slots):
+			return false
+	for at: int in society.house_tomb:
+		if at < -1 or at >= tiles:
+			return false
+	for house: int in society.towns.tomb_owed:
+		if house < -1 or house >= houses:
 			return false
 	return true
 

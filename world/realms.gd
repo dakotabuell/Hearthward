@@ -328,6 +328,8 @@ static func cohesion_reasons(world: WorldData, t: int, day: int) -> Array:
 		parts.append(["sickness", HARD_TIMES])
 	if history.glory[r] != 0.0:
 		parts.append(["victories" if history.glory[r] > 0.0 else "defeats", history.glory[r]])
+	if Decorations.has(towns, t, Decorations.Kind.MONUMENT):
+		parts.append(["a victory monument", Decorations.MONUMENT_COHESION])
 	return parts
 
 

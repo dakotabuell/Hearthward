@@ -26,9 +26,9 @@ const DRIFT := 0.3
 ## What cheers a town: its fireside, ale while it isn't hungry, a festival it held or went
 ## to in the last FESTIVAL_DAYS, its inns while they're open (INN_CHEER when there are
 ## enough for its people: see Humans.INN_SERVES), lamps and candles lit through the winter
-## evenings (LIGHT_CHEER with all its hearths lit: Towns.lit_share), and the comforts of home,
+## evenings (LIGHT_CHEER with all its hearths lit: Towns.lit_share), the comforts of home,
 ## everyday goods from its workshops (Artisans.COMFORT_CHEER with Artisans.COMFORT_KINDS
-## kinds of them in plenty).
+## kinds of them in plenty), and a fountain in its square (Decorations.FOUNTAIN_CHEER).
 const FIRESIDE_CHEER := 10.0
 const ALE_CHEER := 5.0
 const FESTIVAL_CHEER := 15.0
@@ -103,6 +103,8 @@ static func cheer_of(world: WorldData, t: int, day: int) -> float:
 		cheer += INN_CHEER * minf(towns.inn_count(t) * Humans.INN_SERVES / maxf(towns.size[t], 1.0), 1.0)
 	cheer += LIGHT_CHEER * towns.lit_share(t)  # Lamps and candles through the long winter evenings.
 	cheer += Artisans.COMFORT_CHEER * minf(Artisans.comfort(towns, t) / Artisans.COMFORT_KINDS, 1.0)
+	if Decorations.has(towns, t, Decorations.Kind.FOUNTAIN):
+		cheer += Decorations.FOUNTAIN_CHEER
 	return minf(cheer, 100.0)
 
 

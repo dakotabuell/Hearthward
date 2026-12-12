@@ -43,7 +43,7 @@ uniform sampler2D buildings_grassland : filter_nearest;
 uniform sampler2D buildings_desert : filter_nearest;
 uniform sampler2D buildings_alpine : filter_nearest;
 const int BUILDING = 1000;
-const int REGION_ROWS = 32;
+const int REGION_ROWS = 48;
 const int KIND_TENT = 0;
 const int KIND_HUT = 1;
 const int KIND_HOUSE = 2;
@@ -53,7 +53,12 @@ const int KIND_TEMPLE = 5;
 const int KIND_STONE_TEMPLE = 6;
 const int KIND_INN = 7;
 const int KIND_BARN = 8;
-const int KIND_POTTERY = 9;  // The workshops follow, from S_POTTERY to S_SMOKEHOUSE, in order.
+const int KIND_POTTERY = 9;  // The workshops follow, then their works, from S_POTTERY to S_CURING_HOUSE, in order.
+const int KIND_GREAT_TEMPLE = 33;  // Then a great temple, and a temple's priests' house and tower.
+const int KIND_PRIESTS_HOUSE = 34;
+const int KIND_TEMPLE_TOWER = 35;
+const int KIND_TOMB = 36;  // A ruling house's stone tomb, and its royal tomb.
+const int KIND_ROYAL_TOMB = 37;
 const int STYLES = 4;
 const int STATE_COLUMNS = 8;  // STYLES times two variants.
 const int STATE_DAMAGED = 1;
@@ -158,9 +163,24 @@ const int ROW_DOCK = 82;
 const int ROW_SLIPWAY = 83;  // A ship going up on the stocks.
 const int ROW_GOLD_ORE = 84;
 const int ROW_SILVER_ORE = 85;
-const int ROW_KEEP_RUIN = 86;  // What's left of a keep, a watermill or windmill, and a dock.
+const int ROW_KEEP_RUIN = 86;  // What's left of a keep, a mill, and a dock.
 const int ROW_MILL_RUIN = 87;
 const int ROW_DOCK_RUIN = 88;
+const int ROW_BRICKWORKS = 89;  // Four frames of smoke from its kiln.
+const int ROW_OIL_PRESS = 90;
+const int ROW_SAWMILL = 91;  // Four frames of the wheel's turn, as the other mills turned by water.
+const int ROW_FULLING_MILL = 92;
+const int ROW_HAMMER_MILL = 93;
+const int ROW_HORSE_MILL = 94;  // Four frames of the horse going round.
+const int ROW_GROVE = 95;  // A temple's sacred place, by its faith's spirit.
+const int ROW_SACRED_POOL = 96;
+const int ROW_CARVED_POLES = 97;
+const int ROW_CAIRN = 98;
+const int ROW_ALTAR = 99;  // Four frames of its fire.
+const int ROW_BARROW = 100;  // A ruling house's barrow.
+const int ROW_FOUNTAIN = 101;  // What stands in a town's square: four frames of its water.
+const int ROW_STATUE = 102;
+const int ROW_MONUMENT = 103;
 
 // Food plant stages, in the order of their sprite rows.
 const int SPROUT = 0;
@@ -233,9 +253,31 @@ const int S_WINDMILL = 32;
 const int S_DOCK = 33;
 const int S_SHIP = 34;
 const int S_STONE_TIMBER_HOUSE = 35;
-// The artisans' workshops (Artisans.WORKSHOPS), in order: a pottery to a smokehouse.
+// The artisans' workshops (Artisans.WORKSHOPS), in order: a pottery to a smokehouse; then
+// the works they grow into (Artisans.WORKS), a pottery works to a curing house.
 const int S_POTTERY = 36;
 const int S_SMOKEHOUSE = 47;
+const int S_CURING_HOUSE = 59;
+const int S_BRICKWORKS = 60;
+const int S_OIL_PRESS = 61;
+const int S_SAWMILL = 62;
+const int S_FULLING_MILL = 63;
+const int S_HAMMER_MILL = 64;
+const int S_HORSE_MILL = 65;
+const int S_GREAT_TEMPLE = 66;
+const int S_PRIESTS_HOUSE = 67;
+const int S_TEMPLE_TOWER = 68;
+const int S_GROVE = 69;
+const int S_SACRED_POOL = 70;
+const int S_CARVED_POLES = 71;
+const int S_CAIRN = 72;
+const int S_ALTAR = 73;
+const int S_BARROW = 74;
+const int S_TOMB = 75;
+const int S_ROYAL_TOMB = 76;
+const int S_FOUNTAIN = 77;
+const int S_STATUE = 78;
+const int S_MONUMENT = 79;
 
 // Colours for tiles seen from far away.
 const vec3 DITCH_WATER = vec3(0.24, 0.47, 0.62);
@@ -422,6 +464,21 @@ int building_row(int built) {
 		case S_WINDMILL: return ROW_WINDMILL;
 		case S_DOCK: return ROW_DOCK;
 		case S_SHIP: return ROW_SLIPWAY;
+		case S_BRICKWORKS: return ROW_BRICKWORKS;
+		case S_OIL_PRESS: return ROW_OIL_PRESS;
+		case S_SAWMILL: return ROW_SAWMILL;
+		case S_FULLING_MILL: return ROW_FULLING_MILL;
+		case S_HAMMER_MILL: return ROW_HAMMER_MILL;
+		case S_HORSE_MILL: return ROW_HORSE_MILL;
+		case S_GROVE: return ROW_GROVE;
+		case S_SACRED_POOL: return ROW_SACRED_POOL;
+		case S_CARVED_POLES: return ROW_CARVED_POLES;
+		case S_CAIRN: return ROW_CAIRN;
+		case S_ALTAR: return ROW_ALTAR;
+		case S_BARROW: return ROW_BARROW;
+		case S_FOUNTAIN: return ROW_FOUNTAIN;
+		case S_STATUE: return ROW_STATUE;
+		case S_MONUMENT: return ROW_MONUMENT;
 	}
 	return -1;
 }
@@ -444,8 +501,13 @@ int building_kind(int built) {
 		case S_STONE_TEMPLE: return KIND_STONE_TEMPLE;
 		case S_INN: return KIND_INN;
 		case S_BARN: return KIND_BARN;
+		case S_GREAT_TEMPLE: return KIND_GREAT_TEMPLE;
+		case S_PRIESTS_HOUSE: return KIND_PRIESTS_HOUSE;
+		case S_TEMPLE_TOWER: return KIND_TEMPLE_TOWER;
+		case S_TOMB: return KIND_TOMB;
+		case S_ROYAL_TOMB: return KIND_ROYAL_TOMB;
 	}
-	if (built >= S_POTTERY && built <= S_SMOKEHOUSE) {
+	if (built >= S_POTTERY && built <= S_CURING_HOUSE) {
 		return KIND_POTTERY + built - S_POTTERY;
 	}
 	return -1;
@@ -464,6 +526,10 @@ int ruin_row(int former) {
 		case S_KEEP: return ROW_KEEP_RUIN;
 		case S_WATERMILL: return ROW_MILL_RUIN;
 		case S_WINDMILL: return ROW_MILL_RUIN;
+		case S_SAWMILL: return ROW_MILL_RUIN;
+		case S_FULLING_MILL: return ROW_MILL_RUIN;
+		case S_HAMMER_MILL: return ROW_MILL_RUIN;
+		case S_HORSE_MILL: return ROW_MILL_RUIN;
 		case S_DOCK: return ROW_DOCK_RUIN;
 	}
 	return ROW_RUIN;
@@ -535,14 +601,18 @@ int sprite_column(int row, vec2 tile, float time) {
 		int frame = int(mod(floor(time * 2.0 + pick * 4.0), 4.0));
 		return (fract(pick * 7.0) < 0.5 ? 0 : VARIANTS) + frame;
 	}
-	if (row == ROW_CAMPFIRE) {
+	if (row == ROW_CAMPFIRE || row == ROW_ALTAR) {
 		return int(mod(floor(time * 6.0 + pick * 4.0), 4.0));
 	}
-	if (row == ROW_CLAMP) {
+	if (row == ROW_CLAMP || row == ROW_BRICKWORKS) {
 		return int(mod(floor(time * 2.0 + pick * 4.0), 4.0));
 	}
-	if (row == ROW_WATERMILL || row == ROW_WINDMILL) {
+	if (row == ROW_WATERMILL || row == ROW_WINDMILL || (row >= ROW_SAWMILL && row <= ROW_HAMMER_MILL)
+			|| row == ROW_FOUNTAIN) {
 		return int(mod(floor(time * 4.0 + pick * 4.0), 4.0));
+	}
+	if (row == ROW_HORSE_MILL) {
+		return int(mod(floor(time * 1.5 + pick * 4.0), 4.0));
 	}
 	return min(int(pick * float(VARIANTS)), VARIANTS - 1);
 }
@@ -612,17 +682,36 @@ vec3 far_colour(int feature, int variant, int built, int style, vec3 ground, vec
 		return mix(ground, FIRE, 0.6);
 	}
 	if (built == S_HUT || built == S_TEMPLE || built == S_HOUSE || built == S_STONE_TIMBER_HOUSE || built == S_INN
-			|| built == S_BARN || (built >= S_POTTERY && built <= S_SMOKEHOUSE)) {
+			|| built == S_BARN || (built >= S_POTTERY && built <= S_CURING_HOUSE) || built == S_PRIESTS_HOUSE) {
 		return mix(ground, ROOFS[clamp(style, 0, 11)], 0.6);  // Its people's roofs, in its region.
 	}
-	if (built == S_STONE_HOUSE || built == S_STONE_TEMPLE) {
+	if (built == S_STONE_HOUSE || built == S_STONE_TEMPLE || built == S_GREAT_TEMPLE || built == S_TEMPLE_TOWER) {
 		return mix(mix(ground, STONE_GREY, 0.4), ROOF_TILES, 0.35);
+	}
+	if (built == S_GROVE) {
+		return mix(ground, PINE, 0.5);  // Its dark evergreens.
+	}
+	if (built == S_BARROW) {
+		return mix(ground, PINE, 0.3);  // A mound of turf, darker than the grass.
+	}
+	if (built == S_FOUNTAIN) {
+		return mix(ground, DITCH_WATER, 0.35);
+	}
+	if (built == S_STATUE || built == S_MONUMENT) {
+		return mix(ground, STONE_GREY, 0.3);
+	}
+	if (built == S_SACRED_POOL) {
+		return mix(ground, DITCH_WATER, 0.55);
 	}
 	if (built == S_RUIN) {
 		return mix(ground, ASH, 0.3);
 	}
-	if (built == S_STONES || built == S_KEEP) {
-		return mix(ground, STONE_GREY, built == S_KEEP ? 0.7 : 0.45);
+	if (built == S_BRICKWORKS) {
+		return mix(ground, ROOF_TILES, 0.45);  // Its kilns, and stacks of bricks and tiles.
+	}
+	if (built == S_STONES || built == S_KEEP || built == S_CAIRN || built == S_ALTAR || built == S_TOMB
+			|| built == S_ROYAL_TOMB) {
+		return mix(ground, STONE_GREY, built == S_KEEP || built == S_ROYAL_TOMB ? 0.7 : 0.45);
 	}
 	if (building_row(built) >= 0) {
 		return mix(ground, HIDE, 0.35);

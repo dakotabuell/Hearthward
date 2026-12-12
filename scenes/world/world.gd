@@ -530,10 +530,13 @@ func _show_band() -> void:
 	var trades := Artisans.describe(towns, t)
 	if not trades.is_empty():
 		lines.append("Trades: " + trades)
+	var industry := Industry.describe(towns, t)
+	if not industry.is_empty():
+		lines.append("Industry: " + industry)
 	if not towns.has_water(data, t):
 		lines.append("No water at camp: going thirsty")
 	var techs := towns.known_names(t)
-	lines.append("%s · %s · %s" % [Eras.describe(Eras.score(towns.known[t])), Knowledge.age(towns.known[t]),
+	lines.append("%s · %s · %s" % [Eras.describe(Eras.of_town(towns, t)), Knowledge.age(towns.known[t]),
 			"knows " + Towns._list(techs) if not techs.is_empty()
 			else "knows only the old ways"])
 	var learning := PackedStringArray()

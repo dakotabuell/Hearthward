@@ -42,6 +42,11 @@ extends RefCounted
 ## A town's toolmakers work at the workshop of the trade a tool belongs to (TOOL_TRADES, by
 ## Items.Kind; any metal one at the smithy), where it has one, and get on WORKSHOP_CRAFT times
 ## as fast there (Towns.craft_place).
+##
+## In big towns workshops grow into works (WORKS: a pottery works, an ironworks, a joinery and
+## so on), which take on more hands; and some trades have mills turned by water that make
+## their shifts go further (Industry). A shift of some trades teaches a little of the tech of
+## their mill, or of the potters' kilns (TEACHES).
 
 enum Trade { POTTER, SMITH, CARPENTER, WEAVER, DYER, TANNER, MASON, BREWER, BAKER, CHANDLER, GOLDSMITH, SMOKER }
 ## Each trade's workshop, a WorldData.Structure, in Trade's order (they're in that order there
@@ -51,6 +56,18 @@ const WORKSHOPS: Array[int] = [WorldData.Structure.POTTERY, WorldData.Structure.
 		WorldData.Structure.TANNERY, WorldData.Structure.LODGE, WorldData.Structure.BREWHOUSE,
 		WorldData.Structure.BAKEHOUSE, WorldData.Structure.CHANDLERY, WorldData.Structure.GOLDSMITHY,
 		WorldData.Structure.SMOKEHOUSE]
+## The works each trade's workshop grows into in a big town (Industry), a WorldData.Structure,
+## in Trade's order (they're in that order there too, from POTTERY_WORKS on).
+const WORKS: Array[int] = [WorldData.Structure.POTTERY_WORKS, WorldData.Structure.IRONWORKS,
+		WorldData.Structure.JOINERY, WorldData.Structure.CLOTH_HALL, WorldData.Structure.DYERS_HALL,
+		WorldData.Structure.TANYARD, WorldData.Structure.MASONS_YARD, WorldData.Structure.BREWERY,
+		WorldData.Structure.BAKERY, WorldData.Structure.CANDLE_WORKS, WorldData.Structure.MINT,
+		WorldData.Structure.CURING_HOUSE]
+## The tech a shift of each trade teaches a lesson of, if the town could learn it yet (-1 for
+## none): the potters', kilns for bricks and tiles; the smiths', hammer mills; the carpenters',
+## sawmills; the weavers', fulling mills.
+const TEACHES: Array[int] = [Knowledge.Tech.KILNS, Knowledge.Tech.TRIP_HAMMERS, Knowledge.Tech.SAWMILLS,
+		Knowledge.Tech.FULLING, -1, -1, -1, -1, -1, -1, -1, -1]
 ## What its people are called, one and several; what they make; and what someone at work in
 ## its workshop is doing.
 const NAMES: Array[String] = ["potter", "smith", "carpenter", "weaver", "dyer", "tanner", "mason", "brewer", "baker",
@@ -80,6 +97,10 @@ const SHOP_EVERY := 35
 const SHIFT_STAFF := 80.0
 const SHIFT_TURNS := 1
 const SHOP_FOOD := 10.0
+## Brewers, bakers and fish smokers work only from a surplus: they draw on a town's food beyond
+## SURPLUS_FOOD days a head, as brewing stopped in a dearth, so a works of theirs can't eat
+## into the stores that see a town through the winter.
+const SURPLUS_FOOD := 30.0
 ## Goods wear out, WEAR of them a month. PLENTY_EACH loads a head is plenty.
 const WEAR := 0.1
 const PLENTY_EACH := 2.5
@@ -121,10 +142,19 @@ const TOOL_TRADES: Array[int] = [Trade.CARPENTER, Trade.CARPENTER, Trade.WEAVER,
 		Trade.CARPENTER, Trade.CARPENTER, Trade.CARPENTER, Trade.CARPENTER, Trade.SMITH, Trade.TANNER]
 
 
-## The trade whose workshop `built` (a WorldData.Structure) is, or -1 for anything else.
+## The trade whose workshop or works `built` (a WorldData.Structure) is, or -1 for anything
+## else.
 static func trade_of(built: int) -> int:
-	return built - WorldData.Structure.POTTERY if built >= WorldData.Structure.POTTERY \
-			and built <= WorldData.Structure.SMOKEHOUSE else -1
+	if built >= WorldData.Structure.POTTERY and built <= WorldData.Structure.SMOKEHOUSE:
+		return built - WorldData.Structure.POTTERY
+	if built >= WorldData.Structure.POTTERY_WORKS and built <= WorldData.Structure.CURING_HOUSE:
+		return built - WorldData.Structure.POTTERY_WORKS
+	return -1
+
+
+## Whether `built` (a WorldData.Structure) is a works.
+static func is_works(built: int) -> bool:
+	return built >= WorldData.Structure.POTTERY_WORKS and built <= WorldData.Structure.CURING_HOUSE
 
 
 ## How many workshops town `t` wants: none before it's a village of SHOP_SIZE people, then one,
@@ -234,15 +264,19 @@ static func on_hand(world: WorldData, t: int, trade: int) -> float:
 	return minf(_stock(world, t, USES[trade]) / needed, 1.0)
 
 
-## A shift's work done at workshop `tile` by one of town `t`'s people: its materials used up,
-## and its goods made (a share of a load with too little to hand).
-static func work(world: WorldData, t: int, tile: int) -> void:
+## A shift's work done at workshop `tile` by one of town `t`'s people on `day`: its materials
+## used up, and its goods made (a share of a load with too little to hand, Industry.MILL_GOODS
+## loads with its trade's mill); and a lesson learned of what its trade teaches (TEACHES).
+static func work(world: WorldData, t: int, tile: int, day: int) -> void:
 	var trade := trade_of(world.structure[tile])
 	if trade < 0:
 		return  # Burned, or pulled down, while they were on their way.
+	var towns := world.towns
 	var share := on_hand(world, t, trade)
 	_use(world, t, USES[trade], USED[trade] * share)
-	world.towns.goods[t * Trade.size() + trade] += share
+	towns.goods[t * Trade.size() + trade] += share * (Industry.MILL_GOODS if Industry.has_mill_for(towns, t, trade) else 1.0)
+	if TEACHES[trade] >= 0:
+		towns.learn_lessons(world, t, TEACHES[trade], 1.0, day)
 
 
 ## A town's goods wear out, WEAR of them a month.
@@ -308,6 +342,8 @@ static func work_name(world: WorldData, tile: int) -> String:
 	return WORK[trade] if trade >= 0 else "working a trade"
 
 
+## How much of a stock town `t` has for its trades to use up: of food, only what's beyond
+## SURPLUS_FOOD days a head.
 static func _stock(world: WorldData, t: int, stock: int) -> float:
 	var towns := world.towns
 	match stock:
@@ -318,7 +354,7 @@ static func _stock(world: WorldData, t: int, stock: int) -> float:
 		Stock.STONE:
 			return towns.stone[t]
 		Stock.FOOD:
-			return towns.food[t]
+			return maxf(towns.food[t] - SURPLUS_FOOD * towns.size[t], 0.0)  # Only from a surplus.
 		Stock.TREASURE:
 			return towns.gold[t] + towns.silver[t]
 		Stock.CLOTH:

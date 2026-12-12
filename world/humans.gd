@@ -187,19 +187,44 @@ const MAX_TENTS := 6
 ## A PALISADE or STONE_WALLS is a town's walls, all the way round (see Walls). Siege engines
 ## are an army's, and cost a town nothing.
 ## The workshops, from POTTERY on: a pottery's kiln of clay, a smithy's forge of stone, a
-## carpenter's shop of timber, a masons' lodge of stone, and so on.
+## carpenter's shop of timber, a masons' lodge of stone, and so on; the works they grow into,
+## from POTTERY_WORKS on, twice as big; then a brickworks (its kilns of clay), an oil press, a
+## sawmill, fulling mill and hammer mill (as a watermill, a hammer mill's forge of stone), and
+## a horse mill. A great temple (GREAT_TEMPLE) takes more stone than a keep; then come a
+## temple's modules (Modules): a priests' house, as a house of stone and timber; a tower of
+## stone; and a sacred place: a grove planted, a pool dug and lined, poles carved, a cairn
+## piled or an altar raised. Then a house's tomb (Tombs): a barrow, its earth heaped over a
+## chamber of timber and stone by many hands; a stone tomb; and a royal tomb, the most stone
+## of anything. Last, what stands in a town's square (Decorations): a fountain, its basin and
+## its pipes; a statue, long in the carving; and a monument.
 const BUILD_WOOD: Array[float] = [0.0, 0.0, 0.0, 12.0, 4.0, 2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
 		4.0, 12.0, 0.0, 3.0, 30.0, 6.0, 15.0, 16.0, 6.0, 8.0, 0.0, 0.0, 16.0, 0.0, 20.0, 18.0, 24.0, 20.0, 30.0, 12.0,
-		8.0, 8.0, 16.0, 12.0, 8.0, 10.0, 6.0, 12.0, 8.0, 8.0, 8.0, 12.0]
+		8.0, 8.0, 16.0, 12.0, 8.0, 10.0, 6.0, 12.0, 8.0, 8.0, 8.0, 12.0,
+		16.0, 16.0, 30.0, 24.0, 16.0, 20.0, 12.0, 24.0, 16.0, 16.0, 16.0, 24.0,
+		8.0, 14.0, 24.0, 20.0, 20.0, 16.0,
+		20.0, 10.0, 8.0, 0.0, 0.0, 8.0, 0.0, 2.0,
+		4.0, 4.0, 8.0, 0.0, 0.0, 0.0]
 const BUILD_STONE: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
 		0.0, 12.0, 15.0, 10.0, 0.0, 80.0, 50.0, 0.0, 16.0, 36.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 8.0, 0.0, 0.0, 8.0,
-		0.0, 8.0, 0.0, 0.0, 2.0, 0.0, 14.0, 2.0, 6.0, 0.0, 8.0, 0.0]
+		0.0, 8.0, 0.0, 0.0, 2.0, 0.0, 14.0, 2.0, 6.0, 0.0, 8.0, 0.0,
+		4.0, 20.0, 4.0, 4.0, 6.0, 4.0, 30.0, 6.0, 12.0, 4.0, 20.0, 4.0,
+		4.0, 8.0, 10.0, 12.0, 16.0, 8.0,
+		70.0, 8.0, 30.0, 2.0, 8.0, 0.0, 12.0, 10.0,
+		6.0, 40.0, 90.0, 20.0, 10.0, 25.0]
 const BUILD_CLAY: Array[float] = [0.0, 0.0, 0.0, 6.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
 		0.0, 6.0, 0.0, 8.0, 0.0, 10.0, 10.0, 8.0, 6.0, 8.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
-		8.0, 4.0, 2.0, 4.0, 6.0, 2.0, 0.0, 4.0, 6.0, 4.0, 4.0, 2.0]
+		8.0, 4.0, 2.0, 4.0, 6.0, 2.0, 0.0, 4.0, 6.0, 4.0, 4.0, 2.0,
+		16.0, 6.0, 4.0, 8.0, 12.0, 4.0, 0.0, 8.0, 12.0, 8.0, 6.0, 4.0,
+		16.0, 2.0, 0.0, 0.0, 0.0, 2.0,
+		12.0, 4.0, 4.0, 0.0, 4.0, 0.0, 0.0, 2.0,
+		0.0, 4.0, 8.0, 4.0, 0.0, 0.0]
 const BUILD_DAYS: Array[float] = [0.0, 0.0, 0.0, 20.0, 4.0, 10.0, 0.0, 0.0, 8.0, 15.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
 		6.0, 30.0, 20.0, 12.0, 40.0, 80.0, 60.0, 25.0, 30.0, 45.0, 0.0, 0.0, 25.0, 0.0, 30.0, 45.0, 50.0, 30.0, 40.0, 28.0,
-		20.0, 24.0, 20.0, 20.0, 20.0, 18.0, 22.0, 22.0, 22.0, 18.0, 26.0, 16.0]
+		20.0, 24.0, 20.0, 20.0, 20.0, 18.0, 22.0, 22.0, 22.0, 18.0, 26.0, 16.0,
+		40.0, 45.0, 40.0, 40.0, 40.0, 36.0, 45.0, 44.0, 44.0, 36.0, 50.0, 32.0,
+		30.0, 25.0, 45.0, 45.0, 50.0, 30.0,
+		90.0, 25.0, 40.0, 8.0, 15.0, 12.0, 10.0, 12.0,
+		40.0, 60.0, 120.0, 30.0, 40.0, 45.0]
 ## From autumn on, a town keeps back this many days of winter firewood from its building.
 const RESERVE_DAYS := 20.0
 ## Repairing a damaged building takes this share of what building it did (a dwelling's, by
@@ -217,7 +242,8 @@ const REPAIR_SHARE := 0.5
 ## as a better one than it was is built anew. Workshops (Artisans) burn and flood too, by what
 ## they're built of and what's in them: a carpenter's shavings and a chandler's tallow go up
 ## like thatch, a smithy, a masons' lodge and a goldsmith's shop of stone hardly; a tannery
-## and dye works stand by the water, and their vats and pits flood.
+## and dye works stand by the water, and their vats and pits flood. Works burn and flood as
+## their trade's workshops do.
 const FIRE_CATCHES := {
 	WorldData.Structure.HUT: 1.0, WorldData.Structure.HOUSE: 0.8,
 	WorldData.Structure.STONE_TIMBER_HOUSE: 0.55, WorldData.Structure.STONE_HOUSE: 0.3,
@@ -225,6 +251,10 @@ const FIRE_CATCHES := {
 	WorldData.Structure.WEAVERY: 0.9, WorldData.Structure.DYEWORKS: 0.6, WorldData.Structure.TANNERY: 0.6,
 	WorldData.Structure.LODGE: 0.3, WorldData.Structure.BREWHOUSE: 0.7, WorldData.Structure.BAKEHOUSE: 0.6,
 	WorldData.Structure.CHANDLERY: 1.0, WorldData.Structure.GOLDSMITHY: 0.4, WorldData.Structure.SMOKEHOUSE: 0.9,
+	WorldData.Structure.POTTERY_WORKS: 0.6, WorldData.Structure.IRONWORKS: 0.4, WorldData.Structure.JOINERY: 1.0,
+	WorldData.Structure.CLOTH_HALL: 0.9, WorldData.Structure.DYERS_HALL: 0.6, WorldData.Structure.TANYARD: 0.6,
+	WorldData.Structure.MASONS_YARD: 0.3, WorldData.Structure.BREWERY: 0.7, WorldData.Structure.BAKERY: 0.6,
+	WorldData.Structure.CANDLE_WORKS: 1.0, WorldData.Structure.MINT: 0.4, WorldData.Structure.CURING_HOUSE: 0.9,
 }
 const FLOOD_HARMS := {
 	WorldData.Structure.HUT: 1.0, WorldData.Structure.HOUSE: 0.6,
@@ -233,6 +263,10 @@ const FLOOD_HARMS := {
 	WorldData.Structure.WEAVERY: 0.5, WorldData.Structure.DYEWORKS: 0.6, WorldData.Structure.TANNERY: 0.6,
 	WorldData.Structure.LODGE: 0.15, WorldData.Structure.BREWHOUSE: 0.5, WorldData.Structure.BAKEHOUSE: 0.4,
 	WorldData.Structure.CHANDLERY: 0.5, WorldData.Structure.GOLDSMITHY: 0.2, WorldData.Structure.SMOKEHOUSE: 0.5,
+	WorldData.Structure.POTTERY_WORKS: 0.5, WorldData.Structure.IRONWORKS: 0.2, WorldData.Structure.JOINERY: 0.5,
+	WorldData.Structure.CLOTH_HALL: 0.5, WorldData.Structure.DYERS_HALL: 0.6, WorldData.Structure.TANYARD: 0.6,
+	WorldData.Structure.MASONS_YARD: 0.15, WorldData.Structure.BREWERY: 0.5, WorldData.Structure.BAKERY: 0.4,
+	WorldData.Structure.CANDLE_WORKS: 0.5, WorldData.Structure.MINT: 0.2, WorldData.Structure.CURING_HOUSE: 0.5,
 }
 const REPAIR_SHARES := {
 	WorldData.Structure.HUT: 0.5, WorldData.Structure.HOUSE: 0.5,
@@ -244,6 +278,9 @@ const FLOOD_REPAIR := 0.6
 ## about what half the camps with any stone near them have. With less, or working iron without
 ## masonry, it builds them of stone below and timber above (Towns._dwelling).
 const STONE_PLENTY := 60
+## A town of GREAT_TEMPLE_SIZE people with a stone temple, stone near its camp and masonry,
+## rebuilds its temple bigger in place as a great temple (Towns.wanted_buildings).
+const GREAT_TEMPLE_SIZE := 150
 ## Stones and loads of clay a worker brings back from a trip. Stone comes from hills,
 ## mountains and gravel, clay from the muddy banks of rivers and lakes. A town that has
 ## neither near its camp builds without it.

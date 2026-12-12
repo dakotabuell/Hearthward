@@ -26,8 +26,20 @@ style) is one sprite sheet, [tiles.png](tiles.png).
   millstone) and a dock's (rotten piles in the water). Ore outcrops have rows too:
   green-stained rock for copper, dark rock with glints for tin, rust-red earth for iron.
   Then the buildings of later ages: a stone keep with a banner, and an army's rams (a
-  hide-roofed shed on wheels) and catapults. Dwellings, temples, inns and barns, and their
-  burned, ruined and flooded forms, are on the building sheets.
+  hide-roofed shed on wheels) and catapults; among the fields, watermills and windmills,
+  and from the Classical and Medieval ages a brickworks (a bottle kiln smoking by stacks of
+  bricks and tiles), an oil press under its shed, a sawmill, a fulling mill and a hammer
+  mill by the streams, their wheels turning, and a horse mill, its horse walking round.
+  Beside a temple stands its faith's sacred place: a grove of dark evergreens round an
+  offering stone, a still pool in a ring of stones, carved and painted poles, a cairn hung
+  with cloths, or a fire altar, its flames flickering before a disc of the sun. Past a
+  town's fields stand its rulers' barrows: mounds of turf ringed by kerbstones, a doorway
+  of two uprights and a lintel in their sides. In a town's square stand a fountain, its
+  water falling from its bowl in four frames; a statue of its ruler on a plinth, of
+  bronze gone green or gilded; and a monument to its realm's victories.
+  Dwellings, temples (great temples, priests' houses and towers among them), inns, barns,
+  workshops and works, rulers' stone and royal tombs, and their burned, ruined and flooded
+  forms, are on the building sheets.
 - Buildings are drawn from a second texture, a byte a tile holding what stands there,
   so the main texture's feature codes are left for the ground and plants; and a styled
   building's look from another, two bytes a tile: its region and people's style, and for

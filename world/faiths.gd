@@ -41,24 +41,28 @@ const BLESSED := 1.15
 ## any other.
 const SAME_FAITH := 20.0
 const UNBELIEVERS := -15.0
-## A town's hold on its faith: itself, its shaman, shrine and temple, and the towns of its
-## faith it knows (by the same weights as the pull of other faiths); more or less with its
-## leanings (Leanings.Choice.HOLD).
+## A town's hold on its faith: itself, its shaman, shrine and temple (a great temple more),
+## its temple's priests' house and sacred place (Modules.HOLD_PRIESTS, HOLD_SACRED), and the
+## towns of its faith it knows (by the same weights as the pull of other faiths); more or less
+## with its leanings (Leanings.Choice.HOLD).
 const HOLD_SELF := 3.0
 const HOLD_SHAMAN := 1.0
 const HOLD_SHRINE := 2.0
 const HOLD_TEMPLE := 4.0
+const HOLD_GREAT_TEMPLE := 6.0
 ## The pull of a town it knows: 1, times each that applies, along the ties between them
 ## (PULL_TIES, in Ties.Tie's order, combined as Ties.Combine.PRODUCT): kin (of its people),
 ## trading partners (in full at Ties.TRADE_FULL), its overlord and allies; and a shrine or
-## temple there; and more or less with the other town's leanings (Leanings.Choice.PULL), as
-## a zealous faith, a pious leader and a devout people make it.
+## temple there (PULL_SHRINE, or a great temple's PULL_GREAT_TEMPLE), and each tower beside it
+## (Modules.PULL_TOWER); and more or less with the other town's leanings
+## (Leanings.Choice.PULL), as a zealous faith, a pious leader and a devout people make it.
 const PULL_KIN := 2.0
 const PULL_TRADE := 1.5
 const PULL_OVERLORD := 3.0
 const PULL_ALLY := 1.5
 const PULL_TIES: Array[float] = [PULL_KIN, PULL_TRADE, PULL_OVERLORD, 1.0, 1.0, PULL_ALLY, 1.0]
 const PULL_SHRINE := 1.5
+const PULL_GREAT_TEMPLE := 2.0
 ## The most a town is likely to turn to another faith in a month, when it pulls far harder
 ## than its own holds.
 const CONVERT := 0.15
@@ -73,7 +77,8 @@ const PROPHET := 0.005
 ## parted in bitterness.
 const SCHISM_PULL := 0.3
 ## Festivals: in these months (midsummer, after the harvest), for the towns of the host's
-## faith within FESTIVAL_RANGE tiles, which send FESTIVAL_GUESTS each. Host and guests like
+## faith within FESTIVAL_RANGE tiles, which send FESTIVAL_GUESTS each (and Modules.SACRED_GUESTS
+## more to a temple with its sacred place). Host and guests like
 ## each other more (FEASTED a festival, up to MOST_FEASTED), and with MARRIES a guest marries
 ## into the host's town.
 const FESTIVAL_MONTHS: Array[int] = [4, 7]
@@ -216,16 +221,14 @@ static func monthly(world: WorldData, t: int, day: int) -> void:
 				else "As %s went round" % Diseases.NAMES[towns.disease[t]])
 		return
 	var hold := HOLD_SELF + (HOLD_SHAMAN if towns.shaman[t] >= 0 else 0.0) + (HOLD_SHRINE if towns.has_shrine(t)
-			else 0.0) + (HOLD_TEMPLE if towns.has_temple(t) else 0.0)
+			else 0.0) + temple_hold(towns, t)
 	var pulls := {}
 	var ties := Ties.buffer()
 	for o in relations.acquaintances(t):
 		if o >= towns.culture.size() or towns.culture[o] < 0 or towns.faith[o] < 0:
 			continue
 		Ties.fill(world, t, o, day, ties)
-		var weight := Ties.conductance(ties, PULL_TIES, Ties.Combine.PRODUCT)
-		if towns.has_shrine(o) or towns.has_temple(o):
-			weight *= PULL_SHRINE
+		var weight := Ties.conductance(ties, PULL_TIES, Ties.Combine.PRODUCT) * temple_pull(towns, o)
 		var theirs := towns.faith[o]
 		if theirs == own:
 			hold += weight
@@ -258,6 +261,28 @@ static func monthly(world: WorldData, t: int, day: int) -> void:
 	forsaken(world, own, day)
 
 
+## How firmly town `t`'s temple holds it to its faith (see HOLD_SELF): HOLD_TEMPLE, or a great
+## temple's HOLD_GREAT_TEMPLE, and its priests' house and sacred place (Modules); none without
+## one.
+static func temple_hold(towns: Towns, t: int) -> float:
+	if not towns.has_temple(t):
+		return 0.0
+	return (HOLD_GREAT_TEMPLE if towns.temple(t) == WorldData.Structure.GREAT_TEMPLE else HOLD_TEMPLE) \
+			+ (Modules.HOLD_PRIESTS if Modules.count(towns, t, Modules.Kind.PRIESTS_HOUSE) > 0 else 0.0) \
+			+ (Modules.HOLD_SACRED if Modules.count(towns, t, Modules.Kind.SACRED_PLACE) > 0 else 0.0)
+
+
+## How much harder town `o`'s shrine or temple makes its faith pull on the towns that know it
+## (see PULL_KIN): PULL_SHRINE, or a great temple's PULL_GREAT_TEMPLE, times Modules.PULL_TOWER
+## for each tower beside its temple; 1 with neither.
+static func temple_pull(towns: Towns, o: int) -> float:
+	if towns.temple(o) == WorldData.Structure.GREAT_TEMPLE:
+		return PULL_GREAT_TEMPLE * pow(Modules.PULL_TOWER, Modules.count(towns, o, Modules.Kind.TOWER))
+	if towns.has_temple(o):
+		return PULL_SHRINE * pow(Modules.PULL_TOWER, Modules.count(towns, o, Modules.Kind.TOWER))
+	return PULL_SHRINE if towns.has_shrine(o) else 1.0
+
+
 ## Faith `f` (or none, -1) has lost a town: if no town follows it now, the annals tell of its
 ## end.
 static func forsaken(world: WorldData, f: int, day: int) -> void:
@@ -287,12 +312,13 @@ static func festival(world: WorldData, t: int, day: int) -> void:
 			or not (towns.has_stones(t) or towns.has_shrine(t) or towns.has_temple(t)):
 		return
 	towns.feasted[t] = day  # The host's people feast, guests or none.
+	var sacred := Modules.SACRED_GUESTS if Modules.count(towns, t, Modules.Kind.SACRED_PLACE) > 0 else 0
 	for o in world.relations.acquaintances(t):
 		if o >= towns.culture.size() or towns.culture[o] < 0 or towns.faith[o] != f or world.relations.at_war(t, o) \
 				or world.parties.is_out(o, Parties.Kind.FESTIVAL) \
 				or PathFinder.distance(world, towns.home[t], towns.home[o]) > FESTIVAL_RANGE:
 			continue
-		var guests := Diplomacy._free_people(world, o, false, FESTIVAL_GUESTS)
+		var guests := Diplomacy._free_people(world, o, false, FESTIVAL_GUESTS + sacred)
 		if not guests.is_empty():
 			world.parties.launch(world, o, t, Parties.Kind.FESTIVAL, guests, Diplomacy.Goods.FOOD, 0.0, day)
 
@@ -315,7 +341,8 @@ static func feast(world: WorldData, guest: int, host: int, arrived: PackedInt32A
 				break
 	if towns.made[host] & FIRST_FESTIVAL == 0:
 		towns.made[host] |= FIRST_FESTIVAL
-		var place := "standing stones" if towns.has_stones(host) else ("temple" if towns.has_temple(host) else "shrine")
+		var place: String = "standing stones" if towns.has_stones(host) else (Towns.BUILDING_NAMES[towns.temple(host)][0]
+				if towns.has_temple(host) else "shrine")
 		world.chronicle.add(day, Chronicle.Kind.FESTIVAL, "The followers of %s, gathered at %s's %s for the %s festival." % [
 				world.faiths.name_of(towns.faith[host]), towns.town_name[host], place,
 				"midsummer" if world.month() < FESTIVAL_MONTHS[1] else "harvest"], host)

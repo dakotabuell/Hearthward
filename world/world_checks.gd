@@ -14,8 +14,8 @@ extends RefCounted
 ## - Leaders, shamans, faiths, houses, overlords and sicknesses are ones there are.
 ## - Each town builds in two to four rings round its fire, and its unrest, cheer, share out
 ##   of work, and skill and quality at making arms are in bounds; and it knows the fragile
-##   techs its techs need (Knowledge.FRAGILE), since a town forgets what needs one first,
-##   and has forgotten only fragile techs, none of which it knows.
+##   techs its techs need (Knowledge.FRAGILE, FRAGILE_MORE), since a town forgets what needs
+##   one first, and has forgotten only fragile techs, none of which it knows.
 ## - Parties, wars, armies, roads being built, buildings going up and tame herds belong to
 ##   towns there are; the towns under siege are those an army is besieging; and every
 ##   soldier at or on the way to their post is in an army, and in only one.
@@ -73,6 +73,10 @@ static func problems(world: WorldData) -> PackedStringArray:
 			extra += _add(found, "%s stands off the map (tile %d)" % [people.names[i], people.tile[i]])
 	var houses := world.houses.size()
 	var faiths := world.faiths.count()
+	if towns.known_more.size() != n or towns.forgotten_more.size() != n:
+		_add(found, "%d towns, but %d know more techs and %d forgot more" % [n, towns.known_more.size(),
+				towns.forgotten_more.size()])
+		return found
 	for t in n:
 		if towns.culture[t] < 0:
 			continue
@@ -104,17 +108,26 @@ static func problems(world: WorldData) -> PackedStringArray:
 			extra += _add(found, "%s follows faith %d, which there isn't" % [name, towns.faith[t]])
 		if towns.ruling_house[t] < -1 or towns.ruling_house[t] >= houses:
 			extra += _add(found, "%s is ruled by house %d, which there isn't" % [name, towns.ruling_house[t]])
+		if towns.tomb_owed[t] < -1 or towns.tomb_owed[t] >= houses:
+			extra += _add(found, "%s owes house %d a tomb, which there isn't" % [name, towns.tomb_owed[t]])
 		if towns.disease[t] < -1 or towns.disease[t] >= Diseases.Kind.size():
 			extra += _add(found, "%s has sickness %d going round, which there isn't" % [name, towns.disease[t]])
 		var known := towns.known[t]
+		var known_more := towns.known_more[t]
 		for tech in Knowledge.Tech.size():
 			var fragile := Knowledge.NEEDS[tech] & Knowledge.FRAGILE
-			if known & (1 << tech) and known & fragile != fragile:
+			var fragile_more := Knowledge.NEEDS_MORE[tech] & Knowledge.FRAGILE_MORE
+			if Knowledge.has(known, known_more, tech) \
+					and (known & fragile != fragile or known_more & fragile_more != fragile_more):
 				extra += _add(found, "%s knows %s, but has forgotten a fragile tech it needs" % [
 						name, Knowledge.NAMES[tech]])
 				break
-		if towns.forgotten[t] & ~Knowledge.FRAGILE or towns.forgotten[t] & known:
-			extra += _add(found, "%s has forgotten techs %d, but knows %d" % [name, towns.forgotten[t], known])
+		var forgotten := towns.forgotten[t]
+		var forgotten_more := towns.forgotten_more[t]
+		if forgotten & ~Knowledge.FRAGILE or forgotten & known or forgotten_more & ~Knowledge.FRAGILE_MORE \
+				or forgotten_more & known_more:
+			extra += _add(found, "%s has forgotten techs %d and %d, but knows %d and %d" % [name, forgotten,
+					forgotten_more, known, known_more])
 		var lord := towns.overlord[t]
 		if lord >= n or (lord >= 0 and towns.culture[lord] < 0):
 			extra += _add(found, "%s pays tribute to town %d, which is no more" % [name, lord])
@@ -250,6 +263,19 @@ static func problems(world: WorldData) -> PackedStringArray:
 			if world.house_culture[h] < -1 or world.house_culture[h] >= peoples:
 				extra += _add(found, "%s was founded among people %d, which there isn't" % [Names.house_name(world, h),
 						world.house_culture[h]])
+	if world.house_tomb.size() != houses:
+		extra += _add(found, "%d houses have %d tombs" % [houses, world.house_tomb.size()])
+	else:
+		var tombs := {}
+		for h in houses:
+			var at := world.house_tomb[h]
+			if at < -1 or at >= tiles:
+				extra += _add(found, "%s's tomb is on tile %d, off the map" % [Names.house_name(world, h), at])
+			elif at >= 0 and Tombs.is_tomb(world.structure[at]):
+				if tombs.has(at):
+					extra += _add(found, "%s and %s share the tomb on tile %d" % [Names.house_name(world, tombs[at]),
+							Names.house_name(world, h), at])
+				tombs[at] = h
 	for tile: int in world.remains:
 		var built := world.structure[tile] if tile >= 0 and tile < tiles else WorldData.Structure.NONE
 		var former := BuildingStyles.former(world, tile)

@@ -65,9 +65,34 @@ const BUILDING_NAMES := {
 	WorldData.Structure.CHANDLERY: ["chandlery", "chandleries"],
 	WorldData.Structure.GOLDSMITHY: ["goldsmith's shop", "goldsmiths' shops"],
 	WorldData.Structure.SMOKEHOUSE: ["smokehouse", "smokehouses"],
+	WorldData.Structure.POTTERY_WORKS: ["pottery works", "pottery works"],
+	WorldData.Structure.IRONWORKS: ["ironworks", "ironworks"], WorldData.Structure.JOINERY: ["joinery", "joineries"],
+	WorldData.Structure.CLOTH_HALL: ["cloth hall", "cloth halls"],
+	WorldData.Structure.DYERS_HALL: ["dyers' hall", "dyers' halls"],
+	WorldData.Structure.TANYARD: ["tanyard", "tanyards"],
+	WorldData.Structure.MASONS_YARD: ["masons' yard", "masons' yards"],
+	WorldData.Structure.BREWERY: ["brewery", "breweries"], WorldData.Structure.BAKERY: ["bakery", "bakeries"],
+	WorldData.Structure.CANDLE_WORKS: ["candle works", "candle works"], WorldData.Structure.MINT: ["mint", "mints"],
+	WorldData.Structure.CURING_HOUSE: ["curing house", "curing houses"],
+	WorldData.Structure.BRICKWORKS: ["brickworks", "brickworks"],
+	WorldData.Structure.OIL_PRESS: ["oil press", "oil presses"], WorldData.Structure.SAWMILL: ["sawmill", "sawmills"],
+	WorldData.Structure.FULLING_MILL: ["fulling mill", "fulling mills"],
+	WorldData.Structure.HAMMER_MILL: ["hammer mill", "hammer mills"],
+	WorldData.Structure.HORSE_MILL: ["horse mill", "horse mills"],
+	WorldData.Structure.GREAT_TEMPLE: ["great temple", "great temples"],
+	WorldData.Structure.PRIESTS_HOUSE: ["priests' house", "priests' houses"],
+	WorldData.Structure.TEMPLE_TOWER: ["temple tower", "temple towers"],
+	WorldData.Structure.GROVE: ["sacred grove", "sacred groves"],
+	WorldData.Structure.SACRED_POOL: ["sacred pool", "sacred pools"],
+	WorldData.Structure.CARVED_POLES: ["ring of carved poles", "rings of carved poles"],
+	WorldData.Structure.CAIRN: ["cairn", "cairns"], WorldData.Structure.ALTAR: ["fire altar", "fire altars"],
+	WorldData.Structure.BARROW: ["barrow", "barrows"], WorldData.Structure.TOMB: ["stone tomb", "stone tombs"],
+	WorldData.Structure.ROYAL_TOMB: ["royal tomb", "royal tombs"],
+	WorldData.Structure.FOUNTAIN: ["fountain", "fountains"], WorldData.Structure.STATUE: ["statue", "statues"],
+	WorldData.Structure.MONUMENT: ["victory monument", "victory monuments"],
 }
 ## Each building, and what it becomes when it's damaged (and back again once repaired).
-## (Every dwelling, and every workshop, is a damaged hut while it waits for repair; what it was
+## (Every dwelling, workshop and works is a damaged hut while it waits for repair; what it was
 ## is remembered (BuildingStyles.remember), and it's repaired as that, or a dwelling rebuilt as
 ## the town now builds: see _repair_kind.)
 const DAMAGED := {
@@ -87,6 +112,18 @@ const DAMAGED := {
 	WorldData.Structure.CHANDLERY: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.GOLDSMITHY: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.SMOKEHOUSE: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.POTTERY_WORKS: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.IRONWORKS: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.JOINERY: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.CLOTH_HALL: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.DYERS_HALL: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.TANYARD: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.MASONS_YARD: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.BREWERY: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.BAKERY: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.CANDLE_WORKS: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.MINT: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.CURING_HOUSE: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.DRYING_RACK: WorldData.Structure.DAMAGED_RACK,
 	WorldData.Structure.STORAGE_PIT: WorldData.Structure.DAMAGED_PIT,
 	WorldData.Structure.WELL: WorldData.Structure.DAMAGED_WELL,
@@ -98,14 +135,39 @@ const REPAIRED := {
 	WorldData.Structure.DAMAGED_WELL: WorldData.Structure.WELL,
 }
 ## What a town leaves to fall into ruin when it goes (_strike_camp), besides its buildings
-## that can burn (DAMAGED, REPAIRED): its sacred buildings, smelters, keeps, inns and barns,
-## and its mills and docks, which stand out among its fields (FAR_LASTING).
+## that can burn (DAMAGED, REPAIRED): its sacred buildings (its temple's priests' house and
+## tower among them), smelters, keeps, inns and barns; its mills, docks, brickworks and oil
+## press, which stand out among its fields (FAR_LASTING); its houses' stone tombs (Tombs); and
+## the fountain in its square (Decorations).
 const LASTING: Array[int] = [WorldData.Structure.SHRINE, WorldData.Structure.TEMPLE,
 		WorldData.Structure.STONE_TEMPLE, WorldData.Structure.SMELTER, WorldData.Structure.KEEP,
 		WorldData.Structure.INN, WorldData.Structure.BARN, WorldData.Structure.WATERMILL,
-		WorldData.Structure.WINDMILL, WorldData.Structure.DOCK]
+		WorldData.Structure.WINDMILL, WorldData.Structure.DOCK, WorldData.Structure.BRICKWORKS,
+		WorldData.Structure.OIL_PRESS, WorldData.Structure.SAWMILL, WorldData.Structure.FULLING_MILL,
+		WorldData.Structure.HAMMER_MILL, WorldData.Structure.HORSE_MILL, WorldData.Structure.GREAT_TEMPLE,
+		WorldData.Structure.PRIESTS_HOUSE, WorldData.Structure.TEMPLE_TOWER, WorldData.Structure.TOMB,
+		WorldData.Structure.ROYAL_TOMB, WorldData.Structure.FOUNTAIN]
+## What a town leaves standing as it was when it goes: its standing stones, its temple's
+## sacred place (Modules), its houses' barrows (Tombs), and the statue and monument in its
+## square (Decorations).
+const LEFT_STANDING: Array[int] = [WorldData.Structure.STONES, WorldData.Structure.GROVE,
+		WorldData.Structure.SACRED_POOL, WorldData.Structure.CARVED_POLES, WorldData.Structure.CAIRN,
+		WorldData.Structure.ALTAR, WorldData.Structure.BARROW, WorldData.Structure.STATUE,
+		WorldData.Structure.MONUMENT]
 const FAR_LASTING: Array[int] = [WorldData.Structure.WATERMILL, WorldData.Structure.WINDMILL,
-		WorldData.Structure.DOCK]
+		WorldData.Structure.DOCK, WorldData.Structure.BRICKWORKS, WorldData.Structure.OIL_PRESS,
+		WorldData.Structure.SAWMILL, WorldData.Structure.FULLING_MILL, WorldData.Structure.HAMMER_MILL,
+		WorldData.Structure.HORSE_MILL]
+## What stands out among a town's fields, as far as field_far (_count): its ditches and
+## standing stones, what lasts there (FAR_LASTING), its temple's modules, which may stand
+## just past its rings (Modules.spot), and its houses' tombs (Tombs.spot).
+const FAR: Array[int] = [WorldData.Structure.DITCH, WorldData.Structure.STONES, WorldData.Structure.WATERMILL,
+		WorldData.Structure.WINDMILL, WorldData.Structure.DOCK, WorldData.Structure.BRICKWORKS,
+		WorldData.Structure.OIL_PRESS, WorldData.Structure.SAWMILL, WorldData.Structure.FULLING_MILL,
+		WorldData.Structure.HAMMER_MILL, WorldData.Structure.HORSE_MILL, WorldData.Structure.PRIESTS_HOUSE,
+		WorldData.Structure.TEMPLE_TOWER, WorldData.Structure.GROVE, WorldData.Structure.SACRED_POOL,
+		WorldData.Structure.CARVED_POLES, WorldData.Structure.CAIRN, WorldData.Structure.ALTAR,
+		WorldData.Structure.BARROW, WorldData.Structure.TOMB, WorldData.Structure.ROYAL_TOMB]
 ## The rings round its fire a town builds in to start with (see radius), and the rings of
 ## fields beyond them; and how far its fields reach once it has grown as big as a town can.
 const BASE_RADIUS := 2
@@ -116,7 +178,12 @@ const FIELD_LINE := Roads.MOST_RADIUS + FIELD_RINGS
 const EDGE_BUILDINGS: Array[int] = [WorldData.Structure.SMELTER, WorldData.Structure.PEN,
 		WorldData.Structure.DRYING_RACK, WorldData.Structure.STORAGE_PIT, WorldData.Structure.BARN]
 const CENTRAL_BUILDINGS: Array[int] = [WorldData.Structure.SHRINE, WorldData.Structure.TEMPLE,
-		WorldData.Structure.STONE_TEMPLE, WorldData.Structure.WELL, WorldData.Structure.KEEP]
+		WorldData.Structure.STONE_TEMPLE, WorldData.Structure.GREAT_TEMPLE, WorldData.Structure.WELL,
+		WorldData.Structure.KEEP]
+## A town's temple as it grows, rebuilt in place (_outdated): of timber, of stone, and a great
+## temple.
+const TEMPLES: Array[int] = [WorldData.Structure.TEMPLE, WorldData.Structure.STONE_TEMPLE,
+		WorldData.Structure.GREAT_TEMPLE]
 ## The dwellings, oldest first: each shelters as many people.
 const DWELLINGS: Array[int] = [WorldData.Structure.HUT, WorldData.Structure.HOUSE,
 		WorldData.Structure.STONE_TIMBER_HOUSE, WorldData.Structure.STONE_HOUSE]
@@ -128,7 +195,9 @@ const DWELLINGS: Array[int] = [WorldData.Structure.HUT, WorldData.Structure.HOUS
 ## one. Shelter for everyone outweighs all but walls at war and a grumbling town's inn; once
 ## half its people are housed, its walls, inn, barns, mills and docks come before the rest
 ## of the dwellings, and its workshops once two thirds are; the lesser buildings (racks,
-## pits, pens, a smelter) before its last few; prestige and ditches after them.
+## pits, pens, a smelter), and a tomb it owes its ruling house (Tombs.PRIORITY, as much as
+## its pits), before its last few; then its temple's modules (Modules) and what it puts up
+## in its square (Decorations.PRIORITY); prestige and ditches after them.
 const PRIORITY_SHELTER := 2.0
 const SHELTER_LEAST := 0.25
 const PRIORITY_WALLS := 3.0
@@ -140,7 +209,8 @@ const PRIORITY_SACRED := 0.8
 const PRIORITY_WORKSHOP := 0.7  # The next trade's (Artisans.best_trade).
 const PRIORITY_PITS := 0.6
 const PRIORITY_LESSER := 0.5  # A drying rack, a pen, a smelter.
-const PRIORITY_PRESTIGE := 0.3  # Old dwellings rebuilt finer, a temple rebuilt in stone.
+const PRIORITY_MODULE := 0.4  # A priests' house, a tower, a sacred place.
+const PRIORITY_PRESTIGE := 0.3  # Old dwellings rebuilt finer, a temple rebuilt in stone and grown great.
 const PRIORITY_DITCH := 0.25
 ## Grown-ups sent to the same place keep apart for this many days.
 const CLAIM_DAYS := 6
@@ -205,6 +275,8 @@ var leader_born := PackedInt32Array()
 var leader_since := PackedInt32Array()
 var legitimacy := PackedFloat32Array()
 var ruling_house := PackedInt32Array()
+## The house each town owes a tomb (Tombs.died), its chief having died in power, or -1.
+var tomb_owed := PackedInt32Array()
 var shaman := PackedInt32Array()
 var shaman_born := PackedInt32Array()
 var faith := PackedInt32Array()
@@ -213,13 +285,15 @@ var faith := PackedInt32Array()
 var disease := PackedInt32Array()
 var outbreak_began := PackedInt32Array()
 var outbreak_dead := PackedInt32Array()
-## What each town knows, as bits of Knowledge.Tech, and the lessons it has done towards
-## each tech it doesn't know yet (Knowledge.Tech.size() to a town, in order).
+## What each town knows, as bits of Knowledge.Tech (those from Knowledge.WORD on in
+## known_more: Knowledge.has), and the lessons it has done towards each tech it doesn't know
+## yet (Knowledge.Tech.size() to a town, in order).
 var known := PackedInt64Array()
+var known_more := PackedInt64Array()
 var lessons := PackedFloat32Array()
-## The fragile techs each town has forgotten and can't learn again yet (_forget), as bits of
-## Knowledge.Tech.
+## The fragile techs each town has forgotten and can't learn again yet (_forget), likewise.
 var forgotten := PackedInt64Array()
+var forgotten_more := PackedInt64Array()
 ## Each town's tools (Items): how many of each kind it has (Items.Kind.size() to a town, in
 ## order), the kinds it has ever made and its first garden and plots (bits of Items.Kind,
 ## then FIRST_GARDEN and FIRST_PLOTS), and the tool it is making (an Items.Kind, or NO_TOOL)
@@ -243,12 +317,14 @@ var found := PackedByteArray()
 ## Its goods (Phase 10: Artisans): loads of each trade's goods (Artisans.Trade.size() to a
 ## town, in order).
 var goods := PackedFloat32Array()
-## Buildings going up: the tile, the town building it, what (a WorldData.Structure) and the
-## days of work done so far. One at a time for each town.
+## Buildings going up: the tile, the town building it, what (a WorldData.Structure), the days
+## of work done so far, and 1 where it mends what stood there for less than building it anew
+## (repair_share), which isn't told of again as it's done. One at a time for each town.
 var site_tile := PackedInt32Array()
 var site_town := PackedInt32Array()
 var site_kind := PackedByteArray()
 var site_work := PackedFloat32Array()
+var site_repair := PackedByteArray()
 
 # Not saved: worked out by prepare and kept up to date.
 ## Each town's people, how many of them are children, and how many grown men (not elders),
@@ -300,6 +376,13 @@ var _pens := PackedInt32Array()
 ## and MILL_FIELDS), counted each month.
 var _barns := PackedInt32Array()
 var _mills := PackedInt32Array()
+## Each town's manufacturing (Industry), counted with its buildings: whether it has a
+## brickworks and an oil press, the trades whose mills it has (bits of Artisans.Trade), and
+## how many of its workshops are works.
+var _kilns := PackedByteArray()
+var _press := PackedByteArray()
+var _trade_mills := PackedInt32Array()
+var _works := PackedInt32Array()
 ## Shore within its fields' reach where a town that knows plank boats could build a dock,
 ## beside open water (Humans.OPEN_WATER), nearest first; and its dock, or -1.
 var _harbours: Array[PackedInt32Array] = []
@@ -314,11 +397,17 @@ var _oxen := PackedInt32Array()
 var _horses := PackedInt32Array()
 var _taming := PackedByteArray()
 var _taming_sex := PackedByteArray()
-## Each town's shrine, temple and standing stones: 1 if it has them (counted with the rest of
-## its buildings); how fast it learns (Leaders: a wise leader's town learns faster); and the
-## name of a leader who has just died, for the chronicle when their successor takes over.
+## Each town's shrine and standing stones: 1 if it has them (counted with the rest of its
+## buildings); its temple, as far as it has grown (0 for none, else one more than its place in
+## TEMPLES), and the tile it stands on (-1); its temple's modules, a count of each
+## Modules.Kind, Kind.size() to a town; how fast it learns (Leaders: a wise leader's town
+## learns faster); and the name of a leader who has just died, for the chronicle when their
+## successor takes over.
 var _shrine := PackedByteArray()
 var _temple := PackedByteArray()
+var _temple_at := PackedInt32Array()
+var _modules := PackedByteArray()
+var _decorations := PackedByteArray()
 var _sacred := PackedByteArray()
 var learn_rate := PackedFloat32Array()
 var late_leader := PackedStringArray()
@@ -425,6 +514,9 @@ func prepare(world: WorldData) -> void:
 			list.fill(0)
 		legitimacy.resize(n)
 		legitimacy.fill(Leaders.BASE_LEGITIMACY[0])
+	if tomb_owed.size() != n:
+		tomb_owed.resize(n)  # Saves from before tombs owe none.
+		tomb_owed.fill(-1)
 	if disease.size() != n:
 		# Saves from before sickness: none going round.
 		disease.resize(n)
@@ -447,6 +539,14 @@ func prepare(world: WorldData) -> void:
 		# forgot: nothing is forgotten.
 		forgotten.resize(n)
 		forgotten.fill(0)
+	if known_more.size() != n:
+		# Saves from before there were more techs than one number holds: none of them yet.
+		for list: Variant in [known_more, forgotten_more]:
+			list.resize(n)
+			list.fill(0)
+	if site_repair.size() != site_tile.size():
+		# Saves from before mending was told apart: what's going up is built as new.
+		site_repair.resize(site_tile.size())
 	if radius.size() != n:
 		# Saves from before roads: every town in two rings round its fire.
 		radius.resize(n)
@@ -541,19 +641,21 @@ func prepare(world: WorldData) -> void:
 	_pits.resize(n)
 	_wells.resize(n)
 	_pens.resize(n)
-	for list: Variant in [_barns, _mills]:
+	for list: Variant in [_barns, _mills, _kilns, _press, _trade_mills, _works]:
 		list.resize(n)
 		list.fill(0)
 	_planned.resize(n)
 	_planned.fill(WorldData.Structure.NONE)
-	for list: Variant in [_livestock, _oxen, _horses, _taming, _taming_sex, _tame_sent, _shrine, _temple, _sacred,
+	for list: Variant in [_livestock, _oxen, _horses, _taming, _taming_sex, _tame_sent, _shrine, _temple, _sacred, _decorations,
 			_mine_for, _short_metal, at_war, _felling, _wall_level, _breached, _keep, besieged, vassal_count, _wall_ring,
 			_inns, _inn_today, _workshops, _shop_today]:
 		list.resize(n)
 		list.fill(0)
-	for list: Variant in [_inn, _inn_day, _shop_day]:
+	for list: Variant in [_inn, _inn_day, _shop_day, _temple_at]:
 		list.resize(n)
 		list.fill(-1)
+	_modules.resize(n * Modules.Kind.size())
+	_modules.fill(0)
 	learn_rate.resize(n)
 	learn_rate.fill(1.0)
 	late_leader.resize(n)
@@ -602,7 +704,25 @@ func has_shrine(t: int) -> bool:
 
 
 func has_temple(t: int) -> bool:
-	return _temple[t] == 1
+	return _temple[t] > 0
+
+
+## Town `t`'s temple (one of TEMPLES), or NONE.
+func temple(t: int) -> int:
+	return TEMPLES[_temple[t] - 1] if _temple[t] > 0 else WorldData.Structure.NONE
+
+
+## The tile town `t`'s temple stands on, or -1.
+func temple_at(t: int) -> int:
+	return _temple_at[t]
+
+
+## Forgets town `t`'s temple and its modules, to count them again (_count_buildings).
+func _clear_temple(t: int) -> void:
+	_temple[t] = 0
+	_temple_at[t] = -1
+	for k in Modules.Kind.size():
+		_modules[t * Modules.Kind.size() + k] = 0
 
 
 ## Whether a town has raised standing stones at its sacred place.
@@ -775,7 +895,9 @@ func is_fed(t: int) -> bool:
 
 
 func knows(t: int, tech: Knowledge.Tech) -> bool:
-	return known[t] & (1 << tech) != 0
+	if tech < Knowledge.WORD:
+		return known[t] & (1 << tech) != 0
+	return known_more[t] & (1 << (tech - Knowledge.WORD)) != 0
 
 
 ## The share of a town's food that spoils each day: less once it dries and smokes food,
@@ -878,12 +1000,13 @@ func put_out_clamp(world: WorldData, tile: int) -> void:
 
 
 ## A winter day's light (Humans.LIGHT for each hearth): lamps of oil first, then candles of
-## tallow, as the town knows how to make them. Returns the share of its hearths lit.
+## tallow, as the town knows how to make them (lamps, or oil from its press). Returns the share
+## of its hearths lit.
 func _burn_light(t: int) -> float:
 	var wanted := hearths(t) * Humans.LIGHT
 	if wanted <= 0.0:
 		return 0.0
-	var lamps := minf(oil[t], wanted) if knows(t, Knowledge.Tech.LAMPS) else 0.0
+	var lamps := minf(oil[t], wanted) if makes_lamps(t) else 0.0
 	oil[t] -= lamps
 	var candles := minf(tallow[t], wanted - lamps) if knows(t, Knowledge.Tech.CANDLES) else 0.0
 	tallow[t] -= candles
@@ -901,12 +1024,20 @@ func by_lamplight(t: int, factor: float) -> float:
 	return 1.0 + (factor - 1.0) * _light[t]
 
 
+## Whether town `t` burns lamps: it knows how to make them, or presses oil for them.
+func makes_lamps(t: int) -> bool:
+	return knows(t, Knowledge.Tech.LAMPS) or knows(t, Knowledge.Tech.OIL_PRESSES)
+
+
 ## What a worker brought home besides food: oil rendered from the fish (Humans.FISH_OIL),
-## once a town makes lamps, and tallow from the game (Humans.GAME_TALLOW), once it makes
-## candles; while it has less than Humans.LIGHT_STORE winters' worth of each.
+## once a town makes lamps, or pressed from the harvest at its oil press (Industry.PRESS_OIL),
+## and tallow from the game (Humans.GAME_TALLOW), once it makes candles; while it has less
+## than Humans.LIGHT_STORE winters' worth of each.
 func render(t: int, job: int, food_days: float) -> void:
-	if (job == Job.FISH or job == Job.SAIL) and knows(t, Knowledge.Tech.LAMPS) and oil[t] < light_wanted(t):
+	if (job == Job.FISH or job == Job.SAIL) and makes_lamps(t) and oil[t] < light_wanted(t):
 		oil[t] += food_days * Humans.FISH_OIL
+	elif job == Job.FARM and _press[t] != 0 and oil[t] < light_wanted(t):
+		oil[t] += food_days * Industry.PRESS_OIL
 	elif job == Job.HUNT and knows(t, Knowledge.Tech.CANDLES) and tallow[t] < light_wanted(t):
 		tallow[t] += food_days * Humans.GAME_TALLOW
 
@@ -920,7 +1051,7 @@ func light_wanted(t: int) -> float:
 ## evening", or empty for a town that makes neither.
 func light_text(t: int) -> String:
 	var lights := PackedStringArray()
-	if knows(t, Knowledge.Tech.LAMPS):
+	if makes_lamps(t):
 		lights.append("lamps")
 	if knows(t, Knowledge.Tech.CANDLES):
 		lights.append("candles")
@@ -985,10 +1116,12 @@ static func catches(world: WorldData, i: int) -> float:
 
 ## A fire in a town's dwelling at `first`, spreading to each dwelling or workshop beside a
 ## burning one with Humans.FIRE_SPREADS (as readily as each catches, and less in a planned
-## town). Each burnt is left damaged, and may take one of its people with it
-## (Humans.FIRE_DEATH). The chronicle tells of it, on a `winter` night or a dry summer's day.
+## town, and less again under roofs of tile: Industry.TILED_SPREAD). Each burnt is left
+## damaged, and may take one of its people with it (Humans.FIRE_DEATH). The chronicle tells of
+## it, on a `winter` night or a dry summer's day.
 func _burn(world: WorldData, t: int, first: int, day: int, winter := true) -> void:
-	var spread := Humans.FIRE_SPREADS * (Humans.PLANNED_SPREAD if knows(t, Knowledge.Tech.TOWN_PLANNING) else 1.0)
+	var spread := Humans.FIRE_SPREADS * (Humans.PLANNED_SPREAD if knows(t, Knowledge.Tech.TOWN_PLANNING) else 1.0) \
+			* (Industry.TILED_SPREAD if Industry.tiled(self, t) else 1.0)
 	var burning := [first]
 	var burnt := 0
 	var dead := 0
@@ -1039,9 +1172,9 @@ func barns_wanted(t: int) -> int:
 
 
 ## The mills a town wants: one for every Humans.MILL_FIELDS of its fields, once it knows
-## watermills and is a village.
+## watermills (or horse mills) and is a village.
 func mills_wanted(t: int) -> int:
-	if not knows(t, Knowledge.Tech.WATERMILLS) or settled[t] < 2:
+	if not (knows(t, Knowledge.Tech.WATERMILLS) or knows(t, Knowledge.Tech.HORSE_MILLS)) or settled[t] < 2:
 		return 0
 	return floori(_fields[t].size() / float(Humans.MILL_FIELDS))
 
@@ -1054,25 +1187,29 @@ func barn_produce(t: int) -> float:
 	return 1.0 + (Humans.BARN_PRODUCE - 1.0) * minf(_barns[t] / float(maxi(barns_wanted(t), 1)), 1.0)
 
 
-## Where a mill goes, among a town's fields (beyond its rings, out to field_far), nearest
-## first, on open ground off its fields: a watermill beside running water (a stream or
-## river), a windmill on a rise if there's one, or else on the flat.
+## Where a mill, a brickworks or an oil press goes, among a town's fields (beyond its rings,
+## out to field_far), nearest first, on open ground off its fields: a mill turned by water
+## (Industry.WATER_MILLS) beside running water (a stream or river), or nowhere; a windmill
+## on a rise if there's one, or else on the flat; anything else on the nearest open ground.
 func _mill_spot(world: WorldData, t: int, kind: int) -> int:
 	var at := home[t]
 	var flat := -1
+	var water := kind in Industry.WATER_MILLS
 	for i in _tiles_within(world, at, field_far(t)):
 		if PathFinder.distance(world, at, i) <= radius[t] or not _open(world, i) \
 				or world.structure[i] != WorldData.Structure.NONE:
 			continue
-		if kind == WorldData.Structure.WATERMILL:
+		if water:
 			for next in _around(world, i):
 				if _is_stream(world, next):
 					return i
+		elif kind != WorldData.Structure.WINDMILL:
+			return i
 		elif world.terrain[i] == WorldData.Terrain.HILLS:
 			return i
 		elif flat < 0:
 			flat = i
-	return flat if kind == WorldData.Structure.WINDMILL else -1
+	return -1 if water else flat
 
 
 ## Whether a tile is running water: a stream or river, water with no more than two tiles of
@@ -1211,9 +1348,9 @@ func fuel_text(t: int) -> String:
 ## teaches (`trips` of them, as many lessons), and it learns a tech once it has done all its
 ## lessons. Not one it has forgotten, for now (_forget).
 func learn_by_doing(world: WorldData, t: int, job: int, day: int, trips := 1.0) -> void:
-	var bit := 1 << job
-	for tech in Knowledge.Tech.size():
-		if Knowledge.TAUGHT_BY[tech] & bit and Knowledge.can_learn(known[t], tech) and forgotten[t] & (1 << tech) == 0:
+	for tech in Knowledge.taught_by(job):
+		if Knowledge.can_learn(known[t], known_more[t], tech) \
+				and (forgotten[t] if tech < Knowledge.WORD else forgotten_more[t]) & (1 << (tech % Knowledge.WORD)) == 0:
 			var k := t * Knowledge.Tech.size() + tech
 			lessons[k] += trips * learn_rate[t]
 			if lessons[k] >= Knowledge.LESSONS[tech]:
@@ -1223,7 +1360,7 @@ func learn_by_doing(world: WorldData, t: int, job: int, day: int, trips := 1.0) 
 ## Adds `amount` lessons of `tech` to what a town has done towards it, if it can learn it yet,
 ## as when nursing its sick teaches it herbal remedies.
 func learn_lessons(world: WorldData, t: int, tech: int, amount: float, day: int) -> void:
-	if not Knowledge.can_learn(known[t], tech) or forgotten[t] & (1 << tech):
+	if not Knowledge.can_learn(known[t], known_more[t], tech) or Knowledge.has(forgotten[t], forgotten_more[t], tech):
 		return
 	var k := t * Knowledge.Tech.size() + tech
 	lessons[k] += amount * learn_rate[t]
@@ -1282,7 +1419,7 @@ func find_work(world: WorldData, t: int, person: int, day: int, child := false) 
 		if short == Job.NONE:
 			short = _tool_short_of(world, t)
 		if short == Job.NONE:
-			short = _workshop_short_of(t)
+			short = _workshop_short_of(world, t)
 		# And some make the tools it's short of.
 		if craft_kind[t] != NO_TOOL and _roll(world, person, day, 6) < Humans.TOOLMAKERS:
 			return Vector2i(Job.CRAFT, craft_place(t))
@@ -1463,7 +1600,8 @@ func learning(t: int) -> Array:
 	var found := []
 	for tech in Knowledge.Tech.size():
 		var done := lessons[t * Knowledge.Tech.size() + tech] / Knowledge.LESSONS[tech]
-		if Knowledge.can_learn(known[t], tech) and forgotten[t] & (1 << tech) == 0 and done > 0.0:
+		if done > 0.0 and Knowledge.can_learn(known[t], known_more[t], tech) \
+				and not Knowledge.has(forgotten[t], forgotten_more[t], tech):
 			found.append([tech, done])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
 	return found
@@ -1474,7 +1612,7 @@ func learning(t: int) -> Array:
 func forgotten_names(t: int) -> PackedStringArray:
 	var names := PackedStringArray()
 	for tech in Knowledge.Tech.size():
-		if forgotten[t] & (1 << tech):
+		if Knowledge.has(forgotten[t], forgotten_more[t], tech):
 			names.append(Knowledge.NAMES[tech])
 	return names
 
@@ -1489,7 +1627,7 @@ func buildings_text(world: WorldData, t: int) -> String:
 			continue  # On the stocks: see Ships.text for its ships.
 		var n := _count(world, t, kind)
 		if n > 0:
-			parts.append(("a " + BUILDING_NAMES[kind][0]) if n == 1 else "%d %s" % [n, BUILDING_NAMES[kind][1]])
+			parts.append(BuildingStyles._a(BUILDING_NAMES[kind][0]) if n == 1 else "%d %s" % [n, BUILDING_NAMES[kind][1]])
 	for kind: int in REPAIRED:
 		var n := _count(world, t, kind)
 		if n > 0:
@@ -2938,7 +3076,9 @@ func _split(world: WorldData, t: int, day: int, quarrel := false) -> void:
 	quarrel = quarrel or ration[t] < 0.85 or food[t] < 5.0 * size[t]
 	var new := _new_town(world, culture[t], site, day, t, rng.randi())
 	known[new] = known[t]  # They take what they know with them, what they've forgotten,
-	forgotten[new] = forgotten[t]  # and what they were learning,
+	known_more[new] = known_more[t]
+	forgotten[new] = forgotten[t]
+	forgotten_more[new] = forgotten_more[t]  # and what they were learning,
 	for tech in Knowledge.Tech.size():
 		lessons[new * Knowledge.Tech.size() + tech] = lessons[t * Knowledge.Tech.size() + tech]
 	faith[new] = faith[t]  # and their faith,
@@ -3068,8 +3208,12 @@ func _end(world: WorldData, t: int, day: int, died_out: bool) -> void:
 ## Learns a tech, from doing (`teacher` -1) or from another town, and says so in the
 ## chronicle.
 func _learn(world: WorldData, t: int, tech: int, day: int, teacher: int) -> void:
-	known[t] |= 1 << tech
-	forgotten[t] &= ~(1 << tech)
+	if tech < Knowledge.WORD:
+		known[t] |= 1 << tech
+		forgotten[t] &= ~(1 << tech)
+	else:
+		known_more[t] |= Knowledge.bit(tech)
+		forgotten_more[t] &= ~Knowledge.bit(tech)
 	lessons[t * Knowledge.Tech.size() + tech] = Knowledge.LESSONS[tech]
 	if tech == Knowledge.Tech.GARDENS:
 		_find_places(world, t)  # Now it looks for ground to sow.
@@ -3097,23 +3241,36 @@ func _learn_from_neighbours(world: WorldData, t: int, day: int) -> void:
 		if o >= culture.size() or culture[o] < 0:
 			continue
 		var unknown := known[o] & ~known[t] & ~forgotten[t]
-		if unknown == 0:
+		var unknown_more := known_more[o] & ~known_more[t] & ~forgotten_more[t]
+		if unknown == 0 and unknown_more == 0:
 			continue
 		Ties.fill(world, t, o, day, ties)
-		if unknown & Knowledge.FRAGILE and not Ties.in_touch(ties):
+		if (unknown & Knowledge.FRAGILE or unknown_more & Knowledge.FRAGILE_MORE) and not Ties.in_touch(ties):
 			unknown &= ~Knowledge.FRAGILE
-			if unknown == 0:
+			unknown_more &= ~Knowledge.FRAGILE_MORE
+			if unknown == 0 and unknown_more == 0:
 				continue
 		if strangers < 0.0:
 			strangers = minf(Knowledge.STRANGERS * Leanings.ready(world, t, Leanings.Choice.STRANGERS),
 					Knowledge.SAME_PEOPLE)
 		var share := maxf(Ties.conductance(ties, Knowledge.NEIGHBOURS_TEACH, Ties.Combine.MOST), strangers) * learn_rate[t]
-		for tech in Knowledge.Tech.size():
-			if unknown & (1 << tech) and Knowledge.can_learn(known[t], tech):
-				var k := t * Knowledge.Tech.size() + tech
-				lessons[k] += Knowledge.LESSONS[tech] * share
-				if lessons[k] >= Knowledge.LESSONS[tech]:
-					_learn(world, t, tech, day, o)
+		# (Each number's bits tested here, not through Knowledge.has: this runs for every
+		# town a town knows, each month.)
+		for tech in mini(Knowledge.Tech.size(), Knowledge.WORD):
+			if unknown & (1 << tech) and Knowledge.can_learn(known[t], known_more[t], tech):
+				_taught_by(world, t, tech, share, day, o)
+		if unknown_more != 0:
+			for tech in range(Knowledge.WORD, Knowledge.Tech.size()):
+				if unknown_more & (1 << (tech - Knowledge.WORD)) and Knowledge.can_learn(known[t], known_more[t], tech):
+					_taught_by(world, t, tech, share, day, o)
+
+
+## Town `t` learns `share` of `tech`'s lessons from town `o` (_learn_from_neighbours).
+func _taught_by(world: WorldData, t: int, tech: int, share: float, day: int, o: int) -> void:
+	var k := t * Knowledge.Tech.size() + tech
+	lessons[k] += Knowledge.LESSONS[tech] * share
+	if lessons[k] >= Knowledge.LESSONS[tech]:
+		_learn(world, t, tech, day, o)
 
 
 ## Whether towns `t` and `o` are in touch, as the fragile techs need (Knowledge.FRAGILE): of
@@ -3124,15 +3281,18 @@ func in_touch(world: WorldData, t: int, o: int, day: int) -> bool:
 
 ## Once a year a town may forget a fragile tech it knows (Knowledge.FRAGILE), if the towns
 ## it's in touch with that know it, itself among them, have fewer than Knowledge.KEPT_BY
-## people: with Knowledge.FORGET_CHANCE, and first any tech it knows that needs it. It keeps
-## Knowledge.KEPT_LESSONS of its lessons, but can't learn it again (forgotten) until it could
-## keep it, when the towns it's in touch with that know it have KEPT_BY people with its own;
-## or until someone works it out again, with Knowledge.RELEARN_CHANCE a year.
+## people: with Knowledge.FORGET_CHANCE (Modules.PRIESTS_KEEP of it with a priests' house),
+## and first any tech it knows that needs it. It keeps Knowledge.KEPT_LESSONS of its lessons,
+## but can't learn it again (forgotten) until it could keep it, when the towns it's in touch
+## with that know it have KEPT_BY people with its own; or until someone works it out again,
+## with Knowledge.RELEARN_CHANCE a year.
 func _forget(world: WorldData, t: int, day: int) -> void:
 	var fragile := known[t] & Knowledge.FRAGILE
-	if fragile == 0 and forgotten[t] == 0:
+	var fragile_more := known_more[t] & Knowledge.FRAGILE_MORE
+	if fragile == 0 and fragile_more == 0 and forgotten[t] == 0 and forgotten_more[t] == 0:
 		return
 	var touching := PackedInt32Array([t])
+	var keep := Modules.PRIESTS_KEEP if Modules.count(self, t, Modules.Kind.PRIESTS_HOUSE) > 0 else 1.0
 	var capital := Realms.capital(self, t)
 	if realm_id[capital] >= 0:
 		for o in Realms.towns_of(world, capital):
@@ -3142,19 +3302,24 @@ func _forget(world: WorldData, t: int, day: int) -> void:
 		if o < culture.size() and culture[o] >= 0 and not o in touching and in_touch(world, t, o, day):
 			touching.append(o)
 	for tech in Knowledge.Tech.size():
-		if forgotten[t] & (1 << tech):
+		if Knowledge.has(forgotten[t], forgotten_more[t], tech):
 			var again := size[t]
 			for o in touching:
-				if known[o] & (1 << tech):
+				if Knowledge.has(known[o], known_more[o], tech):
 					again += size[o]
 			if again >= Knowledge.KEPT_BY or _roll(world, 2000003 + t, day, 200 + tech) < Knowledge.RELEARN_CHANCE:
-				forgotten[t] &= ~(1 << tech)  # It could keep it now, or someone works it out again.
+				# It could keep it now, or someone works it out again.
+				if tech < Knowledge.WORD:
+					forgotten[t] &= ~(1 << tech)
+				else:
+					forgotten_more[t] &= ~Knowledge.bit(tech)
 			continue
-		if fragile & known[t] & (1 << tech) == 0 or _roll(world, 2000003 + t, day, 100 + tech) >= Knowledge.FORGET_CHANCE:
+		if not Knowledge.has(fragile, fragile_more, tech) or not knows(t, tech) \
+				or _roll(world, 2000003 + t, day, 100 + tech) >= Knowledge.FORGET_CHANCE * keep:
 			continue
 		var keepers := 0
 		for o in touching:
-			if known[o] & (1 << tech):
+			if Knowledge.has(known[o], known_more[o], tech):
 				keepers += size[o]
 		if keepers >= Knowledge.KEPT_BY:
 			continue
@@ -3164,12 +3329,16 @@ func _forget(world: WorldData, t: int, day: int) -> void:
 		while deeper:
 			deeper = false
 			for other in Knowledge.Tech.size():
-				if known[t] & (1 << other) and Knowledge.NEEDS[other] & (1 << lost):
+				if knows(t, other) and Knowledge.needs(other, lost):
 					lost = other
 					deeper = true
 					break
-		known[t] &= ~(1 << lost)
-		forgotten[t] |= 1 << lost
+		if lost < Knowledge.WORD:
+			known[t] &= ~(1 << lost)
+			forgotten[t] |= 1 << lost
+		else:
+			known_more[t] &= ~Knowledge.bit(lost)
+			forgotten_more[t] |= Knowledge.bit(lost)
 		lessons[t * Knowledge.Tech.size() + lost] = Knowledge.LESSONS[lost] * Knowledge.KEPT_LESSONS
 		world.chronicle.add(day, Chronicle.Kind.LEARNED, "%s of the %s forgot how to %s." % [town_name[t],
 				world.cultures.people_name(culture[t]), Knowledge.LEARNED[lost]], t)
@@ -3218,15 +3387,35 @@ func _plan_building(world: WorldData, t: int, day: int) -> void:
 	wood[t] -= needs.x
 	stone[t] -= needs.y
 	clay[t] -= needs.z
+	_begin_site(world, t, kind, spot, share)
+	_planned[t] = WorldData.Structure.NONE
+
+
+## Town `t` begins building `kind` on tile `spot`, `share` of it to build (less than all of it
+## to mend it), its materials gathered: a site goes up there (a ship on the stocks at its
+## slipway, as it's drawn), on a field cleared for it if it's a temple's module past the rings
+## (Modules.spot).
+func _begin_site(world: WorldData, t: int, kind: int, spot: int, share: float) -> void:
 	site_tile.append(spot)
 	site_town.append(t)
 	site_kind.append(kind)
 	site_work.append(Humans.BUILD_DAYS[kind] * (1.0 - share))
-	# (A ship goes up on the stocks at its slipway, as it's drawn.)
+	site_repair.append(1 if share < 1.0 else 0)
+	if world.terrain[spot] == WorldData.Terrain.FARMLAND and kind != WorldData.Structure.SHIP:
+		_clear_field(world, t, spot)
 	BuildingStyles.forget(world, spot)  # What burned there is being built again.
 	world.structure[spot] = WorldData.Structure.SHIP if kind == WorldData.Structure.SHIP else WorldData.Structure.SITE
 	world.changed_tiles.append(spot)
-	_planned[t] = WorldData.Structure.NONE
+
+
+## Clears field `i` of town `t` to build on: back to bare ground, its crop gone (as Roads._grow
+## clears a ring of them), and its fields found again.
+func _clear_field(world: WorldData, t: int, i: int) -> void:
+	world.terrain[i] = WorldData.Terrain.DIRT
+	world.vegetation[i] = WorldData.Vegetation.NONE
+	world.food[i] = 0.0
+	world.changed_tiles.append(i)
+	_find_places(world, t)
 
 
 ## The firewood a town keeps back from its building: Humans.RESERVE_DAYS of winter fires,
@@ -3266,11 +3455,16 @@ func choose_building(world: WorldData, t: int) -> Vector2i:
 	return Vector2i(WorldData.Structure.NONE, -1)
 
 
-## The buildings town `t` wants (minus its new kind for an old dwelling or temple to rebuild),
-## appended to `kinds`, with what each scores (see choose_building) in `scores`, listed in the
-## order ties go: its dwellings, walls, inns, barns, mills, docks and ships, sacred buildings,
-## a workshop, storage pits, a drying rack, a pen, a smelter, rebuilding, and a village's
-## ditches.
+## The buildings town `t` wants (minus its new kind for an old dwelling, temple or workshop to
+## rebuild), appended to `kinds`, with what each scores (see choose_building) in `scores`,
+## listed in the order ties go: its dwellings, walls, inns, barns, mills (a watermill, then a
+## windmill or a horse mill, as Industry.prefers_horse_mill has it), docks and ships, sacred
+## buildings and its temple's modules (Modules.wanted), its ruling house's tomb (Tombs.wanted:
+## one it owes, or rebuilt as a royal tomb), what it puts up in its square (Decorations.wanted),
+## a workshop, its manufacturing
+## (Industry.wanted: a brickworks, an oil press, its trades' mills and a works), storage pits,
+## a drying rack, a pen, a smelter, rebuilding (its temple in stone, and in a town of
+## Humans.GREAT_TEMPLE_SIZE as a great temple), and a village's ditches.
 func wanted_buildings(world: WorldData, t: int, kinds: Array[int], scores: Array[float]) -> void:
 	var lean := Leanings.vector(world, t)
 	var needed := _shelters_needed(t)
@@ -3288,9 +3482,19 @@ func wanted_buildings(world: WorldData, t: int, kinds: Array[int], scores: Array
 	if _barns[t] < barns_wanted(t):
 		_want(kinds, scores, lean, WorldData.Structure.BARN, PRIORITY_FARMSTEAD, Leanings.Choice.BUILD_STORES)
 	if _mills[t] < mills_wanted(t):
-		_want(kinds, scores, lean, WorldData.Structure.WATERMILL, PRIORITY_FARMSTEAD, Leanings.Choice.BUILD_HARVEST)
-		if knows(t, Knowledge.Tech.WINDMILLS):  # Where there's no running water, where the wind blows.
+		if knows(t, Knowledge.Tech.WATERMILLS):
+			_want(kinds, scores, lean, WorldData.Structure.WATERMILL, PRIORITY_FARMSTEAD, Leanings.Choice.BUILD_HARVEST)
+		# Where there's no running water, a windmill or a horse mill: the one the town would
+		# rather (Industry.prefers_horse_mill) listed first, so it wins the tie.
+		var wind := knows(t, Knowledge.Tech.WINDMILLS)
+		var horses := knows(t, Knowledge.Tech.HORSE_MILLS) and Industry.has_draught(world, t)
+		var horses_first := horses and (not wind or Industry.prefers_horse_mill(world, t))
+		if horses_first:
+			_want(kinds, scores, lean, WorldData.Structure.HORSE_MILL, PRIORITY_FARMSTEAD, Leanings.Choice.BUILD_HARVEST)
+		if wind:
 			_want(kinds, scores, lean, WorldData.Structure.WINDMILL, PRIORITY_FARMSTEAD, Leanings.Choice.BUILD_HARVEST)
+		if horses and not horses_first:
+			_want(kinds, scores, lean, WorldData.Structure.HORSE_MILL, PRIORITY_FARMSTEAD, Leanings.Choice.BUILD_HARVEST)
 	if docks_wanted(t):
 		_want(kinds, scores, lean, WorldData.Structure.DOCK, PRIORITY_FARMSTEAD, Leanings.Choice.BUILD_HARBOUR)
 	if _dock[t] >= 0 and world.ships.count_of(t) < ships_wanted(t):
@@ -3298,10 +3502,14 @@ func wanted_buildings(world: WorldData, t: int, kinds: Array[int], scores: Array
 	var sacred := _sacred_building(world, t)
 	if sacred != WorldData.Structure.NONE:
 		_want(kinds, scores, lean, sacred, PRIORITY_SACRED, Leanings.Choice.BUILD_FAITH)
+	Modules.wanted(world, t, kinds, scores, lean)
+	Tombs.wanted(world, t, kinds, scores, lean)
+	Decorations.wanted(world, t, kinds, scores, lean)
 	if _workshops[t] < Artisans.shops_wanted(self, t):
 		var trade := Artisans.best_trade(world, t, lean)
 		if trade >= 0:
 			_want(kinds, scores, lean, Artisans.WORKSHOPS[trade], PRIORITY_WORKSHOP, Leanings.Choice.BUILD_WORKSHOP)
+	Industry.wanted(world, t, kinds, scores, lean)
 	if knows(t, Knowledge.Tech.STORAGE) and _pits[t] * Knowledge.PIT_HOLDS < size[t]:
 		_want(kinds, scores, lean, WorldData.Structure.STORAGE_PIT,
 				PRIORITY_PITS * (size[t] - _pits[t] * Knowledge.PIT_HOLDS) / float(size[t]), Leanings.Choice.BUILD_STORES)
@@ -3313,8 +3521,13 @@ func wanted_buildings(world: WorldData, t: int, kinds: Array[int], scores: Array
 		_want(kinds, scores, lean, WorldData.Structure.SMELTER, PRIORITY_LESSER, Leanings.Choice.BUILD_INDUSTRY)
 	if dwelling != WorldData.Structure.HUT:
 		_want(kinds, scores, lean, -dwelling, PRIORITY_PRESTIGE, Leanings.Choice.BUILD_PRESTIGE)
-	if _temple[t] and knows(t, Knowledge.Tech.MASONRY) and not _stones[t].is_empty():
-		_want(kinds, scores, lean, -WorldData.Structure.STONE_TEMPLE, PRIORITY_PRESTIGE, Leanings.Choice.BUILD_PRESTIGE)
+	if knows(t, Knowledge.Tech.MASONRY) and not _stones[t].is_empty():
+		if temple(t) == WorldData.Structure.TEMPLE:
+			_want(kinds, scores, lean, -WorldData.Structure.STONE_TEMPLE, PRIORITY_PRESTIGE,
+					Leanings.Choice.BUILD_PRESTIGE)
+		elif temple(t) == WorldData.Structure.STONE_TEMPLE and size[t] >= Humans.GREAT_TEMPLE_SIZE:
+			_want(kinds, scores, lean, -WorldData.Structure.GREAT_TEMPLE, PRIORITY_PRESTIGE,
+					Leanings.Choice.BUILD_PRESTIGE)
 	if knows(t, Knowledge.Tech.IRRIGATION) and settled[t] == 2:
 		_want(kinds, scores, lean, WorldData.Structure.DITCH, PRIORITY_DITCH, Leanings.Choice.BUILD_HARVEST)
 
@@ -3342,9 +3555,10 @@ func _short_of(world: WorldData, t: int) -> int:
 
 
 ## The wood, stone and clay a building of this kind takes a town: whatever it can't find near
-## its camp, it builds without.
+## its camp, it builds without; and planks from its sawmill go further (Industry.SAWN_WOOD).
 func _needs(t: int, kind: int) -> Vector3:
-	return Vector3(Humans.BUILD_WOOD[kind], Humans.BUILD_STONE[kind] if not _stones[t].is_empty() else 0.0,
+	var sawn := Industry.SAWN_WOOD if Industry.has_mill_for(self, t, Artisans.Trade.CARPENTER) else 1.0
+	return Vector3(Humans.BUILD_WOOD[kind] * sawn, Humans.BUILD_STONE[kind] if not _stones[t].is_empty() else 0.0,
 			Humans.BUILD_CLAY[kind] if not _clays[t].is_empty() else 0.0)
 
 
@@ -3406,9 +3620,15 @@ static func repair_share(world: WorldData, i: int, kind: int) -> float:
 	return share * (Humans.FLOOD_REPAIR if BuildingStyles.flooded(world, i) else 1.0)
 
 
-## A building of the town's that's older than `kind` (an older dwelling, for a newer one; a
-## temple, for a stone temple), to rebuild as one; nearest the fire first. -1 if none.
+## A building of the town's that's older than `kind` (an older dwelling, for a newer one; its
+## temple as it was, for one grown bigger (TEMPLES); its trade's workshop, for a works), to
+## rebuild as one; nearest the fire first. -1 if none.
 func _outdated(world: WorldData, t: int, kind: int) -> int:
+	if kind == WorldData.Structure.ROYAL_TOMB:
+		return Tombs.outdated(world, t)
+	if Artisans.is_works(kind):
+		var shop := workshop(t, Artisans.trade_of(kind))
+		return shop if shop >= 0 and not Artisans.is_works(world.structure[shop]) else -1
 	var age := DWELLINGS.find(kind)
 	for i in _tiles_within(world, home[t], radius[t]):
 		var built := world.structure[i]
@@ -3416,7 +3636,7 @@ func _outdated(world: WorldData, t: int, kind: int) -> int:
 			var was := DWELLINGS.find(built)
 			if was >= 0 and was < age:
 				return i
-		elif kind == WorldData.Structure.STONE_TEMPLE and built == WorldData.Structure.TEMPLE:
+		elif TEMPLES.find(kind) > 0 and TEMPLES.find(built) == TEMPLES.find(kind) - 1:
 			return i
 	return -1
 
@@ -3525,8 +3745,14 @@ func _building_spot(world: WorldData, t: int, kind: int) -> int:
 		return hut
 	if kind == WorldData.Structure.STONES:
 		return _sacred_spot(world, t)
-	if kind == WorldData.Structure.WATERMILL or kind == WorldData.Structure.WINDMILL:
-		return _mill_spot(world, t, kind)
+	if Modules.kind_of(kind) >= 0:
+		return Modules.spot(world, t, kind)  # Beside its temple.
+	if Tombs.is_tomb(kind):
+		return Tombs.spot(world, t)  # Past its rings.
+	if Decorations.kind_of(kind) >= 0:
+		return Decorations.spot(world, t)  # In its square.
+	if FAR_LASTING.has(kind) and kind != WorldData.Structure.DOCK:
+		return _mill_spot(world, t, kind)  # Mills, a brickworks and an oil press, among its fields.
 	if kind == WorldData.Structure.DOCK:
 		return _dock_spot(world, t)
 	if kind == WorldData.Structure.SHIP:
@@ -3721,48 +3947,54 @@ func workshop_count(t: int) -> int:
 
 
 ## The workshop a shift is taken on at today in town `t` (a tile), or -1: each of its workshops
-## takes on one of its people for every Artisans.SHIFT_STAFF of them a day (at least one),
-## while it has Artisans.SHOP_FOOD days of food a head put by, going round them in turn, and
-## passing over any without the materials for a shift.
+## takes on one of its people for every Artisans.SHIFT_STAFF of them a day (at least one), and
+## each works Industry.WORKS_HANDS times as many, while it has Artisans.SHOP_FOOD days of food
+## a head put by, going round them in turn, and passing over any without the materials for a
+## shift.
 func _shop_takes_on(world: WorldData, t: int, day: int) -> int:
 	if _shop_day[t] != day:
 		_shop_day[t] = day
 		_shop_today[t] = 0
 	var each := maxi(roundi(size[t] / Artisans.SHIFT_STAFF), 1)
-	if _shop_today[t] >= each * _workshops[t] or food[t] < Artisans.SHOP_FOOD * size[t]:
+	var hands := _workshops[t] + (Industry.WORKS_HANDS - 1) * _works[t]  # A workshop's turns in a round.
+	if _shop_today[t] >= each * hands or food[t] < Artisans.SHOP_FOOD * size[t]:
 		return -1
 	var trades := Artisans.Trade.size()
-	var turn := _shop_today[t] % _workshops[t]  # Whose turn it is, of its workshops in order.
+	var turn := _shop_today[t] % hands  # Whose turn it is, of its workshops in order (a works has more).
 	var nth := 0
 	var first := -1  # The first with its materials to hand, if none from its turn on has.
 	for trade in trades:
 		var shop := _workshop[t * trades + trade]
 		if shop < 0:
 			continue
+		var turns := Industry.WORKS_HANDS if Artisans.is_works(world.structure[shop]) else 1
 		if Artisans.on_hand(world, t, trade) >= 1.0:
-			if nth >= turn:
+			if nth + turns > turn:
 				_shop_today[t] += 1
 				return shop
 			if first < 0:
 				first = shop
-		nth += 1
+		nth += turns
 	if first >= 0:
 		_shop_today[t] += 1
 		return first
-	_shop_today[t] = each * _workshops[t]  # Nothing to work with today.
+	_shop_today[t] = each * hands  # Nothing to work with today.
 	return -1
 
 
 ## What town `t` most needs to fetch for its workshops, as a Job (CLAY, STONE or WOOD), or
-## Job.NONE: whatever one uses up that it has less of than a month of shifts takes.
-func _workshop_short_of(t: int) -> int:
+## Job.NONE: whatever one uses up that it has less of than a month of shifts takes (a works's
+## shifts, Industry.WORKS_HANDS times as many).
+func _workshop_short_of(world: WorldData, t: int) -> int:
 	if _workshops[t] == 0:
 		return Job.NONE
 	var month := WorldData.DAYS_PER_MONTH * maxf(roundf(size[t] / Artisans.SHIFT_STAFF), 1.0)
 	for trade in [Artisans.Trade.POTTER, Artisans.Trade.MASON, Artisans.Trade.CARPENTER]:
-		if workshop(t, trade) < 0:
+		var shop := workshop(t, trade)
+		if shop < 0:
 			continue
-		var wanted: float = Artisans.USED[trade] * month
+		var wanted: float = Artisans.USED[trade] * month \
+				* (Industry.WORKS_HANDS if Artisans.is_works(world.structure[shop]) else 1)
 		match trade:
 			Artisans.Trade.POTTER:
 				if clay[t] < wanted and not _clays[t].is_empty():
@@ -3805,10 +4037,14 @@ func _free_in_rings(world: WorldData, t: int, first: int, last: int, avoid := Pa
 	return -1
 
 
+## Puts up what site `k` was building (or raises the walls, or launches the ship), and tells
+## of it in the chronicle if it's new to the town: its first of a kind, a works grown from its
+## workshop, its great temple, its keep. What's mended to stand as it did isn't told of again.
 func _finish_building(world: WorldData, k: int, day: int) -> void:
 	var t := site_town[k]
 	var kind := site_kind[k]
 	var tile := site_tile[k]
+	var mended := site_repair[k] == 1
 	_remove_site(k)
 	if kind == WorldData.Structure.PALISADE or kind == WorldData.Structure.STONE_WALLS:
 		var stone := kind == WorldData.Structure.STONE_WALLS
@@ -3826,18 +4062,39 @@ func _finish_building(world: WorldData, k: int, day: int) -> void:
 		world.changed_tiles.append(tile)
 		_launch(world, t, tile, day)
 		return
-	var first := _count(world, t, kind) == 0
+	var module := Modules.kind_of(kind)
+	var first := _count(world, t, kind) == 0 if module < 0 else Modules.count(self, t, module) == 0
 	world.structure[tile] = kind
 	world.changed_tiles.append(tile)
 	_count_buildings(world, t)
+	if kind == WorldData.Structure.PEN:
+		world.wildlife.move_herds(t, tile)
+	if mended:
+		return  # It stands again as it was, and was told of as it first went up.
+	if Tombs.is_tomb(kind):
+		Tombs.built(world, t, kind, tile, day)
+		return
+	if Decorations.kind_of(kind) >= 0:
+		world.chronicle.add(day, Chronicle.Kind.BUILT, Decorations.told(world, t, kind), t)
+		return
 	if kind == WorldData.Structure.KEEP:
 		world.chronicle.add(day, Chronicle.Kind.BUILT, "%s raised a stone keep: the castle of %s." % [town_name[t],
 				town_name[t]], t)
 		return
-	if kind == WorldData.Structure.PEN:
-		world.wildlife.move_herds(t, tile)
-	if first and kind == WorldData.Structure.DITCH:
+	if kind == WorldData.Structure.GREAT_TEMPLE:
+		var to := " to %s" % world.faiths.name_of(faith[t]) if faith[t] >= 0 else ""
+		world.chronicle.add(day, Chronicle.Kind.BUILT, "%s's stone temple grew into a great temple%s." % [town_name[t],
+				to], t)
+	elif first and module >= 0:
+		world.chronicle.add(day, Chronicle.Kind.BUILT, Modules.told(world, t, kind), t)
+	elif first and kind == WorldData.Structure.DITCH:
 		world.chronicle.add(day, Chronicle.Kind.BUILT, "%s dug their first ditch, to water their fields." % town_name[t], t)
+	elif Artisans.is_works(kind):
+		world.chronicle.add(day, Chronicle.Kind.BUILT, "%s's %s grew into %s." % [town_name[t],
+				BUILDING_NAMES[Artisans.WORKSHOPS[Artisans.trade_of(kind)]][0], BuildingStyles._a(BUILDING_NAMES[kind][0])], t)
+	elif first and kind == WorldData.Structure.BRICKWORKS:
+		world.chronicle.add(day, Chronicle.Kind.BUILT, "%s built a brickworks, and roofed their houses with its tiles." % [
+				town_name[t]], t)
 	elif first and Artisans.trade_of(kind) >= 0:
 		world.chronicle.add(day, Chronicle.Kind.BUILT, "%s built their first %s, and %s set to work there." % [
 				town_name[t], BUILDING_NAMES[kind][0], Artisans.PLURALS[Artisans.trade_of(kind)]], t)
@@ -3850,16 +4107,38 @@ func _remove_site(k: int) -> void:
 	site_town.remove_at(k)
 	site_kind.remove_at(k)
 	site_work.remove_at(k)
+	site_repair.remove_at(k)
 
 
-## Counts a town's dwellings (huts and houses), storage pits and wells, finds its pen and its
-## workshops, and sees to its walls.
+## Counts a town's dwellings (huts and houses), storage pits and wells, finds its pen, its
+## temple and its modules, its workshops and works, and what stands among its fields (its
+## mills, brickworks, oil press and standing stones), and sees to its walls.
 func _count_buildings(world: WorldData, t: int) -> void:
 	_huts[t] = 0
 	_pits[t] = _count(world, t, WorldData.Structure.STORAGE_PIT)
 	_wells[t] = _count(world, t, WorldData.Structure.WELL)
 	_barns[t] = _count(world, t, WorldData.Structure.BARN)
-	_mills[t] = _count(world, t, WorldData.Structure.WATERMILL) + _count(world, t, WorldData.Structure.WINDMILL)
+	_mills[t] = 0
+	_kilns[t] = 0
+	_press[t] = 0
+	_trade_mills[t] = 0
+	_sacred[t] = 0
+	for i in _tiles_within(world, home[t], field_far(t)):
+		match world.structure[i]:
+			WorldData.Structure.WATERMILL, WorldData.Structure.WINDMILL, WorldData.Structure.HORSE_MILL:
+				_mills[t] += 1
+			WorldData.Structure.SAWMILL:
+				_trade_mills[t] |= 1 << Artisans.Trade.CARPENTER
+			WorldData.Structure.FULLING_MILL:
+				_trade_mills[t] |= 1 << Artisans.Trade.WEAVER
+			WorldData.Structure.HAMMER_MILL:
+				_trade_mills[t] |= 1 << Artisans.Trade.SMITH
+			WorldData.Structure.BRICKWORKS:
+				_kilns[t] = 1
+			WorldData.Structure.OIL_PRESS:
+				_press[t] = 1
+			WorldData.Structure.STONES:
+				_sacred[t] = 1
 	_dock[t] = -1
 	for i in _harbours[t]:
 		if world.structure[i] == WorldData.Structure.DOCK:
@@ -3867,12 +4146,14 @@ func _count_buildings(world: WorldData, t: int) -> void:
 			break
 	_pens[t] = -1
 	_shrine[t] = 0
-	_temple[t] = 0
+	_decorations[t] = 0
+	_clear_temple(t)
 	_smelters[t] = -1
 	_keep[t] = 0
 	_inns[t] = 0
 	_inn[t] = -1
 	_workshops[t] = 0
+	_works[t] = 0
 	for k in range(t * Artisans.Trade.size(), (t + 1) * Artisans.Trade.size()):
 		_workshop[k] = -1
 	var walls := Walls.survey(world, t)
@@ -3902,8 +4183,13 @@ func _count_buildings(world: WorldData, t: int) -> void:
 				_smelters[t] = i
 			WorldData.Structure.SHRINE:
 				_shrine[t] = 1
-			WorldData.Structure.TEMPLE, WorldData.Structure.STONE_TEMPLE:
-				_temple[t] = 1
+			WorldData.Structure.FOUNTAIN, WorldData.Structure.STATUE, WorldData.Structure.MONUMENT:
+				_decorations[t] |= 1 << Decorations.kind_of(world.structure[i])
+			WorldData.Structure.TEMPLE, WorldData.Structure.STONE_TEMPLE, WorldData.Structure.GREAT_TEMPLE:
+				var stage := TEMPLES.find(world.structure[i]) + 1
+				if stage > _temple[t]:
+					_temple[t] = stage
+					_temple_at[t] = i
 			WorldData.Structure.INN:
 				_inns[t] += 1
 				if _inn[t] < 0:
@@ -3914,19 +4200,27 @@ func _count_buildings(world: WorldData, t: int) -> void:
 					_huts[t] += 1
 					_dwelling_fuel[t] += Artisans.HOME_FUEL
 					_workshops[t] += 1
+					if Artisans.is_works(world.structure[i]):
+						_works[t] += 1
 					if _workshop[t * Artisans.Trade.size() + trade] < 0:
 						_workshop[t * Artisans.Trade.size() + trade] = i
-	_sacred[t] = 1 if _count(world, t, WorldData.Structure.STONES) > 0 else 0
+	# Its temple's modules are what stands beside it (Modules), within its rings or just past them.
+	if _temple_at[t] >= 0:
+		for i in _around(world, _temple_at[t]):
+			var module := Modules.kind_of(world.structure[i])
+			if module < 0:
+				continue
+			_modules[t * Modules.Kind.size() + module] += 1
+			if module == Modules.Kind.PRIESTS_HOUSE:
+				_huts[t] += 1  # Its priests' household lives there.
+				_dwelling_fuel[t] += Humans.STONE_TIMBER_HOUSE_FUEL
 
 
-## How many of a kind of building stand in a town's camp (ditches and standing stones: as
-## far out as its fields).
+## How many of a kind of building stand in a town's camp (what stands among its fields, FAR:
+## as far out as they reach).
 func _count(world: WorldData, t: int, kind: int) -> int:
 	var n := 0
-	var far := kind == WorldData.Structure.DITCH or kind == WorldData.Structure.STONES \
-			or kind == WorldData.Structure.WATERMILL or kind == WorldData.Structure.WINDMILL \
-			or kind == WorldData.Structure.DOCK
-	for i in _tiles_within(world, home[t], field_far(t) if far else radius[t]):
+	for i in _tiles_within(world, home[t], field_far(t) if kind in FAR else radius[t]):
 		if world.structure[i] == kind:
 			n += 1
 	return n
@@ -3976,16 +4270,17 @@ func _shelters_needed(t: int) -> int:
 ## buildings (DAMAGED's, REPAIRED's and LASTING) are left to fall into ruin, each remembering
 ## what it was and the look it was built in (BuildingStyles.remember), and so are its mills
 ## and docks out among its fields, unless another town's fields reach them, which takes them
-## on. Standing stones stand on.
+## on. Standing stones and its temple's sacred place stand on (LEFT_STANDING).
 func _strike_camp(world: WorldData, t: int) -> void:
 	var look := BuildingStyles.look_of_town(world, t)
 	for tile in _tiles_within(world, home[t], field_far(t)):
 		var built := world.structure[tile]
-		if built == WorldData.Structure.NONE or built == WorldData.Structure.RUIN or built == WorldData.Structure.STONES:
+		if built == WorldData.Structure.NONE or built == WorldData.Structure.RUIN or LEFT_STANDING.has(built):
 			continue
 		var lasting := DAMAGED.has(built) or REPAIRED.has(built) or LASTING.has(built)
 		if PathFinder.distance(world, home[t], tile) > radius[t]:
-			if not (lasting and FAR_LASTING.has(built)) or _kept_by_other(world, t, tile):
+			var far := FAR_LASTING.has(built) or Modules.kind_of(built) >= 0 or Tombs.is_tomb(built)
+			if not (lasting and far) or _kept_by_other(world, t, tile):
 				continue  # Fields and what stands among them go on as they are.
 		if lasting:
 			BuildingStyles.remember(world, tile, built, look)
@@ -4004,9 +4299,14 @@ func _strike_camp(world: WorldData, t: int) -> void:
 	_pens[t] = -1
 	_barns[t] = 0
 	_mills[t] = 0
+	_kilns[t] = 0
+	_press[t] = 0
+	_trade_mills[t] = 0
+	_works[t] = 0
 	_dock[t] = -1
 	_shrine[t] = 0
-	_temple[t] = 0
+	_decorations[t] = 0
+	_clear_temple(t)
 	_smelters[t] = -1
 	_wall_level[t] = 0
 	_breached[t] = 0
@@ -4298,8 +4598,10 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		kingdom_since.append(-1)
 		realm_id.append(-1)
 		forgotten.append(0)
+		forgotten_more.append(0)
 		radius.append(BASE_RADIUS)
 		known.append(0)
+		known_more.append(0)
 		made.append(0)
 		craft_kind.append(NO_TOOL)
 		craft_work.append(0.0)
@@ -4347,6 +4649,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		_pens.append(-1)
 		_barns.append(0)
 		_mills.append(0)
+		for list: Variant in [_kilns, _press, _trade_mills, _works]:
+			list.append(0)
 		_harbours.append(PackedInt32Array())
 		_dock.append(-1)
 		_livestock.append(0)
@@ -4355,7 +4659,7 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		_taming.append(Species.NONE)
 		_taming_sex.append(2)
 		_tame_sent.append(-Humans.TAME_EVERY)
-		for list: Variant in [leader, ruling_house, shaman, faith, disease]:
+		for list: Variant in [leader, ruling_house, shaman, faith, disease, tomb_owed]:
 			list.append(-1)
 		for list: Variant in [leader_born, leader_since, shaman_born, outbreak_began, outbreak_dead, sick_count]:
 			list.append(0)
@@ -4377,7 +4681,11 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 			goods.append(0.0)
 			_workshop.append(-1)
 		_shrine.append(0)
+		_decorations.append(0)
 		_temple.append(0)
+		_temple_at.append(-1)
+		for k in Modules.Kind.size():
+			_modules.append(0)
 		_sacred.append(0)
 		learn_rate.append(1.0)
 		late_leader.append("")
@@ -4402,8 +4710,10 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		kingdom_since[t] = -1
 		realm_id[t] = -1
 		forgotten[t] = 0
+		forgotten_more[t] = 0
 		radius[t] = BASE_RADIUS
 		known[t] = 0
+		known_more[t] = 0
 		made[t] = 0
 		craft_kind[t] = NO_TOOL
 		craft_work[t] = 0.0
@@ -4443,6 +4753,10 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		_pens[t] = -1
 		_barns[t] = 0
 		_mills[t] = 0
+		_kilns[t] = 0
+		_press[t] = 0
+		_trade_mills[t] = 0
+		_works[t] = 0
 		_harbours[t] = PackedInt32Array()
 		_dock[t] = -1
 		_livestock[t] = 0
@@ -4474,6 +4788,7 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		_tame_sent[t] = -Humans.TAME_EVERY
 		leader[t] = -1
 		ruling_house[t] = -1
+		tomb_owed[t] = -1
 		shaman[t] = -1
 		faith[t] = -1
 		leader_born[t] = 0
@@ -4485,7 +4800,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		outbreak_dead[t] = 0
 		sick_count[t] = 0
 		_shrine[t] = 0
-		_temple[t] = 0
+		_decorations[t] = 0
+		_clear_temple(t)
 		_sacred[t] = 0
 		learn_rate[t] = 1.0
 		late_leader[t] = ""

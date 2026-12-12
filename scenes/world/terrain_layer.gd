@@ -28,9 +28,12 @@ enum Feature {
 ## The outcrop each WorldData.Ore shows as.
 const ORE_FEATURES: Array[int] = [Feature.NONE, Feature.COPPER_ORE, Feature.TIN_ORE, Feature.IRON_ORE,
 		Feature.GOLD_ORE, Feature.SILVER_ORE]
-## Structures that stand on natural ground rather than a camp's trodden ground.
+## Structures that stand on natural ground rather than a camp's trodden ground (a temple's
+## sacred grove and pool among them, a house's barrow, and what stands on a town's square).
 const IN_THE_OPEN := [WorldData.Structure.NONE, WorldData.Structure.GARDEN, WorldData.Structure.DITCH,
-		WorldData.Structure.STONES, WorldData.Structure.RAM, WorldData.Structure.CATAPULT]
+		WorldData.Structure.STONES, WorldData.Structure.RAM, WorldData.Structure.CATAPULT, WorldData.Structure.GROVE,
+		WorldData.Structure.SACRED_POOL, WorldData.Structure.BARROW, WorldData.Structure.FOUNTAIN,
+		WorldData.Structure.STATUE, WorldData.Structure.MONUMENT]
 
 const DRY_GRASS := Color("9fae58")
 const LUSH_GRASS := Color("3d7a38")

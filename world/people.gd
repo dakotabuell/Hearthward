@@ -274,6 +274,7 @@ func remove(world: WorldData, i: int, cause: Death) -> void:
 	if world.towns.leader[town[i]] == i:
 		world.towns.late_leader[town[i]] = names[i]  # For the chronicle, when the next takes over.
 		world.history.reign_over(world, town[i], world.day, History.DIED[cause])
+		Tombs.died(world, town[i])  # Their house owes them a tomb, if it has none.
 	_unlink(i, tile[i])
 	_paths.erase(i)
 	_routes.erase(i)
@@ -815,14 +816,17 @@ func _work(world: WorldData, i: int, t: int, day: int) -> void:
 		_set_pose(i, Pose.WORK)
 		busy[i] += 1
 		if busy[i] >= Artisans.SHIFT_TURNS:
-			Artisans.work(world, t, here)
+			Artisans.work(world, t, here, day)
 			_head_home(world, i)
 		return
 	if job[i] == Towns.Job.CRAFT:
-		# A turn's work on the tool the town is making, faster at a workshop.
+		# A turn's work on the tool the town is making, faster at a workshop, and faster again
+		# at a smithy with a hammer mill.
 		_set_pose(i, Pose.WORK)
 		busy[i] += 1
-		var days := Humans.TURN_DAYS * (Artisans.WORKSHOP_CRAFT if Artisans.trade_of(world.structure[here]) >= 0 else 1.0)
+		var trade := Artisans.trade_of(world.structure[here])
+		var days := Humans.TURN_DAYS * (Artisans.WORKSHOP_CRAFT if trade >= 0 else 1.0) \
+				* (Industry.HAMMER_CRAFT if trade == Artisans.Trade.SMITH and Industry.has_mill_for(towns, t, trade) else 1.0)
 		if not towns.craft(world, t, days, day) or busy[i] >= LONGEST_TRIP:
 			_head_home(world, i)
 		return
