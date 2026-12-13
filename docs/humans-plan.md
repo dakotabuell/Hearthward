@@ -3766,6 +3766,66 @@ in `world/decorations.gd` (Decorations), with changes in `world/towns.gd`,
   - the monument once there's glory, and its cohesion after the glory has gone;
   - the ruins: the fountain falls, and the statue and monument stand.
 
+**Measured** (2026-12-12). Medium maps, seeds 1234 and 4321, 300 years each, three times
+over as the part grew: with the temples alone, then with tombs and decorations, then with
+the last changes (a statue for a ten-year reign, and the fix to loading older saves,
+below). `WorldChecks` found no problems in any of the six runs.
+
+- **People**, against parts 3 and 4 (seed 4321's runs of those went 200 years), with the
+  deaths from hunger in the 25 years before each line:
+
+  | Year | Seed 1234: part 3 / 4 / 5 | Died of hunger    | Seed 4321: part 3 / 4 / 5 | Died of hunger |
+  | ---- | ------------------------- | ----------------- | ------------------------- | -------------- |
+  | 126  | 2,346 / 2,275 / 2,775     | 36 / 43 / 10      | 3,542 / 3,385 / 3,501     | 61 / 6 / 20    |
+  | 176  | 5,356 / 5,198 / 6,836     | 154 / 445 / 346   | 6,794 / 6,609 / 6,747     | 790 / 520 / 451 |
+  | 201  | 6,792 / 7,070 / 9,211     | 439 / 691 / 773   | 7,448 / 6,897 / 7,011     | 685 / 707 / 529 |
+  | 226  | 8,170 / 9,036 / 10,345    | 586 / 883 / 1,117 | 8,356 (part 5)            | 628            |
+  | 276  | 10,040 / 11,117 / 11,152  | 1,898 / 2,720 / 2,419 | 10,620 (part 5)      | 1,278          |
+  | 301  | 11,284 / 10,904 / 10,656  | 2,638 / 3,355 / 3,051 | 10,599 (part 5)      | 1,774          |
+
+  On seed 1234 the world parted from the temples-alone one in year 40, with its first
+  barrow, ran ahead until year 226, and ended where part 4's did. On seed 4321 it kept to
+  parts 3 and 4. The temples-alone runs ended with 10,742 and 10,359 people, and the first
+  runs with tombs with 9,821 and 10,340: the worlds part ways and end alike, as before.
+- **Realms** broke apart 68 and 70 times in the final runs, and 81 and 70 in the first
+  runs with tombs, against 79 and 80 in parts 3 and 4 (seed 1234) and 120 and 95 in the
+  temples-alone runs. So a ruling house's tomb and statue (+5 legitimacy each, a royal tomb
+  +10) steady realms no more than one world's history does.
+- **What stood at year 301** (the final runs, seed 1234 / 4321):
+  - Temples: 25 / 44 of timber, 6 / 4 of stone and 9 / 4 great temples, in 40 of 77 and 52
+    of 83 villages. Beside them, 32 / 34 priests' houses, 0 / 3 towers and 37 / 39 sacred
+    places. 39 / 45 sacred places stood in all, some where towns had been: 14 / 28 groves
+    and 25 / 17 pools, as these two worlds' faiths are all of the forest, the deer and the
+    waters (a faith's spirit comes from where it began, and faiths that split keep it). The first module went up in year 54 / 51, the first great temple
+    in 131 / 169.
+  - Tombs: 67 / 74 barrows, 10 / 12 stone tombs and 6 / 6 royal tombs. The ruling houses of
+    107 of 129 towns, and of 91 of 104, had their tomb. The first barrow went up in year 40
+    / 38, the first stone tomb in 125 / 90 and the first royal tomb in 95 / 103. Of the
+    towns still owing a tomb, most were bands building houses first; one or two had nowhere
+    to put it.
+  - Squares: of the 58 / 57 towns with a square paved in stone, 57 / 57 had a fountain, 54 /
+    52 a statue and 20 / 1 a monument (seed 1234's world had more wars). The first fountain
+    went up in year 111 on both, the first statue in 110 / 113 and the first monument in 185
+    / 134.
+- **Room** is what limits temples. At year 301, 37 of 77 villages (seed 1234) and 31 of 83
+  (4321) had no temple, though all knew priests. 20 and 14 had no shrine, which comes
+  first; at year 301 of the temples-alone run, none of the 29 such villages on seed 1234
+  had room for one. 17 and 17 wanted a temple and had nowhere to put it. Phase 9c's run had
+  the same, with 49 of 81 villages without a temple on seed 1234, so it isn't new. It
+  belongs with towns that grow into cities (build/issues/towns-grow-into-cities.md).
+  Towers are rare for the same reason: a tower comes last, and by then the priests' house
+  and sacred place have taken the free tiles beside the temple
+  (build/issues/building-modules.md).
+- **A bug the runs turned up.** When tombs came in, `Towns.prepare` reset every leader's
+  birthday and reign, and every town's legitimacy, on loading a save from before them (a
+  new block put inside the wrong `if`). New worlds were untouched. It was found while
+  probing the saves for how long chiefs had ruled, and fixed. The smoke test now checks
+  that a save from before tombs keeps its leaders, and fails with the bug put back.
+- **The benchmark** (Large map, three rounds each, alongside two long runs): a day took
+  21.4 ms against part 4's 21.6, and 5.1 ms against 5.0 on Medium, within noise. In the
+  long runs a day costs 3.2 to 3.7 ms for each 1,000 people late on, as in parts 3 and 4
+  (3.4 to 3.6). The final runs took 2,153 s and 1,926 s side by side.
+
 ### Names: tongues that change, and the kingdoms and houses named in them (done)
 
 The designer's ask (2026-12-11, offered after Phase 10's part 3): "Names: yes please" (for
