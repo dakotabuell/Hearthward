@@ -286,8 +286,8 @@ func _square(world: WorldData, i: int) -> int:
 
 ## The floods rise over the `rise`th share of the floodplain (land a step from water, listed
 ## by Wildlife), where the year is wet enough: the water covers the low ground there, and if
-## `harm`, ruins the crops, damages the buildings, spoils a flooded camp's stores and washes
-## away the forage.
+## `harm`, ruins the crops, damages the buildings (a dwelling by what it's built of:
+## Humans.FLOOD_HARMS), spoils a flooded camp's stores and washes away the forage.
 @warning_ignore("integer_division")
 func _flood_share(world: WorldData, rise: int, day: int, harm: bool) -> void:
 	if wet.is_empty() or not _any(Kind.WET):
@@ -320,7 +320,7 @@ func _flood_share(world: WorldData, rise: int, day: int, harm: bool) -> void:
 		world.forage[i] = 0.0
 		world.forage_grown[i] = Wildlife.growing_days(day)
 		var built := world.structure[i]
-		var damaged := Towns.DAMAGED.has(built)
+		var damaged := Towns.DAMAGED.has(built) and Towns._roll(world, i, day, 77) < float(Humans.FLOOD_HARMS.get(built, 1.0))
 		if not damaged and not homes.has(i):
 			continue
 		var t: int = homes[i] if homes.has(i) else towns.camp_near(world, i)
@@ -328,6 +328,7 @@ func _flood_share(world: WorldData, rise: int, day: int, harm: bool) -> void:
 			continue
 		var damage: Array = _damage.get(t, [PackedStringArray(), false])
 		if damaged:
+			BuildingStyles.remember(world, i, built, BuildingStyles.look_of_town(world, t), true)
 			world.structure[i] = Towns.DAMAGED[built]
 			var buildings: PackedStringArray = damage[0]
 			buildings.append(Towns.BUILDING_NAMES[built][0])

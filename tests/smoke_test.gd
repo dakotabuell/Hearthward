@@ -72,7 +72,27 @@ func _run() -> void:
 	_check_farm_buildings()
 	_check_solid_buildings()
 	_check_building_styles()
+	_check_dwelling_materials()
+	_check_building_choice()
+	_check_artisans()
+	_check_manufacturing()
+	_check_temples()
+	_check_tombs()
+	_check_decorations()
 	_check_ships()
+	_check_history()
+	_check_population()
+	_check_cohesion()
+	_check_throne()
+	_check_collapse()
+	_check_frontier()
+	_check_two_sieges()
+	_check_plagues()
+	_check_great_plague()
+	_check_gold_and_silver()
+	_check_want_and_riches()
+	_check_leanings()
+	_check_names()
 	_check_native()
 	_check_saves()
 
@@ -115,6 +135,7 @@ func _run() -> void:
 	_check_people_shown(world)
 	await _check_time_controls(world)
 	await _check_fast_forward(world)
+	await _check_history_shown(world)
 
 	var main_menu: Node = await _check_pause_menu(world)
 	if main_menu != null:
@@ -172,6 +193,31 @@ func _check_fast_forward(world: World) -> void:
 	data.towns.size[t] -= 1
 	_check(miscount.size() == 1 and miscount[0].contains("counts") and WorldChecks.problems(data).is_empty(),
 			"the world's bookkeeping checks find a miscount (%s)" % (miscount[0] if not miscount.is_empty() else "none"))
+
+
+## H opens the History panel, its chart showing the years sampled so far, and Esc closes it;
+## the chronicle's Annals tab lists the great events.
+func _check_history_shown(world: World) -> void:
+	var data := world.data
+	var panel: Control = world.get_node("%HistoryPanel")
+	var chart: HistoryChart = world.get_node("%HistoryChart")
+	await _press(&"toggle_history")
+	await get_tree().process_frame
+	var shown := panel.visible and chart.years() == data.history.samples() and data.history.samples() >= 2 \
+			and not (world.get_node("%HistorySummary") as Label).text.is_empty()
+	await _press(&"ui_cancel")
+	_check(shown and not panel.visible, "H opens the History panel, its chart showing %d years sampled, and Esc closes it" % [
+			data.history.samples()])
+	var tabs: TabBar = world.get_node("%ChronicleTabs")
+	(world.get_node("%ChronicleButton") as Button).button_pressed = true
+	tabs.current_tab = 1
+	await get_tree().process_frame
+	var text := (world.get_node("%ChronicleText") as Label).text
+	var listed := text == "No great events yet." if data.annals.size() == 0 \
+			else text.contains(data.annals.texts[data.annals.size() - 1])
+	tabs.current_tab = 0
+	(world.get_node("%ChronicleButton") as Button).button_pressed = false
+	_check(listed, "the chronicle's Annals tab lists the great events (%d)" % data.annals.size())
 
 
 ## The clock runs at normal speed from the start. Space stops and restarts it, 1, 2 and 3
@@ -455,7 +501,7 @@ func _check_knowledge() -> void:
 	var a := towns.culture.find(0)
 	var b := towns.culture.find(1)
 	_check(towns.known[a] == 0 and Knowledge.age(towns.known[a]) == "Old Stone Age"
-			and Knowledge.can_learn(0, Knowledge.Tech.SPEARS) and not Knowledge.can_learn(0, Knowledge.Tech.BOWS),
+			and Knowledge.can_learn(0, 0, Knowledge.Tech.SPEARS) and not Knowledge.can_learn(0, 0, Knowledge.Tech.BOWS),
 			"bands start out knowing only the old ways, and some things must be learned before others")
 
 	# Hunting teaches fire-hardened spears, and only then bows. A spear is a tool: once they
@@ -713,13 +759,19 @@ func _check_farming() -> void:
 	towns.clay[h] = 20.0
 	var burned := towns.damage_camp(world, h, day)
 	var damaged := world.structure[hut] == WorldData.Structure.DAMAGED_HUT
+	var remembered := BuildingStyles.former(world, hut) == WorldData.Structure.HUT and not BuildingStyles.flooded(world, hut) \
+			and BuildingStyles.describe_tile(world, hut).begins_with("a burned ") \
+			and is_equal_approx(Towns.repair_share(world, hut, WorldData.Structure.HUT), Humans.REPAIR_SHARES[WorldData.Structure.HUT])
 	towns._plan_building(world, h, day)
-	var repairing := world.structure[hut] == WorldData.Structure.SITE
+	var repairing := world.structure[hut] == WorldData.Structure.SITE and not world.remains.has(hut)
 	towns.build(world, h, hut, Humans.BUILD_DAYS[WorldData.Structure.HUT], day)
 	var repaired := world.structure[hut] == WorldData.Structure.HUT
 	towns._strike_camp(world, h)
-	_check(burned == "a hut" and damaged and repairing and repaired and world.structure[hut] == WorldData.Structure.RUIN,
-			"raiders' fires leave buildings damaged until they're repaired, and an abandoned camp falls into ruin")
+	_check(burned == "a hut" and damaged and remembered and repairing and repaired
+			and world.structure[hut] == WorldData.Structure.RUIN and BuildingStyles.former(world, hut) == WorldData.Structure.HUT
+			and BuildingStyles.describe_tile(world, hut).begins_with("the ruin of a"),
+			"raiders' fires leave buildings damaged until they're repaired, and an abandoned camp falls into ruin, each remembering what stood there (%s)"
+			% BuildingStyles.describe_tile(world, hut))
 
 	# Tools, and the tool being made, survive a save; older saves get the tools they know.
 	towns._choose_tool(t)
@@ -732,6 +784,8 @@ func _check_farming() -> void:
 			and back.towns.craft_kind == towns.craft_kind and back.towns.craft_work == towns.craft_work
 			and back.people.tool == people.tool and back.towns.settled == towns.settled,
 			"tools, and the tools being made and carried, load back exactly")
+	_check(back != null and not world.remains.is_empty() and back.remains == world.remains,
+			"what stood on burned and ruined tiles loads back exactly (%d remembered)" % world.remains.size())
 	if saved:
 		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
@@ -1455,18 +1509,7 @@ func _check_hardship() -> void:
 			"the weather comes from the seed and the year: a calm first year, then about 2.5 systems a year (%d in 20)" % systems)
 
 	# A valley with a river down the middle, and a band camped two tiles from it.
-	var valley := WorldData.new(Vector2i(40, 24), 3)
-	valley.terrain.fill(WorldData.Terrain.GRASS)
-	valley.vegetation.fill(WorldData.Vegetation.GRASS)
-	valley.fertility.fill(0.6)
-	valley.natural_fertility.fill(0.6)
-	for y in 24:
-		for x in [20, 21]:
-			valley.terrain[valley.index_of(Vector2i(x, y))] = WorldData.Terrain.SHALLOW_WATER
-	valley.ensure_neighbour_table()
-	valley.wildlife.prepare(valley)
-	valley.ensure_regions()
-	valley.people.prepare(valley)
+	var valley := _river_valley()
 	var towns := valley.towns
 	var band := towns._new_town(valley, valley.cultures.add(3), valley.index_of(Vector2i(18, 12)), 0, -1, 1)
 	var middle := valley.index_of(Vector2i(20, 12))
@@ -1514,8 +1557,10 @@ func _check_hardship() -> void:
 			and is_equal_approx(towns.food[wet_band], 90.0 * (1.0 - Weather.FLOOD_STORES)) \
 			and sowable_before and not Towns.sowable(valley, meadow) \
 			and _told(valley, Chronicle.Kind.WEATHER, wet_band, "The floods damaged")
+	var flood_drawn := BuildingStyles.flooded(valley, hut) and BuildingStyles.drawn_as(valley, hut).y \
+			== WorldData.Structure.HUT + BuildingStyles.FLOODED and BuildingStyles.describe_tile(valley, hut).begins_with("a flood-damaged ")
 	valley.weather.start_day(valley, Weather.FLOOD_DAY + Weather.FLOOD_DAYS)
-	_check(flooded and drawn and not valley.weather.is_flooded(bank)
+	_check(flooded and drawn and flood_drawn and not valley.weather.is_flooded(bank)
 			and is_equal_approx(valley.fertility[bank], 0.6 + Weather.FLOOD_SILT),
 			"spring floods ruin the crops on the bank, damage a hut and spoil a camp's stores, and leave silt")
 
@@ -1665,6 +1710,23 @@ func _check_hardship() -> void:
 ## Sets this year's weather to one system of `kind` (none for -1), at full strength
 ## `strength` over a tile, `radius` tiles across.
 @warning_ignore("integer_division")
+## A valley of grass with a river down the middle (columns 20 and 21), 40 × 24 tiles.
+func _river_valley() -> WorldData:
+	var valley := WorldData.new(Vector2i(40, 24), 3)
+	valley.terrain.fill(WorldData.Terrain.GRASS)
+	valley.vegetation.fill(WorldData.Vegetation.GRASS)
+	valley.fertility.fill(0.6)
+	valley.natural_fertility.fill(0.6)
+	for y in 24:
+		for x in [20, 21]:
+			valley.terrain[valley.index_of(Vector2i(x, y))] = WorldData.Terrain.SHALLOW_WATER
+	valley.ensure_neighbour_table()
+	valley.wildlife.prepare(valley)
+	valley.ensure_regions()
+	valley.people.prepare(valley)
+	return valley
+
+
 func _set_weather(world: WorldData, kind: int, at: int, strength: float, radius := 200.0) -> void:
 	var weather := world.weather
 	weather.year = world.day / WorldData.DAYS_PER_YEAR
@@ -1682,7 +1744,7 @@ func _set_weather(world: WorldData, kind: int, at: int, strength: float, radius 
 ## cloth are drawn; and it all survives a save.
 func _check_metals() -> void:
 	var world := WorldGenerator.generate(_settings(1234))
-	var found := [0, 0, 0, 0]
+	var found := [0, 0, 0, 0, 0, 0]
 	var misplaced := 0
 	var full := true
 	for i in world.ore.size():
@@ -1700,11 +1762,31 @@ func _check_metals() -> void:
 			WorldData.Ore.IRON:
 				misplaced += 0 if ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.GRASS \
 						or ground == WorldData.Terrain.DIRT else 1
+			WorldData.Ore.GOLD, WorldData.Ore.SILVER:
+				misplaced += 0 if ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.MOUNTAIN else 1
 	var again := WorldGenerator.generate(_settings(1234))
 	_check(found[WorldData.Ore.COPPER] > 0 and found[WorldData.Ore.IRON] > 0 and misplaced == 0 and full
 			and again.ore == world.ore,
-			"ore lies in deposits where it should, the same for the same seed (copper %d, tin %d, iron %d tiles)" % [
-			found[1], found[2], found[3]])
+			"ore lies in deposits where it should, the same for the same seed (copper %d, tin %d, iron %d, gold %d, silver %d tiles)" % [
+			found[1], found[2], found[3], found[4], found[5]])
+
+	# A world saved before gold and silver gets them where a new world of its seed has them,
+	# on tiles with no ore, and keeps the rest of its ore as it was (WorldGenerator.lay_ore).
+	var old_ore := world.ore.duplicate()
+	var old_left := world.ore_left.duplicate()
+	var dug_out := -1
+	for i in old_ore.size():
+		if old_ore[i] >= WorldData.Ore.GOLD:
+			old_ore[i] = WorldData.Ore.NONE
+			old_left[i] = 0
+		elif dug_out < 0 and old_ore[i] == WorldData.Ore.COPPER:
+			dug_out = i
+	old_left[dug_out] = 7  # Some of it dug, which stays as it is.
+	again.ore = old_ore
+	again.ore_left = old_left
+	WorldGenerator.lay_ore(again, true)
+	_check(again.ore == world.ore and again.ore_left[dug_out] == 7 and again.ore.count(WorldData.Ore.GOLD) == found[4],
+			"a world saved before gold and silver gets them from its seed as it loads, and keeps its other ore as it was")
 
 	# A town that works copper, with ore a few steps from camp and a smelter there, wants its
 	# tools in metal: it sends miners for copper, and smelts what they bring home.
@@ -1743,7 +1825,7 @@ func _check_metals() -> void:
 	var miner := people.members(t)[0]
 	var dug := people._dig_ore(world, miner, vein, 2.0)
 	var spent := world.ore[vein] == WorldData.Ore.NONE and world.ore_left[vein] == 0
-	towns.smelt(t, (people.kit[miner] >> People.KIT_ORE_SHIFT) & 3, dug)
+	towns.smelt(t, (people.kit[miner] >> People.KIT_ORE_SHIFT) & People.KIT_ORE_BITS, dug)
 	_check(mining and is_equal_approx(dug, 2.0) and spent and is_equal_approx(towns.metals[t * 3], 2.0)
 			and towns.wood[t] == 50.0 and towns.charcoal[t] == 0.0 and towns.smelters(t) == furnace,
 			"a town that works copper mines its ore (the tile is bare once dug out) and smelts it into bars")
@@ -1969,7 +2051,8 @@ func _check_conflict() -> void:
 	# A band with food to spare trades with a friendly neighbour that lacks it.
 	var trader := -1
 	for t in _live_bands(world):
-		if not used.has(t) and (world.month() + t) % 3 == 0 and _nearest_band(world, t, used + PackedInt32Array([t])) >= 0:
+		if not used.has(t) and Diplomacy._chance(world, t, world.day, Diplomacy._Roll.TRADE) < Diplomacy.TRADE_CHANCE \
+				* Leanings.ready(world, t, Leanings.Choice.TRADE) and _nearest_band(world, t, used + PackedInt32Array([t])) >= 0:
 			trader = t
 			break
 	var partner := _nearest_band(world, trader, used + PackedInt32Array([trader]))
@@ -2034,6 +2117,1562 @@ func _check_conflict() -> void:
 		WorldSaves.delete(world.save_id)
 
 
+## Phase 9: realms numbered from their first vassal to their fall, their rulers' reigns, the
+## annals of their great events, the yearly samples of them, the History panel's chart, and
+## all of it saved; and a save from before it numbering its realms afresh.
+func _check_history() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var history := world.history
+	var annals := world.annals
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	towns.known[capital] |= 1 << Knowledge.Tech.CHIEFDOMS | 1 << Knowledge.Tech.KINGSHIP
+	Leaders.monthly(world, capital, day)
+	Leaders.monthly(world, capital, day)
+
+	# A town takes its first vassal: a realm begins, numbered, under its chief, and the annals
+	# tell of it.
+	world.relations.meet(bands[1], capital, day)
+	Diplomacy._become_vassal(world, bands[1], capital, day, "A test of tribute.")
+	var r := towns.realm_id[capital]
+	var ruler := towns.leader[capital]
+	_check(r == 0 and history.count() == 1 and history.realm_capital[r] == capital and History.realm_of(world, bands[1]) == r
+			and ruler >= 0 and history.realm_founder[r] == world.people.names[ruler] and history.reign_realm.size() == 1
+			and history.reign_ended[0] == -1 and history.reign_ruler[0] == world.people.names[ruler]
+			and history.reign_house[0] == towns.ruling_house[capital] and history.reign_title[0] == "chief"
+			and annals.size() == 1 and _annal(world, Chronicle.Kind.VASSAL, r, "A test of tribute.")
+			and _told(world, Chronicle.Kind.VASSAL, bands[1], "A test of tribute."),
+			"a town takes its first vassal: a realm begins, under its chief, and the annals tell of it")
+
+	# Its ruler dies: their reign ends, and the next ruler's begins, told in the annals too.
+	world.people.remove(world, ruler, People.Death.OLD_AGE)
+	var ended := history.reign_ended[0] == day and history.reign_end[0] == "died of old age"
+	day += WorldData.DAYS_PER_MONTH
+	Leaders.monthly(world, capital, day)
+	var heir := towns.leader[capital]
+	_check(ended and heir >= 0 and history.reign_realm.size() == 2 and history.reign_began[1] == day
+			and history.reign_ruler[1] == world.people.names[heir] and history.reign_house[1] == towns.ruling_house[capital]
+			and _annal(world, Chronicle.Kind.LEADER, r, world.people.names[heir])
+			and history.describe(world, r)[1].contains("died of old age"),
+			"a realm's ruler dies: their reign ends, and the next's begins (%s)" % " / ".join(history.describe(world, r)))
+
+	# With three vassals it's proclaimed a kingdom: the realm and its ruler's reign say so.
+	for v: int in [bands[2], bands[3]]:
+		world.relations.meet(v, capital, day)
+		Diplomacy._become_vassal(world, v, capital, day, "")
+	Realms.count_vassals(world)
+	Realms.monthly(world, capital, day)
+	var tongue := world.cultures.language(towns.culture[capital])
+	_check(towns.kingdom_since[capital] == day and history.realm_kingdom[r] == day and history.count() == 1
+			and history.reign_title[1] == Realms.ruler_title(world, capital)
+			and history.realm_name[r] in [tongue.people_land(), tongue.town_land(towns.town_name[capital])]
+			and history.name_of(r) == "the Kingdom of " + history.realm_name[r]
+			and Realms.realm_name(world, capital) == history.name_of(r)
+			and _annal(world, Chronicle.Kind.KINGDOM, r, "the Kingdom of %s." % history.realm_name[r]),
+			"a realm proclaimed a kingdom says so, taking a land name in its people's tongue (%s), and its ruler is crowned %s"
+			% [history.name_of(r), history.reign_title[1]])
+
+	# A yearly sample counts each realm's towns and people, and notes its height; a year on,
+	# the History panel's chart draws its band, and the world's people.
+	var people := 0
+	for t: int in Realms.towns_of(world, capital):
+		people += towns.size[t]
+	history.sample(world, day)
+	var span := history.sampled(history.samples() - 1)
+	var counted := span.y - span.x == 1 and history.sampled_realm[span.x] == r and history.sampled_towns[span.x] == 4 \
+			and history.sampled_people[span.x] == people and history.peak_people[r] == people \
+			and history.peak_towns[r] == 4 and history.world_people[history.samples() - 1] == world.people.count
+	history.sample(world, day + WorldData.DAYS_PER_YEAR)
+	var chart := HistoryChart.new()
+	add_child(chart)
+	chart.size = Vector2(900.0, 520.0)
+	chart.refresh(world)
+	var drawn := chart.years() == 2 and chart._indices.size() >= 18 and chart._line.size() == 2 \
+			and chart._marks.size() == 1
+	chart.queue_free()
+	_check(counted and drawn, "a yearly sample counts a realm's towns and people (%d), and the History panel's chart draws it" % [
+			people])
+
+	# Its capital submits to another town: the kingdom and the realm fall, with its ruler's
+	# reign, and the other's realm begins.
+	var lord := bands[4]
+	world.relations.meet(capital, lord, day)
+	Diplomacy._become_vassal(world, capital, lord, day, "A test of submission.")
+	_check(towns.realm_id[capital] == -1 and history.realm_fell[r] == day and history.realm_capital[r] == -1
+			and history.realm_fate[r] == "fell to " + towns.town_name[lord] and history.reign_ended[1] == day
+			and history.reign_end[1] == "saw the realm fall" and towns.realm_id[lord] == 1 and history.realm_capital[1] == lord
+			and towns.kingdom_since[capital] == -1 and _annal(world, Chronicle.Kind.KINGDOM, r, "fell to")
+			and _annal(world, Chronicle.Kind.VASSAL, 1, "A test of submission.") and WorldChecks.problems(world).is_empty(),
+			"a capital submits: its kingdom and realm fall, with its ruler's reign, and another realm begins (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# That realm's capital is taken in by another town: the realm ends, and the bookkeeping
+	# holds.
+	Diplomacy.absorb(world, lord, bands[5], day)
+	_check(history.realm_fell[1] == day and history.realm_fate[1] == "was taken in by " + towns.town_name[bands[5]]
+			and towns.realm_id[lord] == -1 and _annal(world, Chronicle.Kind.ABSORBED, 1, towns.town_name[bands[5]])
+			and WorldChecks.problems(world).is_empty(),
+			"a realm's capital taken in by another town ends the realm (%s)" % "; ".join(WorldChecks.problems(world)))
+
+	# All of it loads back exactly; a save from before it numbers its realms afresh as it
+	# loads, with no annals or samples.
+	Diplomacy._become_vassal(world, bands[6], bands[7], day, "")
+	towns.forgotten[bands[5]] = 1 << Knowledge.Tech.SAILS
+	world.name = "History"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	if back != null:
+		WorldSimulation.prepare(back)
+	var same := back != null and back.towns.realm_id == towns.realm_id and back.annals.texts == annals.texts \
+			and back.annals.realms == annals.realms and back.history.realm_fate == history.realm_fate \
+			and back.history.reign_end == history.reign_end and back.history.reign_house == history.reign_house \
+			and back.history.sampled_people == history.sampled_people and back.history.world_era == history.world_era \
+			and back.history.cohesion == history.cohesion and back.history.dynasty == history.dynasty \
+			and back.history.dynasty_rulers == history.dynasty_rulers and back.history.foreign_war == history.foreign_war \
+			and back.history.count() == 3 and back.towns.forgotten == towns.forgotten
+	var older_ok := false
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ,
+				FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 20
+		for layer: String in WorldSaves.TOWN_LAYERS_21:
+			parts[3].towns.erase(layer)
+		for layer: String in WorldSaves.PEOPLE_LAYERS_21:
+			parts[3].people.erase(layer)
+		parts[3].erase("annals")
+		parts[3].erase("history")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-20"), FileAccess.WRITE,
+				FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var twentieth := WorldSaves.load_world("version-20")
+		if twentieth != null:
+			WorldSimulation.prepare(twentieth)
+		older_ok = twentieth != null and twentieth.history.count() == 1 and twentieth.towns.realm_id[bands[7]] == 0 \
+				and twentieth.people.last_child.count(People.NO_CHILD) == twentieth.people.slot_count() \
+				and twentieth.history.realm_began[0] == world.day and twentieth.annals.size() == 0 \
+				and twentieth.history.samples() == 0 and WorldChecks.problems(twentieth).is_empty() \
+				and twentieth.towns.forgotten.count(0) == twentieth.towns.forgotten.size() \
+				and is_equal_approx(twentieth.history.cohesion[0], Realms.cohesion_level(twentieth, bands[7], twentieth.day))
+		WorldSaves.delete("version-20")
+		WorldSaves.delete(world.save_id)
+	_check(saved and same and older_ok, "realms, reigns, annals, samples and forgotten techs load back exactly; a save from before them numbers its realms afresh")
+
+
+## Phase 9: a mother nurses a child for two years before she has another (one in a
+## village); and everyday illness rises in a crowded town, less with clean camps.
+@warning_ignore("integer_division")
+func _check_population() -> void:
+	_check(is_equal_approx(Humans.crowding(100, false), 1.0) and is_equal_approx(Humans.crowding(200, false), 1.5)
+			and is_equal_approx(Humans.crowding(1000, false), Humans.MOST_CROWDED)
+			and is_equal_approx(Humans.crowding(200, true), 1.25),
+			"everyday illness rises in a crowded town, to at most %.1f times, and half as much with clean camps" % [
+			Humans.MOST_CROWDED])
+	var world := WorldGenerator.generate(_settings(77))
+	WorldSimulation.prepare(world)
+	var people := world.people
+	var towns := world.towns
+	var year := WorldData.DAYS_PER_YEAR
+	var t := -1
+	var mother := -1
+	for i in people.slot_count():
+		if people.town[i] >= 0 and not people.male[i] and world.day - people.born[i] >= Humans.MOTHER_YEARS * year:
+			mother = i
+			t = people.town[i]
+			people.born[i] = world.day - 20 * year  # A woman of twenty.
+			break
+	# Her monthly checks for fifteen years, in a band and then in a village, where she weans
+	# her children sooner.
+	for village: bool in [false, true]:
+		var nursing := WorldData.DAYS_PER_MONTH * (Humans.VILLAGE_NURSING_MONTHS if village else Humans.NURSING_MONTHS)
+		var births := PackedInt32Array()
+		var began := world.day
+		var months := 0
+		if mother >= 0 and people.town[mother] == t:
+			towns.settled[t] = 2 if village else 0
+			people.born[mother] = began - 20 * year
+			people.last_child[mother] = began - nursing + 2 * WorldData.DAYS_PER_MONTH
+			var day := began + posmod(mother - began, WorldData.DAYS_PER_MONTH)
+			for month in 180:
+				towns.food[t] = 100.0 * towns.size[t]
+				towns.ration[t] = 1.0
+				var last := people.last_child[mother]
+				people._monthly_checks(world, day)
+				if people.town[mother] != t:
+					break  # She died.
+				months += 1
+				if people.last_child[mother] != last:
+					births.append(day)
+				day += WorldData.DAYS_PER_MONTH
+			world.day = day
+		var spaced := births.size() >= 2
+		for k in range(1, births.size()):
+			spaced = spaced and births[k] - births[k - 1] >= nursing
+		_check(mother >= 0 and spaced and births[0] - began >= 2 * WorldData.DAYS_PER_MONTH,
+				"a mother %s nurses each child for %d months before she has another (%d children in %d years)" % [
+				"in a village" if village else "in a band", nursing / WorldData.DAYS_PER_MONTH, births.size(), months / 12])
+
+
+## Phase 9: a realm's cohesion, and what it changes (when its vassals rise, and the men and
+## tribute they send); the house on its throne; its glory; and its reach along the roads.
+@warning_ignore("integer_division")
+func _check_cohesion() -> void:
+	_check(is_equal_approx(Realms.rebel_affinity(50.0), Diplomacy.REBEL_AFFINITY)
+			and is_equal_approx(Realms.rebel_affinity(100.0), -70.0) and is_equal_approx(Realms.rebel_affinity(0.0), -10.0)
+			and is_equal_approx(Realms.rebel_strength(50.0), Diplomacy.REBEL_STRENGTH)
+			and is_equal_approx(Realms.rebel_strength(100.0), 1.4)
+			and is_equal_approx(Realms.rebel_strength(0.0), 0.2)
+			and is_equal_approx(Realms.rebel_strength(50.0, 0.5), 0.35),
+			"vassals rise sooner the less their realm holds together: at -10, -40 and -70, with 0.2, 0.7 and 1.4 of "
+			+ "their overlord's strength, at cohesion 0, 50 and 100")
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var people := world.people
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	towns.known[capital] |= 1 << Knowledge.Tech.CHIEFDOMS
+	Leaders.monthly(world, capital, day)
+	Leaders.monthly(world, capital, day)
+	var by_distance := []
+	for t in bands:
+		if t != capital:
+			by_distance.append([PathFinder.distance(world, towns.home[capital], towns.home[t]), t])
+	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var v: int = by_distance[0][1]
+	var w: int = by_distance[1][1]
+	var far: int = by_distance[by_distance.size() - 1][1]
+
+	# A chief takes a first vassal: a new realm, holding together the better for it, under a
+	# house that has ruled it once.
+	relations.meet(v, capital, day)
+	Diplomacy._become_vassal(world, v, capital, day, "")
+	var r := towns.realm_id[capital]
+	var house := towns.ruling_house[capital]
+	var reasons := Realms.cohesion_reasons(world, capital, day)
+	_check(r >= 0 and house >= 0 and reasons.size() > 0 and reasons[0] == ["a new realm", Realms.NEW_HOUSE]
+			and is_equal_approx(history.cohesion[r], Realms.cohesion_level(world, capital, day))
+			and history.cohesion[r] > Realms.COHESION_LEVEL and history.dynasty[r] == house and history.dynasty_rulers[r] == 1
+			and Realms.cohesion_text(world, v, day).begins_with("Cohesion %d · a new realm +25" % roundi(history.cohesion[r])),
+			"a new realm holds together the better for it (%s)" % Realms.cohesion_text(world, v, day))
+
+	# Its throne passes twice within the house: the third of the house to rule it holds the
+	# realm together less. Then the throne's taken by someone of another house: a new house.
+	var heirs := 0
+	for i in people.members(capital):
+		if heirs < 2 and i != towns.leader[capital] and not people.is_child(i, day) and people.house[i] != house:
+			people.house[i] = house
+			heirs += 1
+	for k in 2:
+		people.remove(world, towns.leader[capital], People.Death.OLD_AGE)
+		day += WorldData.DAYS_PER_MONTH
+		Leaders.monthly(world, capital, day)
+	var third := history.dynasty[r] == house and history.dynasty_rulers[r] == 3 \
+			and ["an old house", Realms.OLD_HOUSE] in Realms.cohesion_reasons(world, capital, day)
+	for i in people.members(capital):
+		if people.house[i] == house and i != towns.leader[capital]:
+			people.house[i] = -1
+	var usurper := Leaders.overthrow(world, capital, day)
+	_check(heirs == 2 and third and usurper >= 0 and history.dynasty[r] == people.house[usurper]
+			and history.dynasty[r] != house and history.dynasty_rulers[r] == 1 and history.dynasty_since[r] == day
+			and ["a new house", Realms.NEW_HOUSE] in Realms.cohesion_reasons(world, capital, day),
+			"the third ruler of a house holds its realm together less, and a new house more (%s)" % [
+			Realms.cohesion_text(world, capital, day)])
+
+	# A battle won: glory, fading; and each month cohesion moves a little towards its level.
+	Realms.fought(world, v, true)
+	var glorious := is_equal_approx(history.glory[r], Realms.GLORY)
+	var before := history.cohesion[r]
+	Realms._cohere(world, capital, day)
+	_check(glorious and is_equal_approx(history.glory[r], Realms.GLORY * pow(0.5, 1.0 / (12.0 * Realms.GLORY_HALF_LIFE)))
+			and is_equal_approx(history.cohesion[r], before + (Realms.cohesion_level(world, capital, day) - before)
+			* Realms.COHESION_DRIFT) and ["victories", history.glory[r]] in Realms.cohesion_reasons(world, capital, day),
+			"a battle won brings a realm glory, fading, and its cohesion moves towards its level each month")
+
+	# Its vassals send their men, and their strength counts, as its cohesion holds them: none
+	# at 0, half at 50, and three quarters at most.
+	Realms.count_vassals(world)
+	var shares := PackedFloat32Array()
+	for c: float in [0.0, 50.0, 100.0]:
+		history.cohesion[r] = c
+		shares.append(Realms.levy_share(world, capital))
+	var full := is_equal_approx(Realms.strength(world, capital), Diplomacy.strength(world, capital)
+			+ 0.75 * Diplomacy.strength(world, v))
+	_check(shares == PackedFloat32Array([0.0, Realms.LEVY_SHARE, 0.75]) and full,
+			"a realm's levies go with its cohesion: %s of each vassal's men at cohesion 0, 50 and 100" % str(shares))
+
+	# A vassal sends tribute as its realm's cohesion holds it too: half as much again at 100.
+	while (world.month() + v) % 3 != 1:
+		world.day += WorldData.DAYS_PER_MONTH
+	day = world.day
+	towns.food[v] = 100.0 * towns.size[v]
+	var spare := towns.food[v] - Diplomacy.TRIBUTE_KEEPS * towns.size[v]
+	Diplomacy._serve_overlord(world, v, day)
+	_check(towns.overlord[v] == capital and is_equal_approx(100.0 * towns.size[v] - towns.food[v],
+			Diplomacy.TRIBUTE_SHARE * Realms.MOST_HOLD * spare),
+			"a vassal sends half as much tribute again to a realm at cohesion 100")
+
+	# Far from its throne, a vassal comes to resent its overlord, each month the more the
+	# further it is beyond the realm's reach.
+	relations.meet(w, capital, day)
+	Diplomacy._become_vassal(world, w, capital, day, "")
+	relations.meet(far, capital, day)
+	Diplomacy._become_vassal(world, far, capital, day, "")
+	var beyond := Realms.reach_distance(world, towns.home[far], towns.home[capital]) - Realms.REACH
+	Realms.reach(world, far, capital, day)
+	Realms.reach(world, w, capital, day)
+	_check(beyond > 0.0 and is_equal_approx(relations.value(far, capital, Relations.Reason.FAR_FROM_THRONE, day),
+			maxf(Realms.FAR * beyond / Realms.REACH_STEP, Realms.MOST_FAR))
+			and (PathFinder.distance(world, towns.home[w], towns.home[capital]) > Realms.REACH
+			or not relations.has(w, capital, Relations.Reason.FAR_FROM_THRONE)),
+			"a vassal %d tiles beyond its realm's reach resents being far from the throne" % roundi(beyond))
+
+	# Reach counts the roads as walking does: 60 steps along a row count 60, 40 along a dirt
+	# road and 30 along a stone one; and a slanting line as many steps as it has.
+	var width := world.size.x
+	var y := world.size.y / 2
+	var a := y * width + 20
+	var b := a + 60
+	var roads := world.roads.duplicate()
+	var counted := PackedFloat32Array([Realms.reach_distance(world, a, b)])
+	for kind: int in [Roads.Kind.DIRT, Roads.Kind.STONE]:
+		for x in range(21, 81):
+			world.roads[y * width + x] = kind
+		counted.append(Realms.reach_distance(world, a, b))
+	world.roads = roads.duplicate()
+	var slant := (y + 37) * width + 55
+	var plain_slant := Realms.reach_distance(world, a, slant)
+	for row in range(y, y + 38):
+		for x in range(15, 90):
+			world.roads[row * width + x] = Roads.Kind.STONE
+	var paved_slant := Realms.reach_distance(world, a, slant)
+	world.roads = roads
+	_check(counted == PackedFloat32Array([60.0, 40.0, 30.0])
+			and is_equal_approx(plain_slant, PathFinder.distance(world, a, slant))
+			and is_equal_approx(paved_slant, PathFinder.distance(world, a, slant) * 0.5),
+			"reach counts a step along a dirt road as 2/3 of one, and along a stone road as half (%s; %.1f and %.1f)" % [
+			str(counted), plain_slant, paved_slant])
+
+	# A vassal that hates its overlord, and is strong enough, rises in a realm of middling
+	# cohesion but not in one that holds together: and the realm's other vassals resent it.
+	_add_men(world, v, 60, 7)
+	relations.adjust(v, capital, Relations.Reason.RAIDED, -55.0 - relations.affinity(world, v, capital, day), -100.0,
+			0.0, day)
+	history.cohesion[r] = 100.0
+	Diplomacy._serve_overlord(world, v, day + 1)
+	var held := towns.overlord[v] == capital
+	history.cohesion[r] = 50.0
+	Diplomacy._serve_overlord(world, v, day + 1)
+	_check(held and towns.overlord[v] == -1 and relations.at_war(v, capital)
+			and is_equal_approx(relations.value(w, capital, Relations.Reason.OTHERS_ROSE, day + 1), Realms.OTHERS_ROSE)
+			and WorldChecks.problems(world).is_empty(),
+			"a vassal that hates its overlord rises in a realm at cohesion 50, not 100, and the others resent it (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+
+## Phase 9: wars for the throne. A ruler's death is contested, and a claimant rises with the
+## vassals that take their side; should their army take the capital, they take the throne,
+## and should the capital's take theirs, they're put to death. A realm left with no vassals
+## breaks apart, and its kingdom with it.
+func _check_throne() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var people := world.people
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	var by_distance := []
+	for t in bands:
+		if t != capital:
+			by_distance.append([PathFinder.distance(world, towns.home[capital], towns.home[t]), t])
+	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var vassals := PackedInt32Array()
+	for k in 4:
+		vassals.append(by_distance[k][1])
+	for t: int in [capital] + Array(vassals):
+		towns.known[t] |= 1 << Knowledge.Tech.CHIEFDOMS
+		Leaders.monthly(world, t, day)
+		Leaders.monthly(world, t, day)
+	for v in vassals:
+		relations.meet(v, capital, day)
+		Diplomacy._become_vassal(world, v, capital, day, "")
+	Realms.count_vassals(world)
+	var r := towns.realm_id[capital]
+	var house := towns.ruling_house[capital]
+	var ruler := towns.leader[capital]
+	var v1 := vassals[0]
+	var v2 := vassals[1]
+	var v3 := vassals[2]
+
+	# The chief dies with no heir: of the late chief's house, one who lives in a vassal, bold
+	# or proud, claims the throne; a vassal that hates the capital takes their side, and one
+	# that hates theirs stays loyal; and their side breaks away, at war with the capital.
+	day += WorldData.DAYS_PER_MONTH
+	_add_men(world, v1, 30, 11)
+	var claimant := -1
+	for i in people.members(v1):
+		if i != towns.leader[v1] and not people.is_child(i, day) and Realms.press(world, i) >= Realms.CLAIMANT_READY \
+				and Towns._roll(world, i, day, Realms._Roll.CLAIM) < Realms.press(world, i):
+			claimant = i
+			break
+	if claimant >= 0:
+		people.house[claimant] = house
+	for i in people.members(capital):
+		if i != ruler and people.house[i] == house:
+			people.house[i] = -1
+	relations.adjust(v2, capital, Relations.Reason.RAIDED, -60.0, -100.0, 0.0, day)
+	relations.adjust(v3, v1, Relations.Reason.RAIDED, -60.0, -100.0, 0.0, day)
+	towns.legitimacy[capital] = 60.0
+	var late := people.names[ruler]
+	people.remove(world, ruler, People.Death.OLD_AGE)
+	Leaders.monthly(world, capital, day)
+	var theirs := towns.realm_id[v1]
+	_check(claimant >= 0 and towns.overlord[v1] == -1 and theirs >= 0 and theirs != r and history.claim[theirs] == r
+			and relations.at_war(v1, capital) and towns.leader[v1] == claimant and towns.ruling_house[v1] == house
+			and towns.overlord[v2] == v1 and towns.overlord[v3] == capital
+			and _annal(world, Chronicle.Kind.THRONE, r, "On the death of %s, chief of %s, %s of %s claimed the throne" % [
+			late, towns.town_name[capital], people.names[claimant], Leaders.house_name(world, house)]),
+			"a chief dies with no heir: one of their house claims the throne, and a vassal that hates the capital rises with them")
+
+	# Their army takes the capital: they take the throne, their house rules it, and their
+	# towns pay tribute to it again; their realm is no more.
+	var deposed := towns.leader[capital]
+	var soldiers := Diplomacy._free_people(world, v1, true, 10)
+	world.armies.launch(world, v1, capital, Armies.Kind.CONQUEST, -1, soldiers, day)
+	world.armies._take(world, world.armies.count() - 1, "A test of taking the throne.", day)
+	var lost := false
+	for k in history.reign_realm.size():
+		if history.reign_realm[k] == r and history.reign_ruler[k] == people.names[deposed]:
+			lost = history.reign_end[k] == "lost the throne"
+	var k_now := history._reign(r)
+	_check(claimant >= 0 and people.town[claimant] == capital and towns.leader[capital] == claimant
+			and towns.ruling_house[capital] == house and towns.realm_id[capital] == r and towns.realm_id[v1] == -1
+			and history.realm_fell[theirs] == day and history.realm_fate[theirs].begins_with("won the throne of")
+			and towns.overlord[v1] == capital and towns.overlord[v2] == capital and lost and k_now >= 0
+			and history.reign_ruler[k_now] == people.names[claimant] and history.dynasty[r] == house
+			and history.dynasty_since[r] == day and _annal(world, Chronicle.Kind.THRONE, r, "took the throne of")
+			and _told(world, Chronicle.Kind.CONQUEST, capital, "A test of taking the throne.")
+			and WorldChecks.problems(world).is_empty(),
+			"a claimant whose army takes the capital takes the throne, and their house rules the realm (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# Another claims the throne, and their town alone rises: at war for it, their realm stands
+	# with no vassals. The capital's army takes their town, and they're put to death.
+	var pretender := towns.leader[v3]
+	for o in vassals:
+		if o != v3:
+			relations.adjust(o, v3, Relations.Reason.RAIDED, -60.0, -100.0, 0.0, day)
+	Realms._claim_throne(world, capital, v3, pretender, "", day)
+	var third := towns.realm_id[v3]
+	Realms.monthly(world, v3, day)
+	var stands := third >= 0 and towns.realm_id[v3] == third and history.claim[third] == r \
+			and Realms.towns_of(world, v3).size() == 1
+	var loyal := Diplomacy._free_people(world, capital, true, 10)
+	world.armies.launch(world, capital, v3, Armies.Kind.CONQUEST, -1, loyal, day)
+	world.armies._take(world, world.armies.count() - 1, "A test of putting down a claim.", day)
+	_check(stands and people.town[pretender] == -1 and history.realm_fell[third] == day
+			and (towns.overlord[v3] == capital or towns.culture[v3] < 0)
+			and _annal(world, Chronicle.Kind.THRONE, r, people.names[pretender] + ", who had claimed the throne")
+			and WorldChecks.problems(world).is_empty(),
+			"a claimant's realm stands at war with no vassals, and they're put to death when the capital takes their town")
+
+	# A kingdom whose vassals have all left it breaks apart at its capital's next turn.
+	towns.kingdom_since[capital] = day
+	history.proclaimed(world, capital, day)
+	for o in Realms.towns_of(world, capital):
+		if o != capital:
+			towns.overlord[o] = -1
+	Realms.count_vassals(world)
+	Realms.monthly(world, capital, day)
+	_check(towns.realm_id[capital] == -1 and history.realm_fell[r] == day and history.realm_fate[r] == "broke apart"
+			and towns.kingdom_since[capital] == -1 and _annal(world, Chronicle.Kind.KINGDOM, r, "broke apart")
+			and WorldChecks.problems(world).is_empty(),
+			"a kingdom whose vassals have all left it breaks apart (%s)" % "; ".join(WorldChecks.problems(world)))
+
+
+## Phase 9: collapse and dark ages. A realm whose cohesion has fallen under 20 falls apart,
+## its vassals that feel badly of it breaking away; roads far from any town go to ruin; a
+## town cut off from those who share its fragile techs forgets them, what needs them first,
+## and learns them again only from towns it's in touch with; and when most of the world's
+## people no longer live in towns of an era, the annals tell of a dark age.
+func _check_collapse() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var bands := _live_bands(world)
+	var day := world.day
+	var capital := bands[0]
+	var by_distance := []
+	for t in bands:
+		if t != capital:
+			by_distance.append([PathFinder.distance(world, towns.home[capital], towns.home[t]), t])
+	by_distance.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var vassals := PackedInt32Array()
+	for k in 3:
+		vassals.append(by_distance[k][1])
+		relations.meet(vassals[k], capital, day)
+		Diplomacy._become_vassal(world, vassals[k], capital, day, "")
+	var r := towns.realm_id[capital]
+
+	# Its cohesion fallen under 20, a vassal that feels badly of it breaks away, with no war,
+	# in a month its chance comes up, and the others resent it; at cohesion 50 it doesn't.
+	var v := vassals[0]
+	var month := day
+	while Towns._roll(world, 4000037 + v, month, Realms._Roll.BREAK_AWAY) >= Realms.BREAK_AWAY:
+		month += WorldData.DAYS_PER_MONTH
+	relations.adjust(v, capital, Relations.Reason.RAIDED, -20.0 - relations.affinity(world, v, capital, month), -100.0,
+			0.0, month)
+	history.cohesion[r] = 50.0
+	Diplomacy._serve_overlord(world, v, month)
+	var held := towns.overlord[v] == capital
+	history.cohesion[r] = 10.0
+	Diplomacy._serve_overlord(world, v, month)
+	_check(held and towns.overlord[v] == -1 and not relations.at_war(v, capital)
+			and _annal(world, Chronicle.Kind.REBELLION, r, "could hold its towns together no longer")
+			and is_equal_approx(relations.value(vassals[1], capital, Relations.Reason.OTHERS_ROSE, month), Realms.OTHERS_ROSE)
+			and WorldChecks.problems(world).is_empty(),
+			"a realm under cohesion 20 falls apart: a vassal that feels badly of it breaks away, and the others resent it")
+
+	# A vassal that hates its overlord and is a match for its capital doesn't rise while the rest
+	# of the realm would be too much for it, as it would give in at once; it does once it isn't.
+	var rebel := vassals[1]
+	var loyal := vassals[2]
+	history.cohesion[r] = Realms.COHESION_LEVEL
+	Realms.count_vassals(world)
+	relations.adjust(rebel, capital, Relations.Reason.RAIDED, -60.0 - relations.affinity(world, rebel, capital, month),
+			-100.0, 0.0, month)
+	for k in 40:
+		if Diplomacy.strength(world, rebel) >= Diplomacy.strength(world, capital):
+			break
+		_add_men(world, rebel, 5, 7100 + 5 * k)
+	var rest := func() -> float:
+		return Realms.strength(world, capital) - Realms.levy_share(world, capital) * Diplomacy.strength(world, rebel)
+	for k in 40:
+		if Diplomacy.strength(world, rebel) < Diplomacy.SURRENDER * rest.call():
+			break
+		_add_men(world, loyal, 10, 7400 + 10 * k)
+	var outmatched: bool = Diplomacy.strength(world, rebel) < Diplomacy.SURRENDER * rest.call()
+	Diplomacy._serve_overlord(world, rebel, month)
+	var stayed := towns.overlord[rebel] == capital
+	towns.overlord[loyal] = -1  # Its strong vassal gone.
+	Realms.count_vassals(world)
+	Diplomacy._serve_overlord(world, rebel, month)
+	_check(outmatched and stayed and towns.overlord[rebel] == -1 and relations.at_war(rebel, capital),
+			"a vassal that hates its overlord doesn't rise while it couldn't hold out against the realm, and does once it could")
+
+	# A road far from any town decays, stone to dirt and dirt to nothing, in the years its
+	# chance comes up; one near a town is kept up.
+	var far := -1
+	for i in range(0, world.terrain.size(), 997):
+		if not Roads.kept(world, i):
+			far = i
+			break
+	var near := towns.home[capital] + 3
+	world.roads[far] = Roads.Kind.STONE
+	world.roads[near] = Roads.Kind.STONE
+	var spared := not Roads.decay(world, far, 0.5) and world.roads[far] == Roads.Kind.STONE
+	var to_dirt := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.DIRT
+	var to_nothing := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.NONE
+	var kept := not Roads.decay(world, near, 0.0) and world.roads[near] == Roads.Kind.STONE
+	world.roads[near] = Roads.Kind.NONE
+	_check(far >= 0 and spared and to_dirt and to_nothing and kept,
+			"a road far from any town decays, stone to dirt and dirt to nothing; one near a town is kept up")
+
+	# Cut off, a town of fewer than 400 people forgets town planning, which needs masonry, in a
+	# year masonry's chance comes up, keeping half its lessons; and masonry itself in another.
+	var lone: int = by_distance[by_distance.size() - 1][1]
+	_teach(towns, lone, Knowledge.Tech.TOWN_PLANNING)
+	var planning := Knowledge.Tech.TOWN_PLANNING
+	var masonry := Knowledge.Tech.MASONRY
+	var year := day
+	while Towns._roll(world, 2000003 + lone, year, 100 + masonry) >= Knowledge.FORGET_CHANCE \
+			or Towns._roll(world, 2000003 + lone, year, 100 + planning) < Knowledge.FORGET_CHANCE:
+		year += WorldData.DAYS_PER_YEAR
+	towns._forget(world, lone, year)
+	var first := (not towns.knows(lone, planning) and towns.knows(lone, masonry)
+			and is_equal_approx(towns.lessons[lone * Knowledge.Tech.size() + planning],
+			Knowledge.LESSONS[planning] * Knowledge.KEPT_LESSONS)
+			and _told(world, Chronicle.Kind.LEARNED, lone, "forgot how to " + Knowledge.LEARNED[planning]))
+	year += WorldData.DAYS_PER_YEAR
+	while Towns._roll(world, 2000003 + lone, year, 100 + masonry) >= Knowledge.FORGET_CHANCE:
+		year += WorldData.DAYS_PER_YEAR
+	towns._forget(world, lone, year)
+	_check(towns.size[lone] < Knowledge.KEPT_BY and first and not towns.knows(lone, masonry)
+			and towns.knows(lone, Knowledge.Tech.PALISADES)
+			and is_equal_approx(towns.lessons[lone * Knowledge.Tech.size() + masonry],
+			Knowledge.LESSONS[masonry] * Knowledge.KEPT_LESSONS) and WorldChecks.problems(world).is_empty(),
+			"a town cut off forgets its fragile techs, what needs them first, keeping half their lessons (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# A town it knows that knows masonry doesn't teach it, until they trade.
+	var teacher: int = by_distance[by_distance.size() - 2][1]
+	var pupil: int = by_distance[by_distance.size() - 3][1]
+	_teach(towns, teacher, masonry)
+	for other in Knowledge.Tech.size():
+		if Knowledge.needs(masonry, other):
+			_teach(towns, pupil, other)
+	relations.meet(pupil, teacher, year)
+	var k := pupil * Knowledge.Tech.size() + masonry
+	var before := towns.lessons[k]
+	towns._learn_from_neighbours(world, pupil, year)
+	var untaught := is_equal_approx(towns.lessons[k], before)
+	relations.adjust(pupil, teacher, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, year)
+	towns._learn_from_neighbours(world, pupil, year)
+	_check(untaught and towns.lessons[k] > before,
+			"a fragile tech is taught only by towns in touch: a trading partner, not a town merely known")
+
+	# Having forgotten masonry, the town cut off isn't taught it again, even by a trading
+	# partner, while the two of them have fewer than 400 people, in a year nobody works it out
+	# again; once they'd have 400, it may learn it again (from its next first turn of the
+	# year), and is taught it. And in a year someone works out town planning again, it may
+	# learn that again too, however few they are.
+	relations.meet(lone, teacher, year)
+	relations.adjust(lone, teacher, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, year)
+	k = lone * Knowledge.Tech.size() + masonry
+	before = towns.lessons[k]
+	var marked := towns.forgotten[lone] & (1 << masonry) != 0 and towns.forgotten[lone] & (1 << planning) != 0
+	towns._learn_from_neighbours(world, lone, year)
+	var unlearned := is_equal_approx(towns.lessons[k], before)
+	var shown := Knowledge.NAMES[masonry] in towns.forgotten_names(lone) \
+			and towns.learning(lone).all(func(entry: Array) -> bool: return entry[0] != masonry)
+	var quiet := year
+	while Towns._roll(world, 2000003 + lone, quiet, 200 + masonry) < Knowledge.RELEARN_CHANCE \
+			or Towns._roll(world, 2000003 + lone, quiet, 200 + planning) < Knowledge.RELEARN_CHANCE:
+		quiet += WorldData.DAYS_PER_YEAR
+	relations.meet(lone, teacher, quiet)
+	relations.adjust(lone, teacher, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, quiet)
+	towns._forget(world, lone, quiet)
+	var still := towns.forgotten[lone] & (1 << masonry) != 0 and towns.forgotten[lone] & (1 << planning) != 0
+	var teacher_size := towns.size[teacher]
+	towns.size[teacher] = Knowledge.KEPT_BY
+	towns._forget(world, lone, quiet)
+	var again := towns.forgotten[lone] & (1 << masonry) == 0 and towns.forgotten[lone] & (1 << planning) != 0
+	towns._learn_from_neighbours(world, lone, quiet)
+	towns.size[teacher] = teacher_size
+	var lucky := quiet + WorldData.DAYS_PER_YEAR
+	while Towns._roll(world, 2000003 + lone, lucky, 200 + planning) >= Knowledge.RELEARN_CHANCE:
+		lucky += WorldData.DAYS_PER_YEAR
+	towns._forget(world, lone, lucky)
+	_check(towns.size[lone] + teacher_size < Knowledge.KEPT_BY and marked and unlearned and shown and still and again
+			and towns.lessons[k] > before and towns.forgotten[lone] & (1 << planning) == 0
+			and WorldChecks.problems(world).is_empty(),
+			"a forgotten tech isn't learned again until the town could keep it, or someone works it out again, and the panel says so (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+	# When most of the world's people no longer live in towns of the Medieval era, the annals
+	# tell of a dark age; and when most do again, of the era come again.
+	var hallmarks: Array = Eras.HALLMARKS[Eras.Era.MEDIEVAL]
+	for t in bands:
+		if towns.culture[t] >= 0:
+			for tech: int in Eras.HALLMARKS[Eras.Era.CLASSICAL] + hallmarks:
+				_teach(towns, t, tech)
+	Eras.monthly(world, year)
+	var medieval := _annal(world, Chronicle.Kind.ERA, -1, "The Medieval era: most of the world's people now live in towns of it.")
+	for t in bands:
+		for tech: int in hallmarks:
+			_unteach(towns, t, tech)
+	Eras.monthly(world, year)
+	var dark := _annal(world, Chronicle.Kind.ERA, -1, "A dark age: most of the world's people no longer live in towns of the Medieval era.")
+	for t in bands:
+		if towns.culture[t] >= 0:
+			for tech: int in hallmarks:
+				_teach(towns, t, tech)
+	Eras.monthly(world, year)
+	_check(medieval and dark and _annal(world, Chronicle.Kind.ERA, -1, "now live in towns of it again.")
+			and WorldChecks.problems(world).is_empty(),
+			"the annals tell of a dark age when most of the world's people no longer live in towns of an era, and of its return (%s)" % [
+			"; ".join(WorldChecks.problems(world))])
+
+
+## Phase 9: frontier peoples. A town raided by a town of another people's realm draws
+## together with the towns of its own people near it that it knows, and its realm has a
+## foreign foe; a raid by a town of no realm, or of a realm of its own people, doesn't, nor
+## does it reach towns far off. A demand for tribute by another people's chief, realm or
+## not, does. And a bold chief falls on a weakened realm of another people the readier, and
+## from further.
+func _check_frontier() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var history := world.history
+	var bands := _live_bands(world)
+	var day := world.day
+	var t := bands[0]
+	var ours := towns.culture[t]
+	var theirs := (ours + 1) % world.cultures.count()
+	var used := PackedInt32Array([t])
+	var near := _nearest_band(world, t, used)
+	used.append(near)
+	var far := -1
+	for o in bands:
+		if PathFinder.distance(world, towns.home[t], towns.home[o]) > Realms.COMMON_FOE_RANGE:
+			far = o
+			break
+	used.append(far)
+	# Town t rules a vassal; f, of another people, rules one; g, of that people, rules none;
+	# and s, of t's people, rules one.
+	var tv := _nearest_band(world, t, used)
+	used.append(tv)
+	var firsts := PackedInt32Array()
+	var vassals := PackedInt32Array()
+	for k in 3:
+		var o := -1
+		for b in bands:
+			if not used.has(b):
+				o = b
+				break
+		used.append(o)
+		firsts.append(o)
+		if k < 2:
+			vassals.append(_nearest_band(world, o, used))  # A vassal near its overlord.
+			used.append(vassals[k])
+	var f := firsts[0]
+	var s := firsts[1]
+	var g := firsts[2]
+	var sv := vassals[1]
+	for o: int in [near, far, tv, s, sv]:
+		towns.culture[o] = ours
+	for o: int in [f, vassals[0], g]:
+		towns.culture[o] = theirs
+	for pair: Array in [[tv, t], [vassals[0], f], [sv, s]]:
+		relations.meet(pair[0], pair[1], day)
+		Diplomacy._become_vassal(world, pair[0], pair[1], day, "")
+	Realms.count_vassals(world)
+	for o: int in [near, far, f, g, s]:
+		relations.meet(t, o, day)
+	var r := towns.realm_id[t]
+
+	Realms.common_foe(world, t, g, false, day)
+	Realms.common_foe(world, t, s, false, day)
+	var unmoved := not relations.has(t, near, Relations.Reason.COMMON_FOE) and history.foreign_war[r] == History.NEVER
+	Diplomacy.fight(world, f, t, Diplomacy._free_people(world, f, true, 4), day)
+	_check(unmoved and is_equal_approx(relations.value(t, near, Relations.Reason.COMMON_FOE, day), Realms.COMMON_FOE)
+			and is_equal_approx(relations.value(near, t, Relations.Reason.COMMON_FOE, day), Realms.COMMON_FOE)
+			and not relations.has(t, far, Relations.Reason.COMMON_FOE) and history.foreign_war[r] == day
+			and Realms.cohesion_text(world, t, day).contains("a foreign foe +15") and WorldChecks.problems(world).is_empty(),
+			"raided by another people's realm, a town draws together with its people's towns near it, and its realm has a foreign foe; not by a town of no realm, nor its own people (%s)" % [
+			Realms.cohesion_text(world, t, day)])
+	var rs := towns.realm_id[s]
+	Realms.common_foe(world, sv, g, true, day)
+	_check(PathFinder.distance(world, towns.home[sv], towns.home[s]) <= Realms.COMMON_FOE_RANGE
+			and is_equal_approx(relations.value(sv, s, Relations.Reason.COMMON_FOE, day), Realms.COMMON_FOE)
+			and history.foreign_war[rs] == day,
+			"pressed for tribute by another people's chief, of a realm or not, a town draws together with its people too")
+
+	# A bold chief falls on a weakened realm, even of their own people, 41 to 60 tiles off, in
+	# a month their chance comes up only twice over; not on one that holds together.
+	world = WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	towns = world.towns
+	relations = world.relations
+	history = world.history
+	bands = _live_bands(world)
+	day = world.day
+	var bold := -1
+	var weak := -1
+	for a in bands:
+		for o in bands:
+			var distance := PathFinder.distance(world, towns.home[a], towns.home[o])
+			if distance > Diplomacy.AMBITION_RANGE and distance <= Realms.FRONTIER_RANGE and not Towns.across_water(world, a, o):
+				bold = a
+				weak = o
+				break
+		if bold >= 0:
+			break
+	var weak_vassal := _nearest_band(world, weak, PackedInt32Array([bold, weak]))
+	towns.culture[weak] = towns.culture[bold]
+	towns.culture[weak_vassal] = towns.culture[weak]
+	relations.meet(weak_vassal, weak, day)
+	Diplomacy._become_vassal(world, weak_vassal, weak, day, "")
+	Realms.count_vassals(world)
+	towns.known[bold] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+	towns.faith[bold] = -1
+	_plain_ways(world, bold)
+	_add_men(world, bold, 30, 4100)
+	relations.meet(bold, weak, day)
+	for i in world.people.members(bold):
+		if not world.people.is_child(i, day) and Leaders.temper(world, i) == Leaders.Temper.BOLD:
+			Leaders._set_leader(world, bold, i, day)
+			break
+	var chance := Diplomacy.AMBITION_CHANCE * Leaders.ambition(world, bold).x
+	var month := day
+	var roll := Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	while roll < chance or roll >= chance * Realms.FRONTIER_WAR:
+		month += WorldData.DAYS_PER_MONTH
+		roll = Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	var rw := towns.realm_id[weak]
+	history.cohesion[rw] = Realms.COHESION_LEVEL
+	Diplomacy._border_war(world, bold, month)
+	var spared := relations.enemies(bold).is_empty()
+	history.cohesion[rw] = Realms.FRONTIER_COHESION - 5.0
+	Diplomacy._border_war(world, bold, month)
+	_check(Leaders.led_by(world, bold, Leaders.Temper.BOLD) and spared and relations.at_war(bold, weak)
+			and _told(world, Chronicle.Kind.WAR, bold, "weakened"),
+			"a bold chief falls on a weakened realm, even of their own people, the readier, and from further (%d tiles off); not on one that holds together" % [
+			PathFinder.distance(world, towns.home[bold], towns.home[weak])])
+
+	# And on a town of a weakened realm whose capital is out of reach; the realm comes to its
+	# defence.
+	world = WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	towns = world.towns
+	relations = world.relations
+	history = world.history
+	bands = _live_bands(world)
+	day = world.day
+	bold = -1
+	var town := -1
+	var seat := -1
+	for a in bands:
+		for o in bands:
+			var distance := PathFinder.distance(world, towns.home[a], towns.home[o])
+			if distance <= Diplomacy.AMBITION_RANGE or distance > Realms.FRONTIER_RANGE or Towns.across_water(world, a, o):
+				continue
+			for c in bands:
+				if c != o and PathFinder.distance(world, towns.home[a], towns.home[c]) > Realms.FRONTIER_RANGE:
+					bold = a
+					town = o
+					seat = c
+					break
+			if bold >= 0:
+				break
+		if bold >= 0:
+			break
+	relations.meet(town, seat, day)
+	Diplomacy._become_vassal(world, town, seat, day, "")
+	Realms.count_vassals(world)
+	towns.known[bold] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+	towns.faith[bold] = -1
+	_plain_ways(world, bold)
+	_add_men(world, bold, 30, 4100)
+	relations.meet(bold, town, day)
+	relations.meet(bold, seat, day)
+	for i in world.people.members(bold):
+		if not world.people.is_child(i, day) and Leaders.temper(world, i) == Leaders.Temper.BOLD:
+			Leaders._set_leader(world, bold, i, day)
+			break
+	chance = Diplomacy.AMBITION_CHANCE * Leaders.ambition(world, bold).x
+	month = day
+	roll = Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	while roll < chance or roll >= chance * Realms.FRONTIER_WAR:
+		month += WorldData.DAYS_PER_MONTH
+		roll = Diplomacy._chance(world, bold, month, Diplomacy._Roll.BORDER)
+	rw = towns.realm_id[seat]
+	history.cohesion[rw] = Realms.COHESION_LEVEL
+	Diplomacy._border_war(world, bold, month)
+	spared = relations.enemies(bold).is_empty()
+	history.cohesion[rw] = Realms.FRONTIER_COHESION - 5.0
+	Diplomacy._border_war(world, bold, month)
+	_check(bold >= 0 and Leaders.led_by(world, bold, Leaders.Temper.BOLD) and spared and relations.at_war(bold, town)
+			and relations.at_war(bold, seat)
+			and _told(world, Chronicle.Kind.WAR, bold, "seeing %s weakened" % Realms.realm_name(world, seat)),
+			"a bold chief falls on a town of a weakened realm whose capital is out of reach, and the realm defends it")
+
+
+## Phase 9b: the swelling sickness, a great plague. It breaks out only in a big town that
+## trades with others (never in a small one, nor one that trades with none); it kills about a
+## third of those it takes, children as readily as grown-ups, and neither shamans nor herbs
+## help; its survivors are immune for life; and the soldiers of an army that takes a town
+## where it's going round carry it home; and traders, tribute bearers and those fleeing it
+## carry it on to the towns it deals with and those near it.
+func _check_great_plague() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM  # For enough bands.
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var relations := world.relations
+	var bands := _live_bands(world)
+	var day := world.day
+	var plague := Diseases.Kind.PLAGUE
+	var t := bands[0]
+	var small := Diseases._outbreak_chance(world, t, plague)
+	_add_men(world, t, Diseases.PLAGUE_TOWN, 7100)
+	var lonely := Diseases._outbreak_chance(world, t, plague)
+	for o: int in [bands[1], bands[2]]:
+		relations.adjust(t, o, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, day)
+	var trading := Diseases._outbreak_chance(world, t, plague)
+	_check(small == 0.0 and lonely == 0.0 and Diseases.trading_partners(world, t, day) == 2
+			and is_equal_approx(trading, Diseases.BREAKS_OUT[plague] * towns.size[t] / Diseases.TOWN_SIZE * 2.0),
+			"the swelling sickness breaks out only in a big town that trades with others, the likelier the more it trades with")
+
+	# It kills about a third of those it takes, children as readily as grown-ups, and herbs
+	# don't help.
+	towns.known[t] |= 1 << Knowledge.Tech.HERBS
+	towns.ration[t] = 1.0
+	var adult := -1
+	var child := -1
+	for i in people.members(t):
+		if people.is_child(i, day) and day - people.born[i] >= Humans.BABY_YEARS * WorldData.DAYS_PER_YEAR:
+			child = i
+		elif adult < 0 and not people.is_child(i, day) and not people.is_elder(i, day):
+			adult = i
+	var deadly := Diseases._deadliness(world, adult, t, plague, day)
+	var alike := child < 0 or is_equal_approx(Diseases._deadliness(world, child, t, plague, day), deadly)
+	var dead_before := people.deaths[People.Death.PLAGUE]
+	var cases := PackedInt32Array()
+	for i in people.members(t):
+		if not people.is_child(i, day) and not people.is_elder(i, day) and cases.size() < 150 \
+				and Diseases.infect(world, i, t, plague, day):
+			cases.append(i)
+	for d in range(Humans.TURN_DAYS, Diseases.DAYS_ILL[plague] * 2, Humans.TURN_DAYS):  # (The first day, they fell sick.)
+		for i in cases:
+			if people.town[i] == t and people.sick[i] != 0:
+				Diseases.turn(world, i, t, day + d)
+	var survivors := PackedInt32Array()
+	for i in cases:
+		if people.town[i] == t:
+			survivors.append(i)
+	var died := cases.size() - survivors.size()
+	var over := towns.sick_count[t] == 0
+	Diseases.monthly(world, t, day + Diseases.DAYS_ILL[plague] * 2)
+	var immune := 0
+	for i in survivors:
+		immune += 1 if people.immune[i] & (1 << plague) else 0
+	var share := died / float(maxi(cases.size(), 1))
+	_check(is_equal_approx(deadly, Diseases.DEADLY[plague]) and alike and cases.size() >= 100 and share > 0.2 and share < 0.45
+			and people.deaths[People.Death.PLAGUE] - dead_before == died and over and towns.disease[t] < 0
+			and survivors.size() > 0 and immune == survivors.size(),
+			"it kills about a third of those it takes (%d of %d), children as readily as grown-ups, herbs or none, and its survivors are immune for life" % [
+			died, cases.size()])
+
+	# An army that takes a town where it's going round carries it home.
+	var o := bands[1]
+	var h := bands[2]
+	_add_men(world, h, 12, 7300)
+	Diseases._break_out(world, o, plague, day)
+	for i in people.members(o):
+		if towns.sick_count[o] * 2 < towns.size[o]:
+			Diseases.infect(world, i, o, plague, day)
+	var soldiers := Diplomacy._free_people(world, h, true, 10)
+	var tries := 0
+	while towns.disease[h] < 0 and tries < 20:
+		Diseases.mingle(world, o, soldiers, "the army of " + towns.town_name[h], day + tries)
+		tries += 1
+	_check(not soldiers.is_empty() and towns.disease[h] == plague
+			and _told(world, Chronicle.Kind.SICKNESS, o, "The soldiers of the army of %s brought the swelling sickness home from %s to %s." % [
+			towns.town_name[h], towns.town_name[o], towns.town_name[h]]),
+			"soldiers who take a town where the swelling sickness is going round carry it home")
+
+	# Each month it's going round a town, it's carried on to the towns it deals with: those it
+	# trades with, by traders, and its vassals, by tribute bearers; and by those fleeing it to
+	# the towns it knows near it, but not to those it knows further off.
+	var c := -1  # A town where it's going round, with another near it.
+	var near := -1
+	var used := [t, o, h]
+	for a in bands:
+		for b in bands:
+			if a != b and not used.has(a) and not used.has(b) \
+					and PathFinder.distance(world, towns.home[a], towns.home[b]) <= Ties.NEAR:
+				c = a
+				near = b
+				break
+		if c >= 0:
+			break
+	var others := PackedInt32Array()
+	var stranger := -1
+	for b in bands:
+		if used.has(b) or b == c or b == near:
+			continue
+		if stranger < 0 and PathFinder.distance(world, towns.home[c], towns.home[b]) > Ties.NEAR + 5:
+			stranger = b
+		elif others.size() < 2:
+			others.append(b)
+	var partner := others[0]
+	var vassal := others[1]
+	Diseases._break_out(world, c, plague, day)
+	for i in people.members(c):
+		if towns.sick_count[c] * 2 < towns.size[c]:
+			Diseases.infect(world, i, c, plague, day)
+	relations.adjust(c, partner, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, day)
+	relations.meet(vassal, c, day)
+	Diplomacy._become_vassal(world, vassal, c, day, "")
+	relations.meet(c, near, day)
+	relations.meet(c, stranger, day)
+	var months := 0
+	while (towns.disease[partner] < 0 or towns.disease[vassal] < 0 or towns.disease[near] < 0) and months < 36:
+		months += 1
+		Diseases.monthly(world, c, day + months * WorldData.DAYS_PER_MONTH)
+	var from := towns.town_name[c]
+	_check(towns.disease[c] == plague and towns.disease[partner] == plague and towns.disease[vassal] == plague
+			and towns.disease[near] == plague and towns.disease[stranger] < 0
+			and _told(world, Chronicle.Kind.SICKNESS, partner, "Traders brought the swelling sickness to %s from %s." % [
+			towns.town_name[partner], from])
+			and _told(world, Chronicle.Kind.SICKNESS, vassal, "Tribute bearers brought the swelling sickness to %s from %s." % [
+			towns.town_name[vassal], from])
+			and _told(world, Chronicle.Kind.SICKNESS, near, "Those fleeing the swelling sickness in %s brought it to %s." % [
+			from, towns.town_name[near]]),
+			"traders, tribute bearers and those fleeing carry the swelling sickness on to the towns its town deals with and those near it, not to those it only knows further off (in %d months)" % months)
+
+
+## Phase 9b: gold and silver. A town that works metal finds the gold within its miners'
+## reach, and the annals tell of it; with its stores full, some of its people dig it, and
+## it's worked into treasure, which raises its ruler's standing; tribute carries a share of
+## it to the overlord, raiders carry off half; and it all survives a save, while a world
+## saved before gold and silver loads with them laid from its seed.
+func _check_gold_and_silver() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var bands := _live_bands(world)
+	var day := world.day
+	var t := bands[0]
+	var home := towns.home[t]
+	var regions := world.ensure_regions()
+	var vein := PackedInt32Array()
+	for i in Towns._tiles_within(world, home, 6):
+		if vein.size() < 2 and Humans.can_walk(world.terrain[i]) and world.terrain[i] != WorldData.Terrain.SHALLOW_WATER \
+				and regions[i] == regions[home] and PathFinder.distance(world, home, i) >= 3 \
+				and world.structure[i] == WorldData.Structure.NONE and world.ore[i] == WorldData.Ore.NONE:
+			vein.append(i)
+	var ground := PackedByteArray()  # What the vein's tiles were before it was put there.
+	for i in vein:
+		ground.append(world.terrain[i])
+		world.terrain[i] = WorldData.Terrain.HILLS
+		world.ore[i] = WorldData.Ore.GOLD
+		world.ore_left[i] = WorldGenerator.ORE_LOADS
+	world.ore_tiles = PackedInt32Array()  # Listed afresh, with the new vein.
+	var unfound := towns.found[t] == 0 and towns.riches_near(world, t) == 0
+	towns._find_places(world, t)
+	towns._prospect(world, t, day)  # Not yet: it doesn't work metal.
+	var not_yet := towns.found[t] == 0
+	towns.known[t] |= 1 << Knowledge.Tech.POTTERY | 1 << Knowledge.Tech.AXES | 1 << Knowledge.Tech.COPPER
+	towns._find_places(world, t)
+	var month := day
+	while towns.found[t] == 0 and month < day + 200 * WorldData.DAYS_PER_MONTH:
+		towns._prospect(world, t, month)
+		month += WorldData.DAYS_PER_MONTH
+	var said := "Gold was found in the hills near %s." % towns.town_name[t]
+	_check(vein.size() == 2 and unfound and not_yet and towns.found[t] == Towns.FOUND_GOLD
+			and towns.riches_near(world, t) == Towns.FOUND_GOLD and _told(world, Chronicle.Kind.RICHES, t, said)
+			and _annal(world, Chronicle.Kind.RICHES, History.realm_of(world, t), said)
+			and towns.treasure_text_of(world, t) == "gold found nearby",
+			"a town that works metal finds the gold within its miners' reach, and the annals tell of it")
+
+	# With its stores full, some of those at their leisure go to dig it; a load is worked into
+	# a quarter of a bar of gold, its treasure, without a smelter or charcoal.
+	_add_men(world, t, 20, 7200)
+	towns.food[t] = Humans.FULL_STORES * towns.size[t] + 100.0
+	towns.wood[t] = 1000.0
+	towns.charcoal[t] = 1000.0
+	var dig := Vector2i(Towns.Job.NONE, -1)
+	for i in people.members(t):
+		if people.is_child(i, day):
+			continue
+		var work := towns.find_work(world, t, i, day)
+		if work.x == Towns.Job.MINE and vein.has(work.y):
+			dig = work
+			break
+	var miner := people.members(t)[0]
+	var dug := people._dig_ore(world, miner, vein[0], Humans.ORE_LOAD)
+	towns.smelt(t, (people.kit[miner] >> People.KIT_ORE_SHIFT) & People.KIT_ORE_BITS, dug)
+	_check(dig.x == Towns.Job.MINE and dug == Humans.ORE_LOAD and is_equal_approx(towns.gold[t], dug * Humans.PRECIOUS_YIELD)
+			and towns.metals[t * 3] == 0.0 and towns.charcoal[t] == 1000.0,
+			"its people at leisure dig the gold, and each load is worked into treasure (%s)" % [
+			Towns.treasure_text(Vector2(towns.gold[t], towns.silver[t]))])
+
+	# Treasure raises its ruler's standing, by up to Leaders.TREASURE_LEGITIMACY.
+	var before := towns.legitimacy[t]
+	towns.gold[t] = 0.0
+	Leaders._drift(world, t, day)
+	var poor := towns.legitimacy[t]
+	towns.legitimacy[t] = before
+	towns.gold[t] = Leaders.RICH_TREASURE / Humans.GOLD_WORTH
+	Leaders._drift(world, t, day)
+	_check(is_equal_approx(towns.legitimacy[t] - poor, Leaders.DRIFT * Leaders.TREASURE_LEGITIMACY),
+			"treasure raises a ruler's standing")
+
+	# Tribute carries a share of it to the overlord; raiders carry off half of what's left.
+	var lord := bands[1]
+	world.relations.meet(t, lord, day)
+	Diplomacy._become_vassal(world, t, lord, day, "")
+	Realms.count_vassals(world)
+	var had := towns.gold[t]
+	var owed := had * Diplomacy.TRIBUTE_SHARE * Realms.hold(world, lord)
+	Diplomacy.deliver_tribute(world, t, lord, 10.0, day)
+	var paid := had - towns.gold[t]
+	var raider := bands[2]
+	_add_men(world, raider, 10, 7500)
+	for i in people.members(t):
+		if not people.is_child(i, day):
+			people.immune[i] &= ~(1 << Diseases.Kind.FLUX)
+			Diseases.infect(world, i, t, Diseases.Kind.FLUX, day)  # Too sick to defend it.
+	had = towns.gold[t]
+	Diplomacy.fight(world, raider, t, Diplomacy._free_people(world, raider, true, 6), day)
+	_check(owed > 0.0 and is_equal_approx(paid, owed) and is_equal_approx(towns.gold[lord], paid)
+			and is_equal_approx(towns.gold[raider], had * Diplomacy.PLUNDER) and _told(world, Chronicle.Kind.RAID, t, "bars of gold"),
+			"tribute carries a share of a town's treasure to its overlord, and raiders carry off half")
+
+	# It all survives a save; a world saved before gold and silver loads with them laid from
+	# its seed, and no treasure.
+	towns.silver[t] = 3.5
+	towns.found[t] |= Towns.FOUND_SILVER
+	world.name = "Gold"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.towns.gold == towns.gold and back.towns.silver == towns.silver
+			and back.towns.found == towns.found and back.ore == world.ore and back.ore_left == world.ore_left,
+			"treasure, and the gold and silver towns have found, load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 21
+		var ore: PackedByteArray = parts[1].ore
+		var ore_left: PackedByteArray = parts[1].ore_left
+		for i in ore.size():
+			if ore[i] >= WorldData.Ore.GOLD:
+				ore[i] = WorldData.Ore.NONE
+				ore_left[i] = 0
+		parts[1].ore = ore
+		parts[1].ore_left = ore_left
+		var terrain: PackedByteArray = parts[1].terrain  # As the seed made it, to lay the same gold and silver.
+		for k in vein.size():
+			terrain[vein[k]] = ground[k]
+		parts[1].terrain = terrain
+		for layer: String in WorldSaves.TOWN_LAYERS_22:
+			parts[3].towns.erase(layer)
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-21"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-21")
+		var fresh := WorldGenerator.generate(_settings(1234))
+		_check(older != null and older.towns.gold.count(0.0) == older.towns.gold.size()
+				and older.towns.silver.count(0.0) == older.towns.silver.size() and older.towns.found.count(0) == older.towns.found.size()
+				and older.ore.count(WorldData.Ore.GOLD) == fresh.ore.count(WorldData.Ore.GOLD)
+				and older.ore.count(WorldData.Ore.SILVER) == fresh.ore.count(WorldData.Ore.SILVER)
+				and older.ore.count(WorldData.Ore.COPPER) == world.ore.count(WorldData.Ore.COPPER),
+				"a world saved before gold and silver loads with them laid from its seed, its other ore as it was, and no treasure")
+		WorldSaves.delete("version-21")
+		WorldSaves.delete(world.save_id)
+
+
+## Phase 9b: want and riches. A bold chief goes to war of their own will the more readily
+## with a town that has found gold, when their people go hungry, and with a town that has
+## the ore theirs lacks, even beyond the reach of plain ambition; and the chronicle says why.
+func _check_want_and_riches() -> void:
+	for motive: String in ["gold", "land", "tin"]:
+		var world := WorldGenerator.generate(_settings(1234))
+		WorldSimulation.prepare(world)
+		var towns := world.towns
+		var relations := world.relations
+		var bands := _live_bands(world)
+		var day := world.day
+		var t := bands[0]
+		var o := _nearest_band(world, t, PackedInt32Array([t]))
+		if motive == "tin":
+			# A neighbour beyond the reach of its miners, but not of a war for what it lacks.
+			t = -1
+			for a in bands:
+				for b in bands:
+					var distance := PathFinder.distance(world, towns.home[a], towns.home[b])
+					if a != b and distance > Humans.MINE_RANGE + 6 and distance <= Realms.FRONTIER_RANGE \
+							and not Towns.across_water(world, a, b):
+						t = a
+						o = b
+						break
+				if t >= 0:
+					break
+			if t < 0:
+				_check(false, "a test world has two bands 47 to 60 tiles apart")
+				continue
+		towns.known[t] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+		towns.faith[t] = -1
+		_plain_ways(world, t)
+		_add_men(world, t, 30, 7700)
+		relations.meet(t, o, day)
+		for i in world.people.members(t):
+			if not world.people.is_child(i, day) and Leaders.temper(world, i) == Leaders.Temper.BOLD:
+				Leaders._set_leader(world, t, i, day)
+				break
+		var regions := world.ensure_regions()
+		var near := PackedInt32Array()  # Tiles by the neighbour's camp, for its ore.
+		for i in Towns._tiles_within(world, towns.home[o], 4):
+			if world.ore[i] == WorldData.Ore.NONE and Humans.can_walk(world.terrain[i]) and regions[i] == regions[towns.home[o]] \
+					and world.terrain[i] != WorldData.Terrain.SHALLOW_WATER and PathFinder.distance(world, towns.home[o], i) >= 2 \
+					and (motive != "tin" or PathFinder.distance(world, towns.home[t], i) > Humans.MINE_RANGE + 2):
+				near.append(i)
+		var tempt := 1.0
+		match motive:
+			"gold":
+				# Gold found near its neighbour.
+				world.ore[near[0]] = WorldData.Ore.GOLD
+				world.ore_left[near[0]] = WorldGenerator.ORE_LOADS
+				world.ore_tiles = PackedInt32Array()
+				towns.known[o] |= 1 << Knowledge.Tech.COPPER
+				towns._find_places(world, o)
+				towns.found[o] = Towns.FOUND_GOLD
+				tempt = 1.0 + Diplomacy.RICHES
+			"land":
+				towns.ration[t] = Drives.WANT_RATION - 0.3  # Hungry: any land will do.
+				tempt = 1.0 + Diplomacy.WANT
+			"tin":
+				# It works bronze, with copper to spare but no tin within reach; its neighbour has some.
+				for i in world.ore.size():
+					if world.ore[i] == WorldData.Ore.TIN:
+						world.ore[i] = WorldData.Ore.NONE
+						world.ore_left[i] = 0
+				world.ore[near[0]] = WorldData.Ore.TIN
+				world.ore_left[near[0]] = WorldGenerator.ORE_LOADS
+				world.ore_tiles = PackedInt32Array()
+				towns.known[t] |= 1 << Knowledge.Tech.COPPER | 1 << Knowledge.Tech.BRONZE
+				towns.metals[t * 3] = 10.0
+				towns._find_places(world, t)
+				tempt = 1.0 + Diplomacy.WANT
+		# A month whose roll comes up between the usual chance and that times what tempts them.
+		var chance := Diplomacy.AMBITION_CHANCE * Leaders.ambition(world, t).x
+		var month := day
+		var roll := Diplomacy._chance(world, t, month, Diplomacy._Roll.BORDER)
+		while (roll < chance or roll >= chance * tempt) and month < day + 100000 * WorldData.DAYS_PER_MONTH:
+			month += WorldData.DAYS_PER_MONTH
+			roll = Diplomacy._chance(world, t, month, Diplomacy._Roll.BORDER)
+		var lacked := towns.ore_lacked(world, t)
+		var distance := PathFinder.distance(world, towns.home[t], towns.home[o])
+		Diplomacy._border_war(world, t, month)
+		var said: String = {"gold": "for its gold.", "land": "Hungry for land, %s, went to war with" % Leaders.ruler_of(world, t),
+				"tin": "Short of tin, %s, went to war with %s of the %s for the tin near it." % [Leaders.ruler_of(world, t),
+				towns.town_name[o], world.cultures.people_name(towns.culture[o])]}[motive]
+		# (Any land will do: those it knew already tempt them as much as o.)
+		_check(Leaders.led_by(world, t, Leaders.Temper.BOLD) and (relations.at_war(t, o) or (motive == "land" and not relations.enemies(t).is_empty()))
+				and _told(world, Chronicle.Kind.WAR, t, said)
+				and (motive != "tin" or (lacked == WorldData.Ore.TIN and distance > Diplomacy.AMBITION_RANGE)),
+				"a bold chief goes to war the more readily %s, and the chronicle says why (%d tiles off)" % [{
+				"gold": "with a town that has found gold", "land": "when their people go hungry",
+				"tin": "with a town that has the ore theirs lacks, even beyond plain ambition's reach"}[motive], distance])
+
+
+## Phase 9c: weighted choices. A town's leanings add up its people's ways, its ruler's
+## temperament, its faith's tenets and its rule, and each choice weighs them, the old
+## temperaments coming out about as they were; the ties between towns, along which faith,
+## knowledge and the plague travel, and the pieces of the world they make; what draws a ruler
+## to war; and each people's ways, born from its seed, drifting with what befalls it, told
+## in the annals and on the panel, and kept by saves.
+func _check_leanings() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var relations := world.relations
+	var cultures := world.cultures
+	var day := world.day
+	var bands := _live_bands(world)
+
+	# Each people is born with ways of its own, from its seed: one strong, one lesser, the
+	# rest mild; the same every time.
+	var born := cultures.count() >= 2
+	for p in cultures.count():
+		var ways := Leanings.born(cultures.seeds[p])
+		var strong := 0
+		var lesser := 0
+		for k in Leanings.COUNT:
+			var v := absf(ways[k])
+			if v >= Leanings.BORN_STRONG.x - 0.001:
+				strong += 1
+			elif v >= Leanings.BORN_LESSER.x - 0.001:
+				lesser += 1
+			elif v > Leanings.BORN_MILD + 0.001:
+				born = false
+			born = born and cultures.way(p, k) == ways[k] and v <= Leanings.BORN_STRONG.y + 0.001
+		born = born and strong == 1 and lesser == 1 and ways == Leanings.born(cultures.seeds[p])
+	_check(born, "each people is born with ways of its own from its seed: one strong, one lesser, the rest mild")
+
+	# A town's leanings add up: its people's ways, its ruler's temperament, its faith and its
+	# rule; one leaning alone (of), and each choice (ready, shift), come to the same to the
+	# last digit.
+	var t := bands[0]
+	var p := towns.culture[t]
+	towns.known[t] |= 1 << Knowledge.Tech.COUNCILS | 1 << Knowledge.Tech.CHIEFDOMS
+	_add_men(world, t, 30, 9100)
+	var led := _lead_with(world, t, Leaders.Temper.BOLD)
+	var f := world.faiths.found(world, t, day)
+	world.faiths.tenets[f] = 1 << Faiths.Tenet.WAR
+	towns.faith[t] = f
+	var lean := Leanings.vector(world, t)
+	var ways := cultures.ways_of(p)
+	var exact := true
+	for k in Leanings.COUNT:
+		exact = exact and Leanings.of(world, t, k) == lean[k]
+	for choice in Leanings.Choice.size():
+		exact = exact and Leanings.shift(world, t, choice) == Leanings.weigh(lean, choice) \
+				and Leanings.ready(world, t, choice) == exp(Leanings.weigh(lean, choice))
+	_check(led and exact and is_equal_approx(lean[Leanings.Lean.MARTIAL], ways[Leanings.Lean.MARTIAL] + 0.7 + 0.6)
+			and is_equal_approx(lean[Leanings.Lean.HIERARCHY], ways[Leanings.Lean.HIERARCHY] - 0.7)
+			and is_equal_approx(lean[Leanings.Lean.PIOUS], ways[Leanings.Lean.PIOUS]),
+			"a town's leanings add up its people's ways, its ruler's temperament, its faith and its rule, the same however weighed")
+
+	# With plain ways and no faith, the temperaments lean their towns about as they always
+	# did: a bold chief raids half as often again, wars of their own will twice as often,
+	# covets towns they like at 70, and would press a claim to a throne; a cautious one raids
+	# under half as often, makes peace twice as readily and seldom claims a throne; a proud
+	# one never seeks protection, and rises against an overlord with half its strength; a
+	# council raids less.
+	_plain_ways(world, t)
+	towns.faith[t] = -1
+	var will := Leaders.ambition(world, t)
+	var bold := [Leanings.ready(world, t, Leanings.Choice.RAID), will, Realms.press(world, towns.leader[t])]
+	_lead_with(world, t, Leaders.Temper.CAUTIOUS)
+	var cautious := [Leanings.ready(world, t, Leanings.Choice.RAID), Leaders.ambition(world, t).x,
+			Leanings.ready(world, t, Leanings.Choice.PEACE), Realms.press(world, towns.leader[t])]
+	_lead_with(world, t, Leaders.Temper.PROUD)
+	var proud := [Leanings.of(world, t, Leanings.Lean.HIERARCHY),
+			Realms.rebel_strength(Realms.COHESION_LEVEL, Leanings.ready(world, t, Leanings.Choice.REBEL))]
+	towns.known[t] &= ~(1 << Knowledge.Tech.CHIEFDOMS)
+	_lead_with(world, t, Leaders.Temper.WISE)
+	var council := Leanings.ready(world, t, Leanings.Choice.RAID)
+	_check(absf(bold[0] - 1.5) < 0.05 and absf(will.x - 2.0) < 0.05 and will.y >= 1.0 and will.y < 1.15
+			and absf(will.z - 70.0) < 1.0 and bold[2] >= Realms.CLAIMANT_READY
+			and absf(cautious[0] - 0.45) < 0.05 and absf(cautious[1] - 0.25) < 0.01 and absf(cautious[2] - 2.0) < 0.05
+			and cautious[3] < 0.2 and proud[0] <= Diplomacy.TOO_PROUD and absf(proud[1] - 0.5) < 0.01
+			and absf(council - 0.75) < 0.05,
+			"the temperaments lean a town as they did: bold raids %.2f, wars %.2f; cautious raids %.2f, peace %.2f; proud rises at %.2f; a council raids %.2f" % [
+			bold[0], will.x, cautious[0], cautious[2], proud[1], council])
+
+	# And a people's ways lean all its towns: a warlike people's chiefs are readier for war,
+	# a mercantile people's towns trade more, and a devout people's faith pulls harder.
+	towns.known[t] |= 1 << Knowledge.Tech.CHIEFDOMS
+	_lead_with(world, t, Leaders.Temper.WISE)
+	var plain := [Leaders.ambition(world, t).x, Leanings.ready(world, t, Leanings.Choice.TRADE),
+			Leanings.ready(world, t, Leanings.Choice.PULL)]
+	cultures.set_born(p, PackedFloat32Array([0.6, 0.6, 0.6, 0.0, 0.0, 0.0]))
+	_check(is_equal_approx(Leaders.ambition(world, t).x, plain[0] * exp(0.6))
+			and is_equal_approx(Leanings.ready(world, t, Leanings.Choice.TRADE), plain[1] * exp(0.6))
+			and is_equal_approx(Leanings.ready(world, t, Leanings.Choice.PULL), plain[2] * exp(0.6))
+			and Leanings.describe(world, t).contains("warlike") and Leanings.describe(world, t).contains("mercantile"),
+			"a people's ways lean all its towns, and the panel names them (%s)" % Leanings.describe(world, t))
+
+	# What draws a ruler to war pulls on them, the pulls multiplying; the strongest is the
+	# reason the chronicle gives, if any pulls at all, and one told only when it stands out
+	# (a mildly loose-knit ruler's war on kin) only then.
+	var motives := Motives.new()
+	motives.pull(0, 2.0)
+	motives.pull(1, 3.0)
+	motives.pull(2, 0.5)
+	var pulled := [motives.total(), motives.strongest()]
+	motives.clear()
+	motives.pull(4, 0.9)
+	pulled.append(motives.strongest())
+	motives.clear()
+	motives.pull(1, 1.1)
+	motives.pull(5, 1.2, 1.5)
+	pulled.append(motives.strongest())
+	motives.pull(5, 1.6, 1.5)
+	_check(is_equal_approx(pulled[0], 3.0) and pulled[1] == 1 and pulled[2] == -1 and pulled[3] == 1
+			and motives.strongest() == 5,
+			"what draws a ruler to war multiplies, and the strongest pull the chronicle may tell is the reason given")
+
+	# The ties between two towns, and how what spreads along them adds them up: each tie a
+	# route that may carry it (the plague), the best of them (knowledge), or each multiplying
+	# it (a faith's pull).
+	var ties := PackedFloat32Array([1.0, 0.5, 0.0, 0.0, 0.0, 1.0, 1.0])
+	var rates: Array[float] = [0.5, 0.4, 0.4, 0.4, 0.0, 0.0, 0.2]
+	var pulls: Array[float] = [2.0, 1.5, 3.0, 1.0, 1.0, 1.5, 1.0]
+	_check(is_equal_approx(Ties.conductance(ties, rates, Ties.Combine.ANY), 1.0 - 0.5 * 0.8 * 0.8)
+			and is_equal_approx(Ties.conductance(ties, rates, Ties.Combine.MOST), 0.5)
+			and is_equal_approx(Ties.conductance(ties, pulls, Ties.Combine.PRODUCT), 2.0 * 1.25 * 1.5)
+			and Ties.strongest(ties, rates) == Ties.Tie.KIN and Ties.strongest(ties, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]) == -1,
+			"what spreads along the ties adds them up as routes, by the best, or multiplying")
+	var lord := bands[1]
+	var vassal := _nearest_band(world, lord, PackedInt32Array([t, lord]))
+	var far := -1
+	for o in bands:
+		if o != t and o != lord and o != vassal and PathFinder.distance(world, towns.home[lord], towns.home[o]) > Ties.NEAR:
+			far = o
+			break
+	relations.meet(lord, vassal, day)
+	relations.meet(lord, far, day)
+	Diplomacy._become_vassal(world, vassal, lord, day, "")
+	relations.adjust(lord, far, Relations.Reason.TRADED, Diplomacy.TRADED, 0.0, Diplomacy.MOST_TRADED, day)
+	var up := Ties.of(world, vassal, lord, day)
+	var down := Ties.of(world, lord, vassal, day)
+	var trade := Ties.of(world, far, lord, day)
+	var pieces := Ties.networks(world, [0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0], Ties.Combine.MOST, Ties.IN_TOUCH)
+	var apart := 0
+	for o in bands:
+		if pieces[o] == o:
+			apart += 1
+	_check(up[Ties.Tie.LORD] == 1.0 and up[Ties.Tie.VASSAL] == 0.0 and down[Ties.Tie.VASSAL] == 1.0
+			and up[Ties.Tie.KIN] == (1.0 if towns.culture[lord] == towns.culture[vassal] else 0.0)
+			and trade[Ties.Tie.TRADE] == 1.0 and trade[Ties.Tie.NEAR] == 0.0 and Ties.in_touch(up) and Ties.in_touch(trade)
+			and pieces[lord] == mini(lord, mini(vassal, far)) and pieces[vassal] == pieces[lord] and pieces[far] == pieces[lord]
+			and pieces[t] == t and apart == bands.size() - 2,
+			"towns are tied by kin, trade, tribute and nearness, and trade and tribute join them into pieces of the world (%d)" % apart)
+
+	# What befalls a people moves its ways: one that wins more than most grows warlike, and
+	# the rest less so; each year they drift back towards what they were born with, never
+	# further than MOST_DRIFT; the annals tell of it. (The people with fewest towns wins, so
+	# it wins more than most: against a world's share, a people of most of its towns can't.)
+	var x := -1
+	var fewest := 0
+	for o in bands:
+		var count := 0
+		for b in bands:
+			count += 1 if towns.culture[b] == towns.culture[o] else 0
+		if x < 0 or count < fewest:
+			x = o
+			fewest = count
+	var px := towns.culture[x]
+	for o in cultures.count():
+		cultures.set_born(o, PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
+	cultures.set_born(px, PackedFloat32Array([0.3, 0.0, 0.0, 0.0, 0.0, 0.0]))
+	var year := day
+	for n in 30:
+		year += WorldData.DAYS_PER_YEAR
+		Leanings.feel(world, x, Leanings.Felt.WON, 5.0)
+		Leanings.yearly(world, year)
+	var other := -1
+	for o in bands:
+		if towns.culture[o] != px:
+			other = towns.culture[o]
+			break
+	var won := cultures.drift[px * Leanings.COUNT + Leanings.Lean.MARTIAL]
+	var lost := cultures.drift[other * Leanings.COUNT + Leanings.Lean.MARTIAL] if other >= 0 else 0.0
+	var told := _told(world, Chronicle.Kind.WAYS, -1, "The %s grew warlike." % cultures.people_name(px))
+	year += WorldData.DAYS_PER_YEAR
+	Leanings.yearly(world, year)
+	var relaxed := cultures.drift[px * Leanings.COUNT + Leanings.Lean.MARTIAL]
+	var bounded := true
+	for v in cultures.drift:
+		bounded = bounded and absf(v) <= Leanings.MOST_DRIFT
+	_check(won > 0.1 and won <= Leanings.MOST_DRIFT and lost < -0.1 and told and bounded
+			and is_equal_approx(relaxed, won * (1.0 - Leanings.RELAX)) and WorldChecks.problems(world).is_empty(),
+			"a people that wins more than most grows warlike (%.2f), the rest less so (%.2f); the annals tell of it, and it fades" % [
+			won, lost])
+
+	# It all survives a save; the peoples of a world saved before ways have those they were
+	# born with, and nothing more.
+	Leanings.feel(world, x, Leanings.Felt.TRADED, 2.0)
+	world.name = "Ways"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(back != null and back.cultures.drift == cultures.drift and back.cultures.felt == cultures.felt
+			and back.cultures.noted == cultures.noted,
+			"peoples' ways, and what befell them this year, load back exactly")
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 22
+		parts[3].erase("ways")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-22"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-22")
+		if older != null:
+			WorldSimulation.prepare(older)
+		var unmoved := older != null and older.cultures.drift.count(0.0) == older.cultures.drift.size() \
+				and older.cultures.felt.count(0.0) == older.cultures.felt.size() and older.cultures.count() == cultures.count()
+		if older != null:
+			for o in older.cultures.count():
+				var ways_born := Leanings.born(older.cultures.seeds[o])
+				for k in Leanings.COUNT:
+					unmoved = unmoved and older.cultures.way(o, k) == ways_born[k]
+				unmoved = unmoved and older.cultures.noted[o] == Leanings.noted_ways(older.cultures, o, 0)
+		_check(unmoved and WorldChecks.problems(older).is_empty() if older != null else false,
+				"a world saved before peoples' ways loads with the ways each was born with, unmoved")
+		WorldSaves.delete("version-22")
+		WorldSaves.delete(world.save_id)
+
+
+## A town two armies besiege stays shut in until both have gone (a Phase 8 slip, found in
+## Phase 9's long runs, when the second army to go opened its gates while the first still
+## sat outside).
+func _check_two_sieges() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var armies := world.armies
+	var bands := _live_bands(world)
+	var day := world.day
+	var o := bands[0]
+	for t: int in [bands[1], bands[2]]:
+		_add_men(world, t, 10, 600 + 20 * t)
+		world.relations.start_war(t, o, day)
+		armies.launch(world, t, o, Armies.Kind.CONQUEST, -1, Diplomacy._free_people(world, t, true, 5), day)
+	for k in armies.count():
+		armies.phase[k] = Armies.Phase.SIEGE
+	towns.besieged[o] = 1
+	var both := armies.count() == 2 and WorldChecks.problems(world).is_empty()
+	armies.disband(world, 0)
+	var one := towns.besieged[o] == 1 and WorldChecks.problems(world).is_empty()
+	armies.disband(world, 0)
+	_check(both and one and towns.besieged[o] == 0 and WorldChecks.problems(world).is_empty(),
+			"a town two armies besiege stays shut in until both have gone (%s)" % ["; ".join(WorldChecks.problems(world))])
+
+
+## Phase 9: a sickness going round five towns at once is a great plague in the annals only
+## once it has killed a hundredth of the world's people lately: a mild fever going round
+## many towns in a wet summer isn't.
+func _check_plagues() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var bands := _live_bands(world)
+	var people := 0
+	for t in bands:
+		people += towns.size[t]
+	for k in History.PLAGUE_TOWNS:
+		towns.disease[bands[k]] = Diseases.Kind.FEVER
+	var day := world.day + 1  # Not the first of a year, when History takes its sample.
+	world.history.plague_dead[Diseases.Kind.FEVER] = History.PLAGUE_DEATHS * people * 0.5
+	world.history.monthly(world, day)
+	var mild := world.annals.size() == 0
+	world.history.plague_dead[Diseases.Kind.FEVER] = History.PLAGUE_DEATHS * people + 1.0
+	world.history.monthly(world, day + 1)
+	_check(mild and _annal(world, Chronicle.Kind.SICKNESS, -1, "A great plague: the marsh fever went round 5 towns"),
+			"a sickness going round five towns is a great plague only once it has killed a hundredth of the world's people")
+
+
+## Teaches town `t` a tech and everything it needs, so what it knows holds together.
+func _teach(towns: Towns, t: int, tech: int) -> void:
+	if tech < Knowledge.WORD:
+		towns.known[t] |= 1 << tech
+		towns.forgotten[t] &= ~(1 << tech)
+	else:
+		towns.known_more[t] |= Knowledge.bit(tech)
+		towns.forgotten_more[t] &= ~Knowledge.bit(tech)
+	for other in Knowledge.Tech.size():
+		if Knowledge.needs(tech, other) and not towns.knows(t, other):
+			_teach(towns, t, other)
+
+
+## Town `t` no longer knows `tech` (as if it had never learned it, not as a town forgets).
+func _unteach(towns: Towns, t: int, tech: int) -> void:
+	if tech < Knowledge.WORD:
+		towns.known[t] &= ~(1 << tech)
+	else:
+		towns.known_more[t] &= ~Knowledge.bit(tech)
+
+
 ## Phase 8: walls and keeps, kingdoms, tribute demanded, and armies that march, fight,
 ## besiege and take towns, or come to relieve them.
 func _check_states() -> void:
@@ -2095,10 +3734,18 @@ func _check_states() -> void:
 			"walls worsen raiders' odds (%.2f, against %.2f in the open); stone walls and a keep are stronger, less so against siege craft" % [
 			odds_walled, odds_open])
 
-	# Breached walls count for nothing, until mended at half the work.
+	# Breached walls count for nothing, until mended at half the work; stone walls only by
+	# a town that knows masonry.
 	Walls.breach(world, w, Walls.STORM_BREACH, day)
 	towns._count_buildings(world, w)
 	var breached := towns.wall_level(w) == Walls.Level.NONE
+	var wood := towns.wood[w]
+	towns.wood[w] = 0.0  # So it only plans.
+	towns.known[w] &= ~(1 << Knowledge.Tech.MASONRY)
+	towns._plan_building(world, w, day)
+	var unmended := towns._planned[w] != WorldData.Structure.STONE_WALLS and towns.site_town.find(w) < 0
+	towns.known[w] |= 1 << Knowledge.Tech.MASONRY
+	towns.wood[w] = wood
 	towns.stone[w] = 500.0
 	towns.clay[w] = 100.0
 	towns._plan_building(world, w, day)
@@ -2107,8 +3754,8 @@ func _check_states() -> void:
 			towns.site_work[mending], Humans.BUILD_DAYS[WorldData.Structure.STONE_WALLS] * (1.0 - Humans.REPAIR_SHARE))
 	if mends:
 		towns.build(world, w, towns.site_tile[mending], Humans.BUILD_DAYS[WorldData.Structure.STONE_WALLS], day)
-	_check(breached and mends and towns.wall_level(w) == Walls.Level.STONE and not Walls.needs_mending(world, w),
-			"breached walls count for nothing until they're mended, at half the work")
+	_check(breached and unmended and mends and towns.wall_level(w) == Walls.Level.STONE and not Walls.needs_mending(world, w),
+			"breached walls count for nothing until they're mended, at half the work; stone ones by a town that knows masonry")
 	# A walled town keeps a watch on its walls.
 	var watch := Vector2i(Towns.Job.NONE, -1)
 	for d in 400:
@@ -2139,10 +3786,12 @@ func _check_states() -> void:
 	Realms.count_vassals(world)
 	Realms.monthly(world, capital, day)
 	var title := Realms.ruler_title(world, capital)
+	var land := Realms.land(world, capital)
 	_check(near_vassal >= 0 and towns.kingdom_since[capital] == day and title in ["king", "queen"]
-			and _told(world, Chronicle.Kind.KINGDOM, capital, "the Kingdom of " + towns.town_name[capital])
-			and Realms.describe(world, capital).begins_with("Kingdom of " + towns.town_name[capital])
-			and Realms.describe(world, vassals[1]).contains("the Kingdom of " + towns.town_name[capital])
+			and land != towns.town_name[capital]
+			and _told(world, Chronicle.Kind.KINGDOM, capital, "the Kingdom of %s." % land)
+			and Realms.describe(world, capital).begins_with("Kingdom of " + land)
+			and Realms.describe(world, vassals[1]).contains("the Kingdom of " + land)
 			and Leaders.describe(world, capital).contains(title)
 			and Realms.strength(world, capital) > Diplomacy.strength(world, capital),
 			"a chief who knows kingship and rules three vassals is crowned %s, and the realm is a kingdom" % title)
@@ -2312,7 +3961,8 @@ func _check_states() -> void:
 			"an army that knows siege craft brings up rams, which batter down the walls, and leaves them when it goes")
 
 	# Dwellings follow the ages: a town working bronze builds timber houses and rebuilds its
-	# huts as them; once it knows masonry, stone houses, and its temple in stone.
+	# huts as them; once it knows masonry, with a little stone near camp, houses of stone below
+	# and timber above, and its temple in stone; and with stone enough, stone houses.
 	var builder := bands[10]
 	towns.settled[builder] = 2
 	towns.known[builder] |= 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.COPPER | 1 << Knowledge.Tech.BRONZE
@@ -2343,19 +3993,32 @@ func _check_states() -> void:
 	towns._stones[builder] = PackedInt32Array([towns.home[builder]])
 	var temple := towns._building_spot(world, builder, WorldData.Structure.TEMPLE)
 	world.structure[temple] = WorldData.Structure.TEMPLE
-	for tries in 20:
-		var going := towns.site_town.find(builder)
-		if going < 0:
-			towns._plan_building(world, builder, world.day)
-			going = towns.site_town.find(builder)
+	var build_all := func() -> void:
+		for tries in 20:
+			var going := towns.site_town.find(builder)
 			if going < 0:
-				break
-		towns.build(world, builder, towns.site_tile[going], Humans.BUILD_DAYS[towns.site_kind[going]], world.day)
+				towns._plan_building(world, builder, world.day)
+				going = towns.site_town.find(builder)
+				if going < 0:
+					break
+			towns.build(world, builder, towns.site_tile[going], Humans.BUILD_DAYS[towns.site_kind[going]], world.day)
+	build_all.call()
+	var half_stone := towns._count(world, builder, WorldData.Structure.STONE_TIMBER_HOUSE)
+	var half_text := towns.buildings_text(world, builder)
 	_check(world.structure[temple] == WorldData.Structure.STONE_TEMPLE and towns.has_temple(builder)
 			and towns._count(world, builder, WorldData.Structure.HUT) == 0 and towns._count(world, builder,
-			WorldData.Structure.HOUSE) == 0 and towns._count(world, builder, WorldData.Structure.STONE_HOUSE) >= 2
+			WorldData.Structure.HOUSE) == 0 and half_stone >= 2 and towns._count(world, builder,
+			WorldData.Structure.STONE_HOUSE) == 0 and half_text.contains("stone-and-timber house"),
+			"once it knows masonry, with a little stone near camp, it builds houses of stone below and timber above, and a stone temple (%s)" % half_text)
+	var quarries := PackedInt32Array()
+	quarries.resize(Humans.STONE_PLENTY)
+	quarries.fill(towns.home[builder])
+	towns._stones[builder] = quarries
+	build_all.call()
+	_check(towns._count(world, builder, WorldData.Structure.STONE_TIMBER_HOUSE) == 0
+			and towns._count(world, builder, WorldData.Structure.STONE_HOUSE) >= half_stone
 			and towns.buildings_text(world, builder).contains("stone house"),
-			"once it knows masonry, it builds in stone: stone houses, and a stone temple (%s)" % towns.buildings_text(world,
+			"with stone enough near camp, it builds in stone, and rebuilds its stone-and-timber houses as stone houses (%s)" % towns.buildings_text(world,
 			builder))
 
 	# Walls, kingdoms and armies in the field load back exactly, and the bookkeeping holds.
@@ -2560,6 +4223,213 @@ func _check_roads() -> void:
 	_check_walks_alike(world, 30, "people about towns with streets and roads, and travellers,")
 
 
+## Names (Names, Language): a tongue's sound changes come from its seed, never repeat or undo
+## one another, and leave words that can be said; and a word made at a stage is the word made
+## in the first sounds put through each change since. A kingdom takes a land name in its
+## people's tongue, one no other realm has had; a house is named after its founder, as its
+## people name houses. At a change, the people's names for itself and its tongue, its towns
+## (unless another town has the new name), its standing realms and its houses change with it,
+## and the annals tell of it; nothing of other peoples' changes, nor fallen realms, nor a
+## town's favoured trade; and those born after are named as the tongue is now. A people's
+## tongue changes sooner the more its ways move. The tongues, the houses' peoples and the
+## names load back exactly; and a save from before names has tongues as they first were, and
+## houses of the old kind.
+func _check_names() -> void:
+	var a := Language.new(4242)
+	var b := Language.new(4242)
+	var same := true
+	var fresh := true
+	var changes: Array = []
+	for k in 30:
+		var sound := a.change(k)
+		same = same and sound == b.change(k)
+		if sound[1] != sound[2]:  # Not a change that changes nothing (when none is left to make).
+			for done: Array in changes:
+				fresh = fresh and done != sound and not (not String(sound[1]).is_empty() and not String(sound[2]).is_empty()
+						and done[1] == sound[2] and done[2] == sound[1])
+			changes.append(sound)
+	var lasting := PackedStringArray()
+	for k in 20:
+		lasting.append(a.place_name(k * 13 + 5))
+	var first_words := lasting.duplicate()
+	var stages_agree := true
+	var sayable := true
+	for stage in 30:
+		for k in lasting.size():
+			lasting[k] = Language.changed(lasting[k], a.change(stage))
+		a.set_stage(stage + 1)
+		for k in lasting.size():
+			var word := lasting[k]
+			stages_agree = stages_agree and a.place_name(k * 13 + 5) == word
+			sayable = sayable and word.length() >= Language.MIN_LETTERS and word[0] == word[0].to_upper() \
+					and Language._syllables(Language._sounds(word)) > 0
+	b.set_stage(30)
+	_check(same and fresh and changes.size() >= 2 and stages_agree and sayable and a.people_name == b.people_name
+			and a.tongue_name == b.tongue_name and a.person_name(77) == b.person_name(77)
+			and a.person_name(77) == Language.new(4242).evolve(Language.new(4242).person_name(77), 0, 30),
+			"a tongue's sound changes come from its seed, never repeat or undo one another, and leave words that can be said; a word made now is the first word put through each change (%s, then %s: %s became %s)"
+			% [Language.describe(changes[0]), Language.describe(changes[1]), first_words[0], lasting[0]])
+
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var cultures := world.cultures
+	var history := world.history
+	var people := world.people
+	var day := world.day
+	var bands := _live_bands(world)
+	var t := bands[0]
+	var p := towns.culture[t]
+	var kin := -1  # Another town of the same people, and one of another people.
+	var other := -1
+	for o in bands:
+		if o != t and towns.culture[o] == p and kin < 0:
+			kin = o
+		elif towns.culture[o] != p and other < 0:
+			other = o
+	var language := cultures.language(p)
+
+	# A kingdom takes a land name in its people's tongue; another of the same people, one no
+	# realm has had.
+	towns.kingdom_since[t] = day
+	var r := history.begin(world, t, day)
+	history.proclaimed(world, t, day)
+	var land := history.realm_name[r]
+	towns.kingdom_since[kin] = day
+	var r2 := history.begin(world, kin, day)
+	history.proclaimed(world, kin, day)
+	_check(kin >= 0 and other >= 0 and land in [language.people_land(), language.town_land(towns.town_name[t])]
+			and history.realm_name[r2] != land and history.realm_name[r2] != towns.town_name[kin]
+			and history.name_of(r) == "the Kingdom of " + land and Realms.realm_name(world, t) == history.name_of(r),
+			"a kingdom takes a land name in its people's tongue (%s), and another kingdom of theirs one no realm has had (%s)"
+			% [history.name_of(r), history.name_of(r2)])
+	towns.kingdom_since[kin] = -1
+	history.fall(world, kin, day, "broke apart")
+
+	# A house is named after its founder, as its people name houses.
+	var founder := -1
+	for i in people.members(t):
+		if not people.is_child(i, day) and people.house[i] < 0:
+			founder = i
+			break
+	var h := Leaders._found_house(world, t, founder) if founder >= 0 else -1
+	var word := language.house_word(people.names[founder]) if founder >= 0 else ""
+	var called := ("the house of " + word) if language.houses_of() else ("the " + Names.plural(word))
+	_check(h >= 0 and world.houses[h] == word and world.house_culture.size() == world.houses.size()
+			and world.house_culture[h] == p and Leaders.house_name(world, h) == called
+			and (word == people.names[founder]) == language.houses_of(),
+			"a house is named after its founder, %s, as their people name houses: %s" % [people.names[founder], called])
+
+	# At each change, the people's names, its towns, its standing realm and its houses change
+	# with its tongue, and the annals tell of it; nothing else does.
+	var favoured := Artisans.favoured(towns, t)
+	var renamed := 0
+	var shifted := true
+	var told := true
+	var example := ""
+	for n in 8:
+		var stage := cultures.stages[p]
+		var sound := cultures.language(p).change(stage)
+		var was_towns := towns.town_name.duplicate()
+		var was_houses := world.houses.duplicate()
+		var was_realms := history.realm_name.duplicate()
+		var was_people := cultures.people_name(p)
+		var was_tongue := cultures.tongue_name(p)
+		var was_other := cultures.people_name(towns.culture[other])
+		var entries := world.annals.size()
+		Names.shift(world, p, day)
+		var any := false
+		for o in towns.culture.size():
+			if towns.culture[o] < 0:
+				continue
+			var now := Language.changed(was_towns[o], sound)
+			if towns.culture[o] != p:
+				shifted = shifted and towns.town_name[o] == was_towns[o]
+			elif towns.town_name[o] == now and now != was_towns[o]:
+				any = true
+				renamed += 1
+				if example.is_empty():
+					example = "%s became %s" % [was_towns[o], now]
+			else:
+				shifted = shifted and towns.town_name[o] == was_towns[o] and (now == was_towns[o] or now in was_towns
+						or now in towns.town_name)
+		for k in world.houses.size():
+			shifted = shifted and world.houses[k] == (Language.changed(was_houses[k], sound) if world.house_culture[k] == p
+					else was_houses[k])
+		shifted = shifted and history.realm_name[r] == Language.changed(was_realms[r], sound)
+		shifted = shifted and history.realm_name[r2] == was_realms[r2]
+		shifted = shifted and cultures.stages[p] == stage + 1
+		shifted = shifted and cultures.people_name(p) == Language.changed(was_people, sound)
+		shifted = shifted and cultures.tongue_name(p) == Language.changed(was_tongue, sound)
+		shifted = shifted and cultures.people_name(towns.culture[other]) == was_other
+		any = any or cultures.people_name(p) != was_people or cultures.tongue_name(p) != was_tongue \
+				or history.realm_name[r] != was_realms[r] or world.houses[h] != was_houses[h]  # It rules a town.
+		var tells := world.annals.size() > entries
+		told = told and tells == any and (not tells or (world.annals.size() == entries + 1
+				and world.annals.kinds[entries] == Chronicle.Kind.TONGUE
+				and world.annals.texts[entries].begins_with("The tongue of the %s changed, as %s: " % [was_people,
+						Language.describe(sound)])))
+	var stage_now := cultures.stages[p]
+	var first := Language.new(cultures.seeds[p])
+	var newborn := people.names[people.add(world, t, towns.home[t], day, true, 9400)]
+	_check(shifted and told and renamed > 0 and stage_now == 8 and Artisans.favoured(towns, t) == favoured
+			and newborn == first.evolve(first.person_name(9400), 0, stage_now)
+			and Names.describe(world, p) == "Tongue: %s (8 sound changes since the world began)" % cultures.tongue_name(p),
+			"at a change, the people's names, their towns, standing realms and houses change with their tongue, and the annals tell of it; other peoples' names, fallen realms and favoured trades don't; the newborn are named as the tongue is now (%d towns renamed: %s; the %s speak %s)"
+			% [renamed, example, cultures.people_name(p), cultures.tongue_name(p)])
+
+	# A people whose ways moved changes its tongue sooner than one whose ways stood still.
+	var q := towns.culture[other]
+	var moved := PackedFloat32Array()
+	moved.resize(cultures.count())
+	moved.fill(0.0)
+	moved[p] = 0.1
+	var counts := PackedInt32Array()
+	counts.resize(cultures.count())
+	counts.fill(0)
+	counts[p] = 1
+	counts[q] = 1
+	cultures.change[p] = 0.99 - Names.CHANGE_BASE
+	cultures.change[q] = 0.99 - Names.CHANGE_BASE
+	var stage_q := cultures.stages[q]
+	Names.yearly(world, moved, counts, day)
+	_check(cultures.stages[p] == stage_now + 1 and cultures.stages[q] == stage_q
+			and is_equal_approx(cultures.change[q], 0.99) and cultures.change[p] < 0.1,
+			"a people whose ways moved changes its tongue sooner than one whose ways stood still")
+
+	world.name = "Names"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	var older_ok := false
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 25
+		parts[3].erase("tongues")
+		parts[3].erase("house_culture")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-25"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-25")
+		if older != null:
+			older_ok = older.house_culture.size() == older.houses.size() and older.cultures.stages.size() == cultures.count()
+			for k in older.houses.size():
+				older_ok = older_ok and older.house_culture[k] == -1 \
+						and Names.house_name(older, k) == "the house of " + older.houses[k]
+			for k in cultures.count():
+				older_ok = older_ok and older.cultures.stages[k] == 0 \
+						and older.cultures.people_name(k) == Language.new(cultures.seeds[k]).people_name
+		WorldSaves.delete("version-25")
+		WorldSaves.delete(world.save_id)
+	_check(back != null and back.cultures.stages == cultures.stages and back.cultures.change == cultures.change
+			and back.house_culture == world.house_culture and back.houses == world.houses
+			and back.towns.town_name == towns.town_name and back.history.realm_name == history.realm_name
+			and back.cultures.people_name(p) == cultures.people_name(p) and older_ok,
+			"tongues, houses' peoples and names load back exactly; a save from before names has tongues as they first were, and houses named the old way")
+
+
 ## The native core (Native), where it's built, does what the GDScript does: the same rolls,
 ## the same paths.
 func _check_native() -> void:
@@ -2761,6 +4631,7 @@ func _check_leisure() -> void:
 	towns.site_town.append(v)
 	towns.site_kind.append(WorldData.Structure.INN)
 	towns.site_work.append(0.0)
+	towns.site_repair.append(0)
 	towns._finish_building(world, k, day)
 	_check(towns.inns_wanted(v) == 1 and by_street and world.structure[spot] == WorldData.Structure.INN
 			and towns.inn_count(v) == 1 and towns.lodging(v, false) == spot and towns.lodging(v, true) == home
@@ -2992,19 +4863,24 @@ func _check_forestry() -> void:
 ## first town into an era, and of most of the world's people living in it; and wars of
 ## ambition are their rulers' to make, by temperament, from the first chiefs.
 func _check_eras() -> void:
-	var classical := 0
+	var classical := 0  # The Classical era's hallmarks, all below Knowledge.WORD;
 	for tech: int in Eras.HALLMARKS[Eras.Era.CLASSICAL]:
 		classical |= 1 << tech
-	var medieval := 0
+	var medieval := 0  # the Medieval's below it,
+	var medieval_more := 0  # and the rest.
 	for tech: int in Eras.HALLMARKS[Eras.Era.MEDIEVAL]:
-		medieval |= 1 << tech
+		if tech < Knowledge.WORD:
+			medieval |= 1 << tech
+		else:
+			medieval_more |= Knowledge.bit(tech)
 	var one := 1 << Eras.HALLMARKS[Eras.Era.CLASSICAL][0]
 	var two := one | 1 << Eras.HALLMARKS[Eras.Era.CLASSICAL][1]
+	var turning := 1 << Eras.HALLMARKS[Eras.Era.MEDIEVAL][0] | 1 << Eras.HALLMARKS[Eras.Era.MEDIEVAL][1]
 	var names := PackedStringArray([Eras.describe(Eras.score(0)), Eras.describe(Eras.score(one)),
 			Eras.describe(Eras.score(two)), Eras.describe(Eras.score(classical)),
-			Eras.describe(Eras.score(classical | 1 << Eras.HALLMARKS[Eras.Era.MEDIEVAL][0])),
-			Eras.describe(Eras.score(classical | medieval))])
-	_check(Eras.score(0) == 0.0 and Eras.score(classical) == 1.0 and Eras.score(classical | medieval) == 2.0
+			Eras.describe(Eras.score(classical | turning)), Eras.describe(Eras.score(classical | medieval, medieval_more))])
+	_check(Eras.score(0) == 0.0 and Eras.score(classical) == 1.0 and Eras.score(classical | medieval, medieval_more) == 2.0
+			and medieval_more != 0 and Eras.score(classical | medieval) < 2.0
 			and names[0] == "Ancient era" and names[1] == "Ancient era, turning Classical"
 			and names[2] == "Ancient era, turning Classical" and names[3] == "Classical era"
 			and names[4] == "Classical era, turning Medieval" and names[5] == "Medieval era",
@@ -3050,6 +4926,7 @@ func _check_eras() -> void:
 		var a := _live_bands(world)[0]
 		var b := _nearest_band(world, a, PackedInt32Array([a]))
 		towns.known[a] |= 1 << Knowledge.Tech.COUNCILS | (0 if ruler == "council" else 1 << Knowledge.Tech.CHIEFDOMS)
+		_plain_ways(world, a)
 		_add_men(world, a, 30, 4000)
 		world.relations.meet(a, b, world.day)
 		var temper := Leaders.Temper.CAUTIOUS if ruler == "cautious" else Leaders.Temper.BOLD
@@ -3215,7 +5092,7 @@ func _check_fuel() -> void:
 			spots.append(i)
 	var warmth := []
 	for kinds: Array in [[], [WorldData.Structure.HUT], [WorldData.Structure.STONE_HOUSE],
-			[WorldData.Structure.HUT, WorldData.Structure.HOUSE]]:
+			[WorldData.Structure.STONE_TIMBER_HOUSE], [WorldData.Structure.HUT, WorldData.Structure.HOUSE]]:
 		for k in spots.size():
 			world.structure[spots[k]] = WorldData.Structure.NONE if kinds.is_empty() or k >= needed \
 					else kinds[k % kinds.size()]
@@ -3224,8 +5101,10 @@ func _check_fuel() -> void:
 	var mixed := (ceili(needed / 2.0) * Humans.HUT_FUEL + floori(needed / 2.0) * Humans.HOUSE_FUEL) / needed
 	_check(towns.hearths(t) == ceili(towns.size[t] / float(Humans.HOUSEHOLD)) and spots.size() >= needed
 			and warmth[0] == 1.0 and is_equal_approx(warmth[1], Humans.HUT_FUEL)
-			and is_equal_approx(warmth[2], Humans.STONE_HOUSE_FUEL) and is_equal_approx(warmth[3], mixed),
-			"a town keeps a hearth for every %d people, and huts, houses and stone houses keep the warmth in (%s)" % [
+			and is_equal_approx(warmth[2], Humans.STONE_HOUSE_FUEL) and is_equal_approx(warmth[4], mixed)
+			and is_equal_approx(warmth[3], Humans.STONE_TIMBER_HOUSE_FUEL)
+			and Humans.STONE_HOUSE_FUEL < Humans.STONE_TIMBER_HOUSE_FUEL and Humans.STONE_TIMBER_HOUSE_FUEL < Humans.HOUSE_FUEL,
+			"a town keeps a hearth for every %d people, and huts, houses, stone-and-timber and stone houses keep the warmth in (%s)" % [
 			Humans.HOUSEHOLD, ", ".join(warmth.map(func(w: float) -> String: return "%.2f" % w))])
 
 	# Brushwood and dung: more of a band's fuel where trees are scarce, and a village's straw
@@ -3393,7 +5272,7 @@ func _check_fuel() -> void:
 	var burnt := towns.fuel_today(world, t, true)
 	towns.start_day(world, winter_day)
 	var warm := is_equal_approx(10.0 - towns.charcoal[t], burnt / Humans.CHARCOAL_HEAT) and not towns.out_of_fuel(t)
-	towns._deadwood[t] = Humans.RICH_WOODS * towns.winter_wood(t)
+	towns._deadwood[t] = Humans.RICH_WOODS * towns.winter_wood(t) + 0.01  # (Kept in single precision.)
 	towns.charcoal[t] = towns.charcoal_wanted(t)
 	_check(gone and warm and towns.charcoal_wanted(t) == 2.0 * Humans.CHARCOAL_STORE
 			and Diplomacy.spare(world, t, Diplomacy.Goods.CHARCOAL) > 0.0,
@@ -3948,22 +5827,869 @@ func _check_building_styles() -> void:
 		for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
 			if world.structure[i] == WorldData.Structure.TENT and towns.builder_of(world, i) == t:
 				tents += 1
-				right = right and looks[i] == look
+				right = right and looks[i * 2] == look and looks[i * 2 + 1] == WorldData.Structure.NONE
 	_check(regions == [BuildingStyles.Region.GRASSLAND, BuildingStyles.Region.DESERT, BuildingStyles.Region.ALPINE]
 			and tents > 0 and right and BuildingStyles.describe(BuildingStyles.Region.ALPINE * Cultures.STYLES + 1)
-			== "turf and tar, alpine",
+			== "longhouses of turf and tar, alpine",
 			"a town builds for its region (grassland, desert among sand, alpine among mountains) in its people's style: its %d tents drawn so" % tents)
 
 	# The building sheets: one for each region, labelled by it, a row for each styled building
-	# and two columns for each people's style.
+	# and, for each state (standing, burned, ruined, flooded), two columns for each people's
+	# style; every cell has something drawn in it.
 	var sheets_ok := true
+	var empty := 0
 	for region in BuildingStyles.Region.size():
 		var sheet := Image.load_from_file(ProjectSettings.globalize_path(BuildingStyles.SHEETS[region]))
 		sheets_ok = sheets_ok and sheet != null and BuildingStyles.SHEETS[region].ends_with(
-				BuildingStyles.REGION_NAMES[region] + ".png") and sheet.get_width() == 16 * Cultures.STYLES * BuildingStyles.VARIANTS \
-				and sheet.get_height() == 24 * BuildingStyles.KINDS.size()
-	_check(sheets_ok and BuildingStyles.KIND_LABELS.size() == BuildingStyles.KINDS.size(),
-			"each region's buildings are drawn on a sheet of its own (art/buildings/<region>.png), a row for each kind and two columns for each people's style")
+				BuildingStyles.REGION_NAMES[region] + ".png") and sheet.get_width() \
+				== 16 * BuildingStyles.STATE_COLUMNS * BuildingStyles.State.size() and sheet.get_height() == 24 * BuildingStyles.KINDS.size()
+		if not sheets_ok:
+			break
+		for row in BuildingStyles.KINDS.size():
+			for column in BuildingStyles.STATE_COLUMNS * BuildingStyles.State.size():
+				if sheet.get_region(Rect2i(column * 16, row * 24, 16, 24)).is_invisible():
+					empty += 1
+	_check(sheets_ok and empty == 0 and BuildingStyles.KIND_LABELS.size() == BuildingStyles.KINDS.size()
+			and BuildingStyles.STATE_LABELS.size() == BuildingStyles.State.size()
+			and BuildingStyles.NAMES.all(func(names: Array) -> bool: return names.size() == BuildingStyles.KINDS.size()),
+			"each region's buildings are drawn on a sheet of its own (art/buildings/<region>.png), a row for each kind and, standing, burned, ruined and flooded, two columns for each people's style (%d cells empty)" % empty)
+
+	# A burned or flooded building is drawn as what it was, in its builders' look, and so is a
+	# ruin, even once they're gone; the map's looks texture carries what stood there.
+	var t := _live_bands(world)[0]
+	var spot := Towns._around(world, towns.home[t])[0]
+	var built_look := BuildingStyles.look_of_town(world, t)
+	world.structure[spot] = WorldData.Structure.STONE_TIMBER_HOUSE
+	var standing_text := BuildingStyles.describe_tile(world, spot)
+	BuildingStyles.remember(world, spot, WorldData.Structure.STONE_TIMBER_HOUSE, built_look, true)
+	world.structure[spot] = Towns.DAMAGED[WorldData.Structure.STONE_TIMBER_HOUSE]
+	var flood_look := BuildingStyles.drawn_as(world, spot)
+	var flood_text := BuildingStyles.describe_tile(world, spot)
+	var texture := TerrainLayer.build_styles(world).get_data()
+	var textured := texture[spot * 2] == built_look and texture[spot * 2 + 1] == WorldData.Structure.STONE_TIMBER_HOUSE + BuildingStyles.FLOODED
+	world.structure[spot] = WorldData.Structure.RUIN
+	var ruin_look := BuildingStyles.drawn_as(world, spot)
+	var ruin_text := BuildingStyles.describe_tile(world, spot)
+	var saved_remains := {"tiles": PackedInt32Array(world.remains.keys()), "values": PackedInt32Array(world.remains.values())}
+	var valid := WorldSaves._valid_remains(saved_remains, world.terrain.size())
+	BuildingStyles.forget(world, spot)
+	world.structure[spot] = WorldData.Structure.NONE
+	_check(standing_text.contains("stone-and-timber") and flood_look == Vector2i(built_look, WorldData.Structure.STONE_TIMBER_HOUSE + BuildingStyles.FLOODED)
+			and flood_text.begins_with("a flood-damaged ") and textured
+			and ruin_look == Vector2i(built_look, WorldData.Structure.STONE_TIMBER_HOUSE) and ruin_text.begins_with("the ruin of ")
+			and valid and not world.remains.has(spot),
+			"a damaged or ruined building is drawn and described as what stood there, in its builders' look (%s; %s; %s)" % [
+			standing_text, flood_text, ruin_text])
+
+
+## Dwellings by what they're built of (Phase 10): huts, timber houses, houses of stone and
+## timber, and stone houses catch fire, from hearths, neighbours and raiders' torches, less
+## and less readily, more in a drought; hard winters and dry summers set more fires; floods
+## harm them less and less; repairs cost by what stood there, less after a flood; stone ruins
+## outlast timber ones.
+func _check_dwelling_materials() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	var spots := Towns._around(world, towns.home[t])
+	var kinds: Array[int] = [WorldData.Structure.HUT, WorldData.Structure.HOUSE, WorldData.Structure.STONE_TIMBER_HOUSE,
+			WorldData.Structure.STONE_HOUSE]
+	world.day = 4 * WorldData.DAYS_PER_MONTH  # Summer.
+	_set_weather(world, -1, 0, 0.0)
+	var catching := []
+	for k in kinds.size():
+		world.structure[spots[k]] = kinds[k]
+		catching.append(Towns.catches(world, spots[k]))
+	var in_order := true
+	for k in range(1, kinds.size()):
+		in_order = in_order and catching[k] < catching[k - 1] \
+				and Humans.FLOOD_HARMS[kinds[k]] < Humans.FLOOD_HARMS[kinds[k - 1]] \
+				and Humans.REPAIR_SHARES[kinds[k]] <= Humans.REPAIR_SHARES[kinds[k - 1]]
+	_set_weather(world, Weather.Kind.DROUGHT, towns.home[t], 1.0)
+	var dry_stone := Towns.catches(world, spots[3])
+	_check(in_order and catching[0] == 1.0 and Towns.catches(world, spots[0]) == 1.0
+			and is_equal_approx(dry_stone, catching[3] * (1.0 + Humans.DROUGHT_FIRE))
+			and Towns.catches(world, towns.home[t]) == 0.0,
+			"huts, timber houses, stone-and-timber and stone houses catch fire less and less readily (%s), and more in a drought (stone %.2f)" % [
+			", ".join(catching.map(func(c: float) -> String: return "%.2f" % c)), dry_stone])
+
+	# The weather fans the fires: a hard winter's hearths set more alight, and a drought's
+	# summer cooking fires some; an ordinary summer none.
+	for k in kinds.size():
+		world.structure[spots[k]] = WorldData.Structure.HUT
+	towns._count_buildings(world, t)
+	var dry_summer := towns.fires_this_month(world, t)
+	_set_weather(world, -1, 0, 0.0)
+	var summer := towns.fires_this_month(world, t)
+	world.day = 10 * WorldData.DAYS_PER_MONTH  # Winter.
+	_set_weather(world, -1, 0, 0.0)
+	var winter := towns.fires_this_month(world, t)
+	_set_weather(world, Weather.Kind.HARD_WINTER, towns.home[t], 1.0)
+	var hard := towns.fires_this_month(world, t)
+	_check(summer == 0.0 and is_equal_approx(dry_summer, towns.fire_chance(t) * Humans.SUMMER_FIRES)
+			and is_equal_approx(winter, towns.fire_chance(t))
+			and is_equal_approx(hard, towns.fire_chance(t) * (1.0 + Humans.WINTER_FIRES)),
+			"hearths set fires in winter (%.3f a month), more in a hard one (%.3f), and a drought's summer cooking fires some (%.3f)" % [
+			winter, hard, dry_summer])
+
+	# Raiders' torches find what burns: a hut more often than a stone house beside it.
+	_set_weather(world, -1, 0, 0.0)
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if Towns.DAMAGED.has(world.structure[i]) or Towns.REPAIRED.has(world.structure[i]):
+			world.structure[i] = WorldData.Structure.NONE
+	var huts_burned := 0
+	for day in 200:
+		for k in 2:
+			world.structure[spots[k]] = [WorldData.Structure.HUT, WorldData.Structure.STONE_HOUSE][k]
+			BuildingStyles.forget(world, spots[k])
+		towns.damage_camp(world, t, world.day + day)
+		if world.structure[spots[0]] == WorldData.Structure.DAMAGED_HUT:
+			huts_burned += 1
+	for k in 2:
+		world.structure[spots[k]] = WorldData.Structure.NONE
+		BuildingStyles.forget(world, spots[k])
+	towns._count_buildings(world, t)
+	var expected := 200.0 / (1.0 + Humans.FIRE_CATCHES[WorldData.Structure.STONE_HOUSE])
+	_check(absf(huts_burned - expected) < 25.0,
+			"raiders burn a hut beside a stone house %d times in 200 (about %d)" % [huts_burned, roundi(expected)])
+
+	# Repairs cost by what stood there: a stone house's walls stand through a fire, less still
+	# to mend after a flood; a dwelling rebuilt better than it was is built anew; a town that's
+	# forgotten masonry still roofs a burned stone house again.
+	var spot := spots[0]
+	world.structure[spot] = WorldData.Structure.STONE_HOUSE
+	BuildingStyles.remember(world, spot, WorldData.Structure.STONE_HOUSE, BuildingStyles.look_of_town(world, t))
+	world.structure[spot] = WorldData.Structure.DAMAGED_HUT
+	var burned_share := Towns.repair_share(world, spot, WorldData.Structure.STONE_HOUSE)
+	var as_before := towns._repair_kind(world, t, spot)
+	BuildingStyles.remember(world, spot, WorldData.Structure.STONE_HOUSE, BuildingStyles.look_of_town(world, t), true)
+	var flood_share := Towns.repair_share(world, spot, WorldData.Structure.STONE_HOUSE)
+	BuildingStyles.remember(world, spot, WorldData.Structure.HUT, BuildingStyles.look_of_town(world, t))
+	var anew := Towns.repair_share(world, spot, WorldData.Structure.STONE_HOUSE)
+	BuildingStyles.forget(world, spot)
+	var unknown := Towns.repair_share(world, spot, WorldData.Structure.HUT)
+	world.structure[spot] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	_check(is_equal_approx(burned_share, Humans.REPAIR_SHARES[WorldData.Structure.STONE_HOUSE])
+			and burned_share < Humans.REPAIR_SHARE
+			and is_equal_approx(flood_share, burned_share * Humans.FLOOD_REPAIR) and anew == 1.0
+			and unknown == Humans.REPAIR_SHARE and as_before == WorldData.Structure.STONE_HOUSE
+			and towns._dwelling(t) != WorldData.Structure.STONE_HOUSE,
+			"a burned stone house takes %d%% of building it to mend (%d%% after a flood), and is mended in stone even by a town that builds in timber" % [
+			roundi(100.0 * burned_share), roundi(100.0 * flood_share)])
+
+	# Floods harm a dwelling by what it's built of: year after year, the huts on a river's
+	# bank by a camp are damaged more often than the stone houses beside them.
+	var valley := _river_valley()
+	var band := valley.towns._new_town(valley, valley.cultures.add(3), valley.index_of(Vector2i(18, 12)), 0, -1, 1)
+	var bank := PackedInt32Array()
+	for i in valley.wildlife.floodplain:
+		if valley.towns.camp_near(valley, i) == band and i != valley.towns.home[band]:
+			bank.append(i)
+	_set_weather(valley, Weather.Kind.WET, valley.index_of(Vector2i(20, 12)), 1.0)
+	var by_kind := [0, 0]
+	var tried := [0, 0]
+	var as_flooded := true
+	for year in 12:
+		var flood_day := year * WorldData.DAYS_PER_YEAR + Weather.FLOOD_DAY
+		for k in bank.size():
+			valley.structure[bank[k]] = WorldData.Structure.HUT if k % 2 == 0 else WorldData.Structure.STONE_HOUSE
+			BuildingStyles.forget(valley, bank[k])
+		for rise in Weather.FLOOD_RISE:
+			valley.weather._flood_share(valley, rise, flood_day, true)
+		for k in bank.size():
+			tried[k % 2] += 1
+			if valley.structure[bank[k]] == WorldData.Structure.DAMAGED_HUT:
+				by_kind[k % 2] += 1
+				as_flooded = as_flooded and BuildingStyles.flooded(valley, bank[k])
+	_check(tried[1] > 0 and as_flooded and by_kind[0] == tried[0]
+			and float(by_kind[1]) / tried[1] < 2.0 * Humans.FLOOD_HARMS[WorldData.Structure.STONE_HOUSE] + 0.1,
+			"floods damage %d of %d huts on a river's bank but %d of %d stone houses, each remembered as flooded" % [
+			by_kind[0], tried[0], by_kind[1], tried[1]])
+
+	# Ruins of stone outlast ruins of timber.
+	var problems := WorldChecks.problems(world)
+	_check(WorldSimulation.RUIN_LASTS[WorldData.Structure.STONE_HOUSE] > WorldSimulation.RUIN_LASTS[WorldData.Structure.STONE_TIMBER_HOUSE]
+			and WorldSimulation.RUIN_LASTS[WorldData.Structure.STONE_TIMBER_HOUSE] > WorldSimulation.RUIN_LASTS[WorldData.Structure.HOUSE]
+			and WorldSimulation.RUIN_LASTS[WorldData.Structure.HOUSE] > WorldSimulation.RUIN_LASTS[WorldData.Structure.HUT]
+			and problems.is_empty(),
+			"the ruins of stone houses outlast those of timber ones, and the world's bookkeeping holds%s" % (
+			"" if problems.is_empty() else ": " + "; ".join(problems)))
+
+
+## Choosing what to build (Phase 10, part 2): a town weighs what it wants by how short of it
+## it is and by its leanings. Shelter comes first while most of its people are in tents; once
+## most are housed, barns and the like come before the last dwellings; a devout people sees
+## to its faith first, a worldly one doesn't.
+func _check_building_choice() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	towns.settled[t] = 2
+	towns.known[t] |= 1 << Knowledge.Tech.HUTS | 1 << Knowledge.Tech.BARNS | 1 << Knowledge.Tech.PRIESTS
+	towns.at_war[t] = 0
+	towns.unrest[t] = 0.0
+	var fields := PackedInt32Array()
+	fields.resize(Humans.BARN_FIELDS)
+	fields.fill(towns.home[t])
+	towns._fields[t] = fields
+	_plain_ways(world, t)
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if Towns._is_dwelling(world.structure[i]):
+			world.structure[i] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	var needed := towns._shelters_needed(t)
+	var first := towns.choose_building(world, t)
+	var huts := PackedInt32Array()
+	while towns._huts[t] < ceili(needed * 0.7):
+		var spot := towns._building_spot(world, t, WorldData.Structure.HUT)
+		if spot < 0:
+			break
+		world.structure[spot] = WorldData.Structure.HUT
+		huts.append(spot)
+		towns._count_buildings(world, t)
+	var mostly_housed := towns.choose_building(world, t)
+	var sacred := towns._sacred_building(world, t)
+	var by_ways := []
+	for devout in [0.8, -0.8]:
+		world.cultures.set_born(towns.culture[t], PackedFloat32Array([0.0, 0.0, devout, 0.0, 0.0, 0.0]))
+		by_ways.append(towns.choose_building(world, t).x)
+	_plain_ways(world, t)
+	for spot in huts:
+		world.structure[spot] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	var kinds: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var labels := []
+	for k in kinds.size():
+		labels.append("%s %.2f" % [WorldData.Structure.keys()[absi(kinds[k])], scores[k]])
+	_check(first.x == WorldData.Structure.HUT and first.y >= 0 and needed > 1 and huts.size() > 0
+			and mostly_housed.x != WorldData.Structure.HUT and mostly_housed.y >= 0
+			and sacred != WorldData.Structure.NONE and by_ways[0] == sacred and by_ways[1] != sacred,
+			"a town weighs what to build: shelter while most are in tents, then a %s before its last huts; a devout people its %s first, a worldly one a %s (%s)" % [
+			WorldData.Structure.keys()[mostly_housed.x].to_lower(), WorldData.Structure.keys()[sacred].to_lower(),
+			WorldData.Structure.keys()[by_ways[1]].to_lower(), ", ".join(labels)])
+
+
+## Artisans (Phase 10, part 3): each trade has its workshop, names, goods, leaning and costs; a
+## village takes up a trade its land offers, more readily the more it offers, and builds its
+## workshop by the street; the workshop takes on a shift a day, which turns its materials into
+## goods, and sends for more when they run low; goods wear out, and in plenty cheer the town,
+## keep the winter cough away and lend its rule prestige; neighbouring towns favour different
+## trades; a workshop burns and is repaired as it was; toolmakers work at the workshop of
+## their tool's trade; and goods survive a save, older saves having none.
+func _check_artisans() -> void:
+	var n := Artisans.Trade.size()
+	var structures := WorldData.Structure.size()
+	var tables := Artisans.WORKSHOPS.size() == n and Artisans.NAMES.size() == n and Artisans.PLURALS.size() == n \
+			and Artisans.GOODS.size() == n and Artisans.WORK.size() == n and Artisans.USES.size() == n \
+			and Artisans.USED.size() == n and Artisans.TOOL_TRADES.size() == Items.Kind.size() \
+			and Leanings.Choice.TAKE_UP_POTTERY + n - 1 == Leanings.Choice.TAKE_UP_SMOKING \
+			and Leanings.WEIGHTS.size() == Leanings.Choice.size() * Leanings.COUNT \
+			and Humans.BUILD_WOOD.size() == structures and Humans.BUILD_STONE.size() == structures \
+			and Humans.BUILD_CLAY.size() == structures and Humans.BUILD_DAYS.size() == structures \
+			and WorldData.SOLID.size() == structures and WorldData.INDOORS.size() == structures \
+			and Artisans.trade_of(WorldData.Structure.INN) < 0 and Artisans.trade_of(structures) < 0
+	for trade in n:
+		var shop: int = Artisans.WORKSHOPS[trade]
+		tables = tables and shop == WorldData.Structure.POTTERY + trade and Artisans.trade_of(shop) == trade \
+				and BuildingStyles.kind_of(shop) >= 0 and Towns.BUILDING_NAMES.has(shop) and Towns.DAMAGED.has(shop) \
+				and Humans.FIRE_CATCHES.has(shop) and Humans.FLOOD_HARMS.has(shop) and Humans.BUILD_DAYS[shop] > 0.0 \
+				and WorldData.SOLID[shop] == 1
+	_check(tables, "each of the %d trades has its workshop, its names, its goods, its leaning and its costs" % n)
+
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var bands := _live_bands(world)
+	var t := bands[0]
+	var day := world.day
+	_plain_ways(world, t)
+	towns.settled[t] = 2
+	towns.known[t] = Knowledge.MIDDLE_STONE_AGE | 1 << Knowledge.Tech.POTTERY
+	towns.size[t] = 60
+	towns.food[t] = 100.0 * towns.size[t]
+	towns.clay[t] = 50.0
+	towns._shore[t] = PackedInt32Array()
+	towns._fields[t] = PackedInt32Array()
+	var clays := PackedInt32Array()
+	clays.resize(int(Artisans.PLENTY_CLAYS))
+	clays.fill(towns.home[t])
+	towns._clays[t] = clays
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if Artisans.trade_of(world.structure[i]) >= 0:
+			world.structure[i] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	var lean := Leanings.vector(world, t)
+	var plenty := Artisans.weigh(world, t, Artisans.Trade.POTTER, lean)
+	towns._clays[t] = PackedInt32Array([towns.home[t]])
+	var little := Artisans.weigh(world, t, Artisans.Trade.POTTER, lean)
+	towns._clays[t] = clays
+	var best := Artisans.best_trade(world, t, lean)
+	var kinds: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var spot := towns._building_spot(world, t, WorldData.Structure.POTTERY)
+	_check(Artisans.shops_wanted(towns, t) == 1 and best == Artisans.Trade.POTTER
+			and kinds.has(WorldData.Structure.POTTERY) and is_equal_approx(plenty / little, 1.5 / (0.5 + 1.0 / Artisans.PLENTY_CLAYS))
+			and spot >= 0 and Artisans.shops_wanted(towns, bands[1]) == 0,
+			"a village of %d by clay pits takes up pottery (%.2f, against %.2f with a pit), and has a spot for its workshop"
+			% [towns.size[t], plenty, little])
+
+	world.structure[spot] = WorldData.Structure.POTTERY
+	towns._count_buildings(world, t)
+	var first := towns._shop_takes_on(world, t, day)
+	var second := towns._shop_takes_on(world, t, day)
+	var next_day := towns._shop_takes_on(world, t, day + 1)
+	var clay_before := towns.clay[t]
+	Artisans.work(world, t, spot, day)
+	var made := towns.goods[t * n + Artisans.Trade.POTTER]
+	var used := clay_before - towns.clay[t]
+	towns.clay[t] = 0.0
+	var without := towns._shop_takes_on(world, t, day + 2)
+	var fetch := towns._workshop_short_of(world, t)
+	_check(towns.workshop(t, Artisans.Trade.POTTER) == spot and towns.workshop_count(t) == 1 and first == spot
+			and second < 0 and next_day == spot and is_equal_approx(made, 1.0)
+			and is_equal_approx(used, Artisans.USED[Artisans.Trade.POTTER]) and without < 0 and fetch == Towns.Job.CLAY
+			and Artisans.describe(towns, t).begins_with("potters"),
+			"its pottery takes on a shift a day, which turns %.1f clay into a load of pots, and without clay it sends for more (%s)"
+			% [used, Artisans.describe(towns, t)])
+
+	# Bakers (as brewers and fish smokers) work only from a surplus of food.
+	var food_was := towns.food[t]
+	world.structure[spot] = WorldData.Structure.BAKEHOUSE
+	towns._count_buildings(world, t)
+	towns.food[t] = (Artisans.SURPLUS_FOOD - 1.0) * towns.size[t]
+	var lean_bakers := towns._shop_takes_on(world, t, day + 3)
+	towns.food[t] = (Artisans.SURPLUS_FOOD + 10.0) * towns.size[t]
+	var bakers := towns._shop_takes_on(world, t, day + 4)
+	var stores := towns.food[t]
+	Artisans.work(world, t, spot, day)
+	var baked := stores - towns.food[t]
+	towns.food[t] = food_was
+	towns.goods[t * n + Artisans.Trade.BAKER] = 0.0
+	world.structure[spot] = WorldData.Structure.POTTERY
+	towns._count_buildings(world, t)
+	_check(lean_bakers < 0 and bakers == spot and is_equal_approx(baked, Artisans.USED[Artisans.Trade.BAKER]),
+			"a bakehouse bakes only from a surplus: not with %d days of food a head put by, and %.1f food a shift with more"
+			% [roundi(Artisans.SURPLUS_FOOD) - 1, baked])
+
+	towns.goods[t * n + Artisans.Trade.POTTER] = 0.0
+	var bare_cheer := Unrest.cheer_of(world, t, day)
+	towns.goods[t * n + Artisans.Trade.POTTER] = towns.size[t] * Artisans.PLENTY_EACH
+	var potted_cheer := Unrest.cheer_of(world, t, day)
+	Artisans.monthly(world, t)
+	var worn := towns.goods[t * n + Artisans.Trade.POTTER] / (towns.size[t] * Artisans.PLENTY_EACH)
+	var was_day := world.day
+	world.day = 10 * WorldData.DAYS_PER_MONTH + 5  # Winter.
+	var cold := Diseases._outbreak_chance(world, t, Diseases.Kind.COUGH)
+	for trade: int in [Artisans.Trade.WEAVER, Artisans.Trade.TANNER]:
+		towns.goods[t * n + trade] = towns.size[t] * Artisans.PLENTY_EACH
+	var clothed := Diseases._outbreak_chance(world, t, Diseases.Kind.COUGH)
+	world.day = was_day
+	var start := towns.legitimacy[t]
+	Leaders._drift(world, t, day)
+	var plain := towns.legitimacy[t]
+	towns.legitimacy[t] = start
+	for trade: int in Artisans.FINE:
+		towns.goods[t * n + trade] = towns.size[t] * Artisans.PLENTY_EACH
+	Leaders._drift(world, t, day)
+	var fine := towns.legitimacy[t]
+	_check(is_equal_approx(potted_cheer - bare_cheer, Artisans.COMFORT_CHEER / Artisans.COMFORT_KINDS)
+			and is_equal_approx(worn, 1.0 - Artisans.WEAR) and cold > 0.0
+			and is_equal_approx(clothed / cold, 1.0 - Artisans.WARM_CLOTHES)
+			and is_equal_approx(fine - plain, Leaders.DRIFT * Artisans.FINERY_LEGITIMACY),
+			"goods wear out; pots in plenty cheer the town by %.1f, cloth and leather keep %d%% of winter coughs away, and fine goods raise legitimacy"
+			% [potted_cheer - bare_cheer, roundi(100.0 * (1.0 - clothed / cold))])
+
+	var favoured := {}
+	for o in bands:
+		favoured[Artisans.favoured(towns, o)] = true
+	towns.craft_kind[t] = Items.Kind.POT
+	towns.craft_metal[t] = 0
+	var pots_made_at := towns.craft_place(t)
+	towns.craft_kind[t] = Items.Kind.SPEAR
+	var spears_made_at := towns.craft_place(t)
+	_check(favoured.size() >= mini(3, bands.size()) and pots_made_at == spot and spears_made_at == towns.home[t],
+			"%d towns favour %d different trades; pots are made at the pottery, spears by the fire" % [bands.size(), favoured.size()])
+
+	var look := BuildingStyles.look_of_town(world, t)
+	var catching := Towns.catches(world, spot)
+	BuildingStyles.remember(world, spot, WorldData.Structure.POTTERY, look)
+	world.structure[spot] = Towns.DAMAGED[WorldData.Structure.POTTERY]
+	var burned_text := BuildingStyles.describe_tile(world, spot)
+	var rebuilt := towns._repair_kind(world, t, spot)
+	var share := Towns.repair_share(world, spot, rebuilt)
+	towns.count_people(world)  # (Its size was made up.)
+	var checks := WorldChecks.problems(world)
+	BuildingStyles.forget(world, spot)
+	world.structure[spot] = WorldData.Structure.POTTERY
+	_check(catching > 0.0 and burned_text.begins_with("a burned ") and burned_text.contains("pottery")
+			and rebuilt == WorldData.Structure.POTTERY and is_equal_approx(share, Humans.REPAIR_SHARE) and checks.is_empty(),
+			"a workshop catches fire (%.2f), and is repaired as it stood (%s)" % [catching, burned_text])
+
+	# With no room left, a household takes up a trade at home: its house becomes a workshop.
+	var lanes := towns.lanes_of(world, t)
+	var filled := PackedInt32Array()
+	var house := -1
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		if i == towns.home[t] or lanes.has(i) or not Towns._open(world, i) or world.structure[i] != WorldData.Structure.NONE:
+			continue
+		world.structure[i] = WorldData.Structure.STORAGE_PIT if house >= 0 else WorldData.Structure.HOUSE
+		if house < 0:
+			house = i
+		filled.append(i)
+	towns._count_buildings(world, t)
+	var sheltered := towns._huts[t]
+	var warm := towns.warmth(t)
+	var taken := towns._building_spot(world, t, WorldData.Structure.SMITHY)
+	world.structure[house] = WorldData.Structure.SMITHY
+	towns._count_buildings(world, t)
+	var sheltered_after := towns._huts[t]
+	var warm_after := towns.warmth(t)
+	for i in filled:
+		world.structure[i] = WorldData.Structure.NONE
+	_check(house >= 0 and filled.size() > 1 and taken == house and sheltered == 2 and sheltered_after == sheltered
+			and is_equal_approx(warm_after, warm),
+			"with no room left, a household turns its house into a smithy, which shelters them as the house did (%d shelters, the pottery's household and theirs)"
+			% sheltered_after)
+
+	towns._count_buildings(world, t)
+	towns.goods[t * n + Artisans.Trade.SMOKER] = 7.5
+	world.name = "Artisans"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	var older_goods := -1.0
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 24
+		parts[3].towns.erase("goods")
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-24"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-24")
+		if older != null:
+			WorldSimulation.prepare(older)
+			older_goods = 0.0
+			for value in older.towns.goods:
+				older_goods += value
+			if older.towns.goods.size() != older.towns.culture.size() * n:
+				older_goods = -1.0
+		WorldSaves.delete("version-24")
+		WorldSaves.delete(world.save_id)
+	_check(back != null and back.towns.goods == towns.goods and older_goods == 0.0,
+			"goods load back exactly, and the towns of older saves have none")
+
+
+## Manufacturing and mills (Phase 10, part 4): the techs from Knowledge.WORD on, held in a
+## second number; a brickworks whose tiles keep fires from spreading, an oil press, the
+## trades' mills turned by water, a horse mill where no other can be built, and workshops grown
+## into works in big towns.
+func _check_manufacturing() -> void:
+	var count := Knowledge.Tech.size()
+	var tables := count > Knowledge.WORD and count <= 2 * Knowledge.WORD and Knowledge.NAMES.size() == count \
+			and Knowledge.LEARNED.size() == count and Knowledge.CATEGORIES.size() == count \
+			and Knowledge.LESSONS.size() == count and Knowledge.NEEDS.size() == count \
+			and Knowledge.NEEDS_MORE.size() == count and Knowledge.TAUGHT_BY.size() == count \
+			and Knowledge.FRAGILE_MORE >> (count - Knowledge.WORD) == 0 \
+			and Knowledge.has(0, 1, Knowledge.WORD) and not Knowledge.has(1, 0, Knowledge.WORD) \
+			and not Knowledge.has(0, 1, 0) and not Knowledge.can_learn(0, 0, Knowledge.Tech.GUILDS)
+	var closed := true
+	for tech in count:
+		tables = tables and Knowledge.NEEDS_MORE[tech] >> (count - Knowledge.WORD) == 0
+		for other in count:
+			if Knowledge.needs(tech, other) and Knowledge.is_fragile(other) and not Knowledge.is_fragile(tech):
+				closed = false
+	var structures := WorldData.Structure.size()
+	for kind: int in [WorldData.Structure.BRICKWORKS, WorldData.Structure.OIL_PRESS, WorldData.Structure.SAWMILL,
+			WorldData.Structure.FULLING_MILL, WorldData.Structure.HAMMER_MILL, WorldData.Structure.HORSE_MILL]:
+		tables = tables and kind < structures and Towns.BUILDING_NAMES.has(kind) and Towns.FAR_LASTING.has(kind) \
+				and Towns.LASTING.has(kind) and kind in Towns.FAR and WorldData.SOLID[kind] == 1 \
+				and Humans.BUILD_DAYS[kind] > 0.0 and not Humans.FIRE_CATCHES.has(kind)
+	for trade in Artisans.Trade.size():
+		var shop: int = Artisans.WORKSHOPS[trade]
+		var works: int = Artisans.WORKS[trade]
+		tables = tables and works == WorldData.Structure.POTTERY_WORKS + trade and Artisans.trade_of(works) == trade \
+				and Artisans.is_works(works) and not Artisans.is_works(shop) and BuildingStyles.kind_of(works) >= 0 \
+				and Towns.BUILDING_NAMES.has(works) and Towns.DAMAGED.has(works) and Humans.FIRE_CATCHES.has(works) \
+				and Humans.FLOOD_HARMS.has(works) and Humans.BUILD_DAYS[works] > Humans.BUILD_DAYS[shop] \
+				and WorldData.SOLID[works] == 1 and Industry.MILLS.size() == Artisans.Trade.size() \
+				and (Artisans.TEACHES[trade] < 0 or Artisans.TEACHES[trade] < count)
+	_check(tables and closed,
+			"%d techs fill two numbers, every table has one for each, and what needs a fragile tech is fragile too; the mills, the brickworks, the oil press and the works have their names and costs" % count)
+
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var bands := _live_bands(world)
+	var t := bands[0]
+	var h := bands[1]
+	var day := world.day
+	var n := Artisans.Trade.size()
+	_plain_ways(world, t)
+	_plain_ways(world, h)
+	for town: int in [t, h]:
+		towns.settled[town] = 2
+		var camp := towns.home[town]
+		var sown := 0
+		for i in Towns._tiles_within(world, camp, towns.field_far(town)):
+			if sown < Humans.MILL_FIELDS and PathFinder.distance(world, camp, i) >= towns.field_near(town) \
+					and Towns.sowable(world, i):
+				world.terrain[i] = WorldData.Terrain.FARMLAND
+				sown += 1
+		towns._find_places(world, town)
+		for i in Towns._tiles_within(world, camp, towns.radius[town]):
+			if Artisans.trade_of(world.structure[i]) >= 0:
+				world.structure[i] = WorldData.Structure.NONE
+	towns.size[t] = Industry.WORKS_SIZE
+	towns.food[t] = 100.0 * towns.size[t]
+	towns.wood[t] = 500.0
+	towns.stone[t] = 500.0
+	towns.clay[t] = 500.0
+	towns._clays[t] = PackedInt32Array([towns.home[t]])
+	for kind: int in [WorldData.Structure.SMITHY, WorldData.Structure.CARPENTRY, WorldData.Structure.WEAVERY]:
+		world.structure[towns._building_spot(world, t, kind)] = kind
+	towns._count_buildings(world, t)
+	# A little stream among its fields: one tile of water, away from other water.
+	var at := towns.home[t]
+	var stream := -1
+	for i in Towns._tiles_within(world, at, towns.field_far(t)):
+		if stream >= 0:
+			break
+		if PathFinder.distance(world, at, i) <= towns.radius[t] + 1 or not Towns._open(world, i) \
+				or world.structure[i] != WorldData.Structure.NONE:
+			continue
+		for next in world.neighbours(i):
+			var dry := true
+			for beside in world.neighbours(next):
+				dry = dry and world.terrain[beside] != WorldData.Terrain.SHALLOW_WATER \
+						and world.terrain[beside] != WorldData.Terrain.DEEP_WATER
+			if dry and world.terrain[next] != WorldData.Terrain.FARMLAND and world.structure[next] == WorldData.Structure.NONE:
+				stream = next
+				break
+	if stream >= 0:
+		world.terrain[stream] = WorldData.Terrain.SHALLOW_WATER
+	var before: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, before, scores)
+
+	# Knowing how, a village of 150 by clay pits, with ten fields and a smithy, a carpentry and a
+	# weavery, wants a brickworks, an oil press and its trades' mills, and to grow a workshop into a
+	# works; the brickworks and the press go out among its fields, the mills by the stream.
+	for tech: int in [Knowledge.Tech.KILNS, Knowledge.Tech.OIL_PRESSES, Knowledge.Tech.SAWMILLS, Knowledge.Tech.FULLING,
+			Knowledge.Tech.TRIP_HAMMERS, Knowledge.Tech.GUILDS]:
+		_teach(towns, t, tech)
+	var kinds: Array[int] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var lean := Leanings.vector(world, t)
+	var next_works := Industry.next_works(world, t, lean)
+	var industry: Array[int] = [WorldData.Structure.BRICKWORKS, WorldData.Structure.OIL_PRESS, WorldData.Structure.SAWMILL,
+			WorldData.Structure.FULLING_MILL, WorldData.Structure.HAMMER_MILL]
+	var wants_all := next_works >= 0 and kinds.has(-Artisans.WORKS[next_works]) and Industry.works_wanted(towns, t) == 1 \
+			and towns._outdated(world, t, Artisans.WORKS[next_works]) == towns.workshop(t, next_works)
+	for kind in industry:
+		wants_all = wants_all and kinds.has(kind) and not before.has(kind)
+	var placed := {}
+	var out_among_fields := true
+	for kind in industry:
+		var spot := towns._building_spot(world, t, kind)
+		if spot < 0 and kind != WorldData.Structure.SAWMILL:
+			spot = towns._mill_spot(world, t, WorldData.Structure.BRICKWORKS)  # (Room by the stream for one.)
+		placed[kind] = spot
+		if spot >= 0:
+			world.structure[spot] = kind
+			var steps := PathFinder.distance(world, at, spot)
+			out_among_fields = out_among_fields and steps > towns.radius[t] and steps <= towns.field_far(t)
+	var by_stream := false
+	for next in world.neighbours(placed[WorldData.Structure.SAWMILL]) if placed[WorldData.Structure.SAWMILL] >= 0 \
+			else PackedInt32Array():
+		by_stream = by_stream or Towns._is_stream(world, next)
+	towns._count_buildings(world, t)
+	var after: Array[int] = []
+	towns.wanted_buildings(world, t, after, scores)
+	var wanted_again := false
+	for kind in industry:
+		wanted_again = wanted_again or after.has(kind)
+	_check(stream >= 0 and wants_all and out_among_fields and by_stream and not wanted_again,
+			"knowing how, a village of %d wants a brickworks, an oil press, its trades' mills and a works; they stand among its fields, the sawmill by the stream" % towns.size[t])
+
+	# What they do: tiles on its roofs, oil pressed from its harvest for its lamps, more made at
+	# a workshop with its mill, and less wood for planks sawn at the sawmill.
+	var carpentry := towns.workshop(t, Artisans.Trade.CARPENTER)
+	towns.goods[t * n + Artisans.Trade.CARPENTER] = 0.0
+	Artisans.work(world, t, carpentry, day)
+	var made := towns.goods[t * n + Artisans.Trade.CARPENTER]
+	towns.oil[t] = 0.0
+	towns.render(t, Towns.Job.FARM, 10.0)
+	var pressed := towns.oil[t]
+	var planks := towns._needs(t, WorldData.Structure.HOUSE).x
+	var described := Industry.describe(towns, t)
+	_check(Industry.tiled(towns, t) and Industry.pressing(towns, t) and towns.makes_lamps(t)
+			and Industry.has_mill_for(towns, t, Artisans.Trade.CARPENTER) and Industry.has_mill_for(towns, t, Artisans.Trade.WEAVER)
+			and Industry.has_mill_for(towns, t, Artisans.Trade.SMITH) and not Industry.has_mill_for(towns, t, Artisans.Trade.POTTER)
+			and is_equal_approx(made, Industry.MILL_GOODS) and is_equal_approx(pressed, 10.0 * Industry.PRESS_OIL)
+			and is_equal_approx(planks, Humans.BUILD_WOOD[WorldData.Structure.HOUSE] * Industry.SAWN_WOOD)
+			and described == "Roofs of tile · lamps of pressed oil · the smiths', carpenters' and weavers' mills",
+			"a shift at the carpentry makes %.1f loads with the sawmill, its planks go further, and its farmers bring home pressed oil (%s)"
+			% [made, described])
+
+	# The workshop it weighs best grows into a works: it's rebuilt in place, the chronicle tells of
+	# it, and it takes on three times the hands, and fetches three times the materials.
+	var shop := towns.workshop(t, next_works)
+	var works: int = Artisans.WORKS[next_works]
+	towns.site_tile.append(shop)
+	towns.site_town.append(t)
+	towns.site_kind.append(works)
+	towns.site_work.append(0.0)
+	towns.site_repair.append(0)
+	world.structure[shop] = WorldData.Structure.SITE
+	towns._count_buildings(world, t)
+	var rebuilding := towns.workshop(t, next_works) < 0
+	var unfinished := towns.build(world, t, shop, Humans.BUILD_DAYS[works], day)
+	var grew := _told(world, Chronicle.Kind.BUILT, t, "'s %s grew into %s." % [
+			Towns.BUILDING_NAMES[Artisans.WORKSHOPS[next_works]][0], BuildingStyles._a(Towns.BUILDING_NAMES[works][0])])
+	var more: Array[int] = []
+	towns.wanted_buildings(world, t, more, scores)
+	var tally := {}
+	for k in 100:
+		var at_shop := towns._shop_takes_on(world, t, day + 1)
+		if at_shop < 0:
+			break
+		tally[at_shop] = tally.get(at_shop, 0) + 1
+	var each := maxi(roundi(towns.size[t] / Artisans.SHIFT_STAFF), 1)
+	var hands_ok: bool = tally.get(shop, 0) == Industry.WORKS_HANDS * each and tally.size() == 3
+	for other: int in tally:
+		hands_ok = hands_ok and (other == shop or tally[other] == each)
+	var no_more := true
+	for kind in more:
+		no_more = no_more and not (kind < 0 and Artisans.is_works(-kind))
+	_check(rebuilding and not unfinished and grew and world.structure[shop] == works and towns._works[t] == 1
+			and towns.workshop(t, next_works) == shop and towns.workshop_count(t) == 3 and no_more and hands_ok
+			and Industry.describe(towns, t).ends_with(" · a works"),
+			"its %s grows into %s, which takes on %d shifts a day to the other workshops' %d" % [
+			Towns.BUILDING_NAMES[Artisans.WORKSHOPS[next_works]][0], BuildingStyles._a(Towns.BUILDING_NAMES[works][0]),
+			tally.get(shop, 0), each])
+
+	var month := WorldData.DAYS_PER_MONTH * maxf(roundf(towns.size[t] / Artisans.SHIFT_STAFF), 1.0)
+	towns.wood[t] = 2.0 * Artisans.USED[Artisans.Trade.CARPENTER] * month
+	world.structure[carpentry] = WorldData.Structure.CARPENTRY
+	towns._count_buildings(world, t)
+	var shop_fetches := towns._workshop_short_of(world, t)
+	world.structure[carpentry] = WorldData.Structure.JOINERY
+	towns._count_buildings(world, t)
+	var works_fetches := towns._workshop_short_of(world, t)
+	for list: Variant in [towns.wood, towns.stone, towns.clay]:
+		list[t] = 500.0
+	var look := BuildingStyles.look_of_town(world, t)
+	BuildingStyles.remember(world, carpentry, WorldData.Structure.JOINERY, look)
+	world.structure[carpentry] = Towns.DAMAGED[WorldData.Structure.JOINERY]
+	towns._count_buildings(world, t)
+	var burned_text := BuildingStyles.describe_tile(world, carpentry)
+	var told := world.chronicle.size()
+	towns._plan_building(world, t, day)
+	var mending := false
+	for k in towns.site_tile.size():
+		mending = mending or (towns.site_town[k] == t and towns.site_tile[k] == carpentry
+				and towns.site_kind[k] == WorldData.Structure.JOINERY and towns.site_repair[k] == 1)
+	var mended := not towns.build(world, t, carpentry, Humans.BUILD_DAYS[WorldData.Structure.JOINERY], day) \
+			and world.structure[carpentry] == WorldData.Structure.JOINERY
+	_check(shop_fetches == Towns.Job.NONE and works_fetches == Towns.Job.WOOD and mending and mended
+			and world.chronicle.size() == told and burned_text.begins_with("a burned ") and burned_text.contains("joinery")
+			and towns._works[t] == (1 if next_works == Artisans.Trade.CARPENTER else 2),
+			"a joinery sends for three times the wood a carpentry does, and burned (%s), is mended as a joinery, untold" % burned_text)
+
+	# A horse mill grinds a village's grain where it has horses or cattle to turn it and knows no
+	# other mill; it stands among the fields.
+	_teach(towns, h, Knowledge.Tech.HORSE_MILLS)
+	var no_beasts: Array[int] = []
+	towns.wanted_buildings(world, h, no_beasts, scores)
+	var had_beasts := Industry.has_draught(world, h)
+	world.wildlife.add_group(world, Species.Kind.HORSE, towns.home[h], 2)
+	for i in world.wildlife.animals_near(world, world.cell_of(towns.home[h]), 1):
+		if world.wildlife.species[i] == Species.Kind.HORSE and world.wildlife.owner_of(i) < 0:
+			towns.tamed(world, h, i, day)
+	var with_beasts: Array[int] = []
+	towns.wanted_buildings(world, h, with_beasts, scores)
+	var horse_spot := towns._building_spot(world, h, WorldData.Structure.HORSE_MILL)
+	var horse_steps := PathFinder.distance(world, towns.home[h], horse_spot) if horse_spot >= 0 else -1
+	if horse_spot >= 0:
+		world.structure[horse_spot] = WorldData.Structure.HORSE_MILL
+	towns._count_buildings(world, h)
+	towns.items[h * Items.Kind.size() + Items.Kind.QUERN] = 0
+	var ground := towns.grinding(h)
+	_check(towns.mills_wanted(h) == 1 and not had_beasts and not no_beasts.has(WorldData.Structure.HORSE_MILL)
+			and with_beasts.has(WorldData.Structure.HORSE_MILL) and not with_beasts.has(WorldData.Structure.WATERMILL)
+			and horse_steps > towns.radius[h] and towns._mills[h] == 1 and towns._fields[h].size() == Humans.MILL_FIELDS
+			and is_equal_approx(ground, Humans.MILL_FOOD) and towns.buildings_text(world, h).contains("horse mill"),
+			"a village with horses, knowing no other mill, builds a horse mill among its fields, and its grain gives %.2f times the food" % ground)
+
+	# Knowing windmills too, it would rather the mill its land and herds suit: a windmill with
+	# few beasts, a horse mill on the flat with a herd to turn it, and a windmill on a rise.
+	_teach(towns, h, Knowledge.Tech.WINDMILLS)
+	world.structure[horse_spot] = WorldData.Structure.NONE
+	towns._count_buildings(world, h)
+	var few: Array[int] = []
+	towns.wanted_buildings(world, h, few, scores)
+	var beasts_before := Industry.draught_beasts(world, h)
+	world.wildlife.add_group(world, Species.Kind.HORSE, towns.home[h], 8)
+	for i in world.wildlife.animals_near(world, world.cell_of(towns.home[h]), 2):
+		if world.wildlife.species[i] == Species.Kind.HORSE and world.wildlife.owner_of(i) < 0:
+			towns.tamed(world, h, i, day)
+	var herd: Array[int] = []
+	towns.wanted_buildings(world, h, herd, scores)
+	var rise := towns._mill_spot(world, h, WorldData.Structure.WINDMILL)
+	var flat_ground := world.terrain[rise]
+	world.terrain[rise] = WorldData.Terrain.HILLS
+	var windy: Array[int] = []
+	towns.wanted_buildings(world, h, windy, scores)
+	world.terrain[rise] = flat_ground
+	towns.known[h] &= ~(1 << Knowledge.Tech.WINDMILLS)
+	world.structure[horse_spot] = WorldData.Structure.HORSE_MILL
+	towns._count_buildings(world, h)
+	var mill_kinds := [WorldData.Structure.WINDMILL, WorldData.Structure.HORSE_MILL]
+	_check(beasts_before < Industry.BEASTS_FOR_MILL and Industry.draught_beasts(world, h) >= Industry.BEASTS_FOR_MILL
+			and _first_of(few, mill_kinds) == WorldData.Structure.WINDMILL and _first_of(herd, mill_kinds) == WorldData.Structure.HORSE_MILL
+			and _first_of(windy, mill_kinds) == WorldData.Structure.WINDMILL,
+			"knowing windmills too, it would rather a windmill with %d beasts, a horse mill on the flat with %d, and a windmill on a rise"
+			% [beasts_before, Industry.draught_beasts(world, h)])
+
+	# A tech past the first number: shifts at a carpentry teach sawmills to a village that knows
+	# watermills; it learns them, and cut off, forgets them before the watermills they need.
+	_teach(towns, h, Knowledge.Tech.WATERMILLS)
+	_teach(towns, h, Knowledge.Tech.FORESTRY)
+	towns.wood[h] = 500.0
+	towns.food[h] = 100.0 * towns.size[h]
+	var carpenters := towns._building_spot(world, h, WorldData.Structure.CARPENTRY)
+	world.structure[carpenters] = WorldData.Structure.CARPENTRY
+	towns._count_buildings(world, h)
+	var saws := Knowledge.Tech.SAWMILLS
+	var k := h * count + saws
+	var learnable := Knowledge.can_learn(towns.known[h], towns.known_more[h], saws)
+	Artisans.work(world, h, carpenters, day)
+	var taught := towns.lessons[k] > 0.0
+	var felling := towns.lessons[k]
+	towns.learn_by_doing(world, h, Towns.Job.WOOD, day)
+	var felled := towns.lessons[k] > felling
+	for lesson in 200:
+		if towns.knows(h, saws):
+			break
+		towns.learn_lessons(world, h, saws, Knowledge.LESSONS[saws], day)
+	var learned := towns.knows(h, saws) and towns.known_more[h] & Knowledge.bit(saws) != 0 \
+			and Knowledge.NAMES[saws] in towns.known_names(h) \
+			and _told(world, Chronicle.Kind.LEARNED, h, "learned to " + Knowledge.LEARNED[saws])
+	var mills := Knowledge.Tech.WATERMILLS
+	var year := day
+	for tries in 2000:
+		var only := Towns._roll(world, 2000003 + h, year, 100 + mills) < Knowledge.FORGET_CHANCE \
+				and Towns._roll(world, 2000003 + h, year, 200 + saws) >= Knowledge.RELEARN_CHANCE
+		for tech in count:
+			if only and tech != mills and Knowledge.is_fragile(tech) and towns.knows(h, tech) \
+					and Towns._roll(world, 2000003 + h, year, 100 + tech) < Knowledge.FORGET_CHANCE:
+				only = false
+		if only:
+			break
+		year += WorldData.DAYS_PER_YEAR
+	towns._forget(world, h, year)
+	var forgot := not towns.knows(h, saws) and towns.knows(h, mills) and towns.forgotten_more[h] == Knowledge.bit(saws) \
+			and Knowledge.NAMES[saws] in towns.forgotten_names(h) \
+			and _told(world, Chronicle.Kind.LEARNED, h, "forgot how to " + Knowledge.LEARNED[saws])
+	var kept := towns.lessons[k]
+	towns.learn_lessons(world, h, saws, 50.0, year)
+	_check(towns.size[h] < Knowledge.KEPT_BY and learnable and taught and felled and learned and forgot
+			and is_equal_approx(kept, Knowledge.LESSONS[saws] * Knowledge.KEPT_LESSONS) and towns.lessons[k] == kept,
+			"shifts at a carpentry and felling teach a village sawmills; cut off, it forgets them before its watermills, and can't learn them again for now")
+
+	# Guilds need fulling mills (in the second number) as well as town planning (in the first).
+	var o := bands[2]
+	_teach(towns, o, Knowledge.Tech.TOWN_PLANNING)
+	var without_fulling := Knowledge.can_learn(towns.known[o], towns.known_more[o], Knowledge.Tech.GUILDS)
+	_teach(towns, o, Knowledge.Tech.FULLING)
+	var with_fulling := Knowledge.can_learn(towns.known[o], towns.known_more[o], Knowledge.Tech.GUILDS)
+	_check(not without_fulling and with_fulling and towns.known_more[o] == Knowledge.bit(Knowledge.Tech.FULLING),
+			"guilds can be learned only once a town knows both town planning and fulling mills")
+
+	# What towns know past the first number, and what they're mending, load back exactly; towns in
+	# older saves know none of it, and build all they have going up as new.
+	towns.count_people(world)  # (Their sizes were made up.)
+	towns.site_tile.append(carpentry)
+	towns.site_town.append(t)
+	towns.site_kind.append(WorldData.Structure.JOINERY)
+	towns.site_work.append(1.0)
+	towns.site_repair.append(1)
+	var problems := WorldChecks.problems(world)
+	world.name = "Manufacturing"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	var older_known := -1
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[0].version = 26
+		for layer: String in WorldSaves.TOWN_LAYERS_27:
+			parts[3].towns.erase(layer)
+		for layer: String in WorldSaves.SITE_LAYERS_27:
+			parts[3].sites.erase(layer)
+		var writer := FileAccess.open_compressed(WorldSaves._path("version-26"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		var older := WorldSaves.load_world("version-26")
+		if older != null:
+			WorldSimulation.prepare(older)
+			older_known = 0
+			for value in older.towns.known_more:
+				older_known |= value
+			for value in older.towns.forgotten_more:
+				older_known |= value
+			if older.towns.known_more.size() != older.towns.culture.size() \
+					or older.towns.forgotten_more.size() != older.towns.culture.size() \
+					or older.towns.site_repair.size() != older.towns.site_tile.size() or older.towns.site_repair.has(1):
+				older_known = -1
+		WorldSaves.delete("version-26")
+		WorldSaves.delete(world.save_id)
+	var kept_mending := back != null and back.towns.site_repair == towns.site_repair and towns.site_repair[-1] == 1
+	towns._remove_site(towns.site_tile.size() - 1)
+	_check(problems.is_empty() and back != null and back.towns.known_more == towns.known_more
+			and back.towns.forgotten_more == towns.forgotten_more and kept_mending and older_known == 0,
+			"what towns know and have forgotten past the first number, and what they're mending, loads back exactly, and towns in older saves know none of it%s" % (
+			"" if problems.is_empty() else " (" + "; ".join(problems) + ")"))
+
+	# Under roofs of tile, fire spreads from house to house a quarter as often.
+	world.day = 4 * WorldData.DAYS_PER_MONTH  # Summer.
+	_set_weather(world, -1, 0, 0.0)
+	var cluster := PackedInt32Array()
+	var stood := PackedInt32Array()
+	for i in Towns._tiles_within(world, at, 2):
+		if i != at:
+			cluster.append(i)
+			stood.append(world.structure[i])
+	var brickworks: int = placed[WorldData.Structure.BRICKWORKS]
+	var burned := [0, 0]
+	for tiled in 2:
+		world.structure[brickworks] = WorldData.Structure.BRICKWORKS if tiled == 1 else WorldData.Structure.NONE
+		for fire in 16:
+			for i in cluster:
+				world.structure[i] = WorldData.Structure.HUT
+				BuildingStyles.forget(world, i)
+			towns._count_buildings(world, t)
+			towns._burn(world, t, cluster[0], world.day + fire)
+			for i in cluster:
+				if world.structure[i] == WorldData.Structure.DAMAGED_HUT:
+					burned[tiled] += 1
+	for c in cluster.size():
+		world.structure[cluster[c]] = stood[c]
+		BuildingStyles.forget(world, cluster[c])
+	world.structure[brickworks] = WorldData.Structure.BRICKWORKS
+	towns._count_buildings(world, t)
+	_check(burned[1] >= 16 and burned[1] < burned[0] and Industry.TILED_SPREAD < 1.0,
+			"under roofs of tile, 16 fires burn %d huts, against %d under thatch" % [burned[1], burned[0]])
 
 
 ## Strips the land round a town bare: no wild food, forage or fish for a while.
@@ -4015,6 +6741,506 @@ func _add_men(world: WorldData, t: int, n: int, seed_value: int) -> void:
 		world.people.add(world, t, world.towns.home[t], world.day - 25 * WorldData.DAYS_PER_YEAR, true, seed_value + k)
 
 
+## Temples grow and spread (docs/humans-plan.md, Phase 10, part 5): rebuilt in stone and then
+## as a great temple, with modules beside it (Modules).
+func _check_temples() -> void:
+	var structures := WorldData.Structure.size()
+	var sprite_rows: Array = load("res://tools/draw_tiles.gd").ROWS
+	var sizes := Modules.Kind.size()
+	var tables := Modules.CORES.size() == sizes and Modules.TECHS.size() == sizes and Modules.LEAST_PEOPLE.size() == sizes \
+			and Modules.OF_STONE.size() == sizes and Modules.CHOICES.size() == sizes and Modules.BUILT_AS.size() == sizes \
+			and Modules.KIND_NAMES.size() == sizes and Modules.SACRED_PLACES.size() == Faiths.Spirit.size()
+	for kind: int in [WorldData.Structure.GREAT_TEMPLE, WorldData.Structure.PRIESTS_HOUSE, WorldData.Structure.TEMPLE_TOWER]:
+		tables = tables and kind < structures and Towns.BUILDING_NAMES.has(kind) and Towns.LASTING.has(kind) \
+				and BuildingStyles.kind_of(kind) >= 0 and WorldData.SOLID[kind] == 1 and Humans.BUILD_DAYS[kind] > 0.0 \
+				and not Humans.FIRE_CATCHES.has(kind) and not Towns.DAMAGED.has(kind) \
+				and WorldSimulation.RUIN_LASTS.has(kind)
+	for place: int in Modules.SACRED_PLACES:
+		tables = tables and place < structures and Modules.kind_of(place) == Modules.Kind.SACRED_PLACE \
+				and Towns.LEFT_STANDING.has(place) and BuildingStyles.kind_of(place) < 0 \
+				and Towns.BUILDING_NAMES.has(place) and Modules.TOLD.has(place) and WorldData.SOLID[place] == 0 \
+				and sprite_rows.has(WorldData.Structure.keys()[place].to_lower()) and Humans.BUILD_DAYS[place] > 0.0
+	_check(tables, "a great temple, a priests' house, a tower and the five sacred places have their names, costs and drawings, and none of them burns")
+
+	# A village with a neighbour near enough for its festivals; it follows a faith of the old
+	# forest, knows priests and sacred places, and has stone near its camp.
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var faiths := world.faiths
+	var day := world.day
+	var t := -1
+	var guest := -1
+	for b in _live_bands(world):
+		for o in world.relations.acquaintances(b):
+			if t < 0 and towns.culture[o] >= 0 \
+					and PathFinder.distance(world, towns.home[o], towns.home[b]) <= Faiths.FESTIVAL_RANGE:
+				t = b
+				guest = o
+	if not _check(t >= 0, "a village has a neighbour near enough for its festivals"):
+		return
+	_plain_ways(world, t)
+	towns.settled[t] = 2
+	towns.size[t] = 120
+	towns.wood[t] = 1000.0
+	towns.stone[t] = 1000.0
+	towns.clay[t] = 1000.0
+	towns.food[t] = 100.0 * towns.size[t]
+	towns._stones[t] = PackedInt32Array([towns.home[t]])
+	for tech: int in [Knowledge.Tech.PRIESTS, Knowledge.Tech.SACRED_PLACES, Knowledge.Tech.FESTIVALS]:
+		_teach(towns, t, tech)
+	var f := faiths.found(world, t, day)
+	faiths.spirit[f] = Faiths.Spirit.FOREST
+	# Its temple on the edge of its rings, a tile within them beside it (`inner`), and one past
+	# them (`outer`); every other tile round it a street for now.
+	var home := towns.home[t]
+	var lanes := towns.lanes_of(world, t)
+	var core := -1
+	var inner := -1
+	var outer := -1
+	for i in Walls.ring(world, home, towns.radius[t]):
+		if core >= 0 or lanes.has(i):
+			continue
+		var a := -1
+		var b := -1
+		for next in Towns._around(world, i):
+			if PathFinder.distance(world, home, next) <= towns.radius[t]:
+				if a < 0 and not lanes.has(next) and next != home:
+					a = next
+			elif b < 0:
+				b = next
+		if a >= 0 and b >= 0:
+			core = i
+			inner = a
+			outer = b
+	for i: int in [core, inner, outer]:
+		world.terrain[i] = WorldData.Terrain.GRASS
+		world.vegetation[i] = WorldData.Vegetation.NONE
+		world.structure[i] = WorldData.Structure.NONE
+		world.roads[i] = 0
+	for next in Towns._around(world, core):
+		world.roads[next] = Roads.Kind.DIRT
+	world.structure[core] = WorldData.Structure.TEMPLE
+	towns._count_buildings(world, t)
+	var kinds: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var wants := kinds.has(WorldData.Structure.PRIESTS_HOUSE) and kinds.has(WorldData.Structure.GROVE) \
+			and not kinds.has(WorldData.Structure.TEMPLE_TOWER) and not kinds.has(-WorldData.Structure.GREAT_TEMPLE)
+	var boxed := Modules.spot(world, t, WorldData.Structure.PRIESTS_HOUSE)
+	world.roads[inner] = 0
+	var open_spot := Modules.spot(world, t, WorldData.Structure.GROVE)
+	world.structure[inner] = WorldData.Structure.HOUSE
+	world.roads[outer] = 0
+	world.terrain[outer] = WorldData.Terrain.FARMLAND
+	var field_spot := Modules.spot(world, t, WorldData.Structure.GROVE)
+	world.roads[outer] = Roads.Kind.DIRT
+	var house_spot := Modules.spot(world, t, WorldData.Structure.PRIESTS_HOUSE)
+	world.roads[outer] = 0
+	_check(core >= 0 and towns.temple(t) == WorldData.Structure.TEMPLE and towns.temple_at(t) == core and wants
+			and boxed < 0 and open_spot == inner and field_spot == outer and house_spot == inner,
+			"a village with a temple wants a priests' house and a grove for the old forest, and finds room for them beside it: open ground, else a field past its rings, else a house")
+
+	# It plants the grove on the field, cleared for it, and builds the priests' house where the
+	# house stood, whose household it shelters; the chronicle tells of each.
+	towns._count_buildings(world, t)
+	var homes := towns._huts[t]
+	towns._begin_site(world, t, WorldData.Structure.GROVE, outer, 1.0)
+	var cleared := world.terrain[outer] == WorldData.Terrain.DIRT and not towns._fields[t].has(outer)
+	towns.build(world, t, outer, Humans.BUILD_DAYS[WorldData.Structure.GROVE], day)
+	towns._begin_site(world, t, WorldData.Structure.PRIESTS_HOUSE, inner, 1.0)
+	towns.build(world, t, inner, Humans.BUILD_DAYS[WorldData.Structure.PRIESTS_HOUSE], day)
+	_check(world.structure[outer] == WorldData.Structure.GROVE and world.structure[inner] == WorldData.Structure.PRIESTS_HOUSE
+			and cleared and Modules.count(towns, t, Modules.Kind.SACRED_PLACE) == 1
+			and Modules.count(towns, t, Modules.Kind.PRIESTS_HOUSE) == 1 and towns._huts[t] == homes
+			and TerrainLayer._code(world, outer) & 31 != TerrainLayer.Feature.CAMP_GROUND
+			and _told(world, Chronicle.Kind.BUILT, t, "planted a sacred grove beside their temple, for " + faiths.name_of(f))
+			and _told(world, Chronicle.Kind.BUILT, t, "beside their temple for its priests"),
+			"it plants the grove on a field past its rings, cleared for it, and builds the priests' house where a house stood, sheltering its household; the chronicle tells of each")
+
+	# It grows: in stone once it knows masonry, with room for a tower; in a town of
+	# GREAT_TEMPLE_SIZE, as a great temple with room for two; its modules still beside it.
+	towns._stones[t] = PackedInt32Array([home])
+	_teach(towns, t, Knowledge.Tech.MASONRY)
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var to_stone := kinds.has(-WorldData.Structure.STONE_TEMPLE) \
+			and towns._outdated(world, t, WorldData.Structure.STONE_TEMPLE) == core
+	towns._begin_site(world, t, WorldData.Structure.STONE_TEMPLE, core, 1.0)
+	towns.build(world, t, core, Humans.BUILD_DAYS[WorldData.Structure.STONE_TEMPLE], day)
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var small := not kinds.has(-WorldData.Structure.GREAT_TEMPLE) and kinds.has(WorldData.Structure.TEMPLE_TOWER) \
+			and Modules.room_for(towns, t, Modules.Kind.TOWER) == 1
+	towns.size[t] = Humans.GREAT_TEMPLE_SIZE
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var to_great := kinds.has(-WorldData.Structure.GREAT_TEMPLE) \
+			and towns._outdated(world, t, WorldData.Structure.GREAT_TEMPLE) == core
+	towns._begin_site(world, t, WorldData.Structure.GREAT_TEMPLE, core, 1.0)
+	towns.build(world, t, core, Humans.BUILD_DAYS[WorldData.Structure.GREAT_TEMPLE], day)
+	var image := TerrainLayer.build_structures(world)
+	_check(to_stone and small and to_great and towns.temple(t) == WorldData.Structure.GREAT_TEMPLE
+			and towns.temple_at(t) == core and Modules.count(towns, t, Modules.Kind.PRIESTS_HOUSE) == 1
+			and Modules.count(towns, t, Modules.Kind.SACRED_PLACE) == 1 and Modules.room_for(towns, t, Modules.Kind.TOWER) == 2
+			and roundi(image.get_pixelv(world.cell_of(core)).r * 255.0) == WorldData.Structure.GREAT_TEMPLE
+			and _told(world, Chronicle.Kind.BUILT, t, "stone temple grew into a great temple to " + faiths.name_of(f)),
+			"knowing masonry, it rebuilds its temple in stone, with room for a tower; at %d people, as a great temple, with room for two, its modules still beside it" % Humans.GREAT_TEMPLE_SIZE)
+
+	# What they do: the great temple, its priests and its grove hold the town to its faith, and
+	# its tower makes the faith pull harder on others.
+	var third := -1
+	for next in Towns._around(world, core):
+		if third < 0 and next != inner and next != outer and not lanes.has(next):
+			third = next
+	world.roads[third] = 0
+	world.terrain[third] = WorldData.Terrain.GRASS
+	world.vegetation[third] = WorldData.Vegetation.NONE
+	world.structure[third] = WorldData.Structure.NONE
+	var tower := Modules.spot(world, t, WorldData.Structure.TEMPLE_TOWER)
+	if tower >= 0:
+		world.structure[tower] = WorldData.Structure.TEMPLE_TOWER
+	towns._count_buildings(world, t)
+	var hold := Faiths.temple_hold(towns, t)
+	var pull := Faiths.temple_pull(towns, t)
+	_check(tower == third and Modules.count(towns, t, Modules.Kind.TOWER) == 1
+			and is_equal_approx(hold, Faiths.HOLD_GREAT_TEMPLE + Modules.HOLD_PRIESTS + Modules.HOLD_SACRED)
+			and is_equal_approx(pull, Faiths.PULL_GREAT_TEMPLE * Modules.PULL_TOWER),
+			"a great temple, its priests' house and its grove hold the town to its faith (%.1f), and its tower makes the faith pull harder (%.2f)" % [hold, pull])
+
+	# Its priests keep its learning: it forgets its fragile techs half as often (over a
+	# thousand years, as a few hundred of one town's rolls can stray).
+	var forgot := [0, 0]
+	for priests in 2:
+		world.structure[inner] = WorldData.Structure.PRIESTS_HOUSE if priests == 1 else WorldData.Structure.HOUSE
+		towns._count_buildings(world, t)
+		for year in 1000:
+			_teach(towns, t, Knowledge.Tech.MASONRY)
+			_teach(towns, t, Knowledge.Tech.WATERMILLS)
+			towns._forget(world, t, day + year * WorldData.DAYS_PER_YEAR)
+			forgot[priests] += 0 if towns.knows(t, Knowledge.Tech.WATERMILLS) else 1
+	world.structure[inner] = WorldData.Structure.PRIESTS_HOUSE
+	towns._count_buildings(world, t)
+	_check(forgot[1] > 0 and forgot[1] < forgot[0] * 0.75,
+			"a town with a priests' house forgets its fragile techs about half as often (watermills: %d times in 1,000 years against %d)" % [forgot[1], forgot[0]])
+
+	# Its festivals draw more from each town of its faith that comes.
+	towns.faith[guest] = f
+	world.day = Faiths.FESTIVAL_MONTHS[0] * WorldData.DAYS_PER_MONTH + 2
+	Faiths.festival(world, t, world.day)
+	var went := -1
+	for k in world.parties.count():
+		if world.parties.from[k] == guest and world.parties.kind[k] == Parties.Kind.FESTIVAL:
+			went = world.parties.members[k].size()
+	_check(went == Faiths.FESTIVAL_GUESTS + Modules.SACRED_GUESTS,
+			"a temple with its sacred place draws %d to its festival from a town of its faith (%d)" % [
+			Faiths.FESTIVAL_GUESTS + Modules.SACRED_GUESTS, went])
+
+	# When the town goes, its great temple, priests' house and tower fall into ruin, remembered
+	# as what they were, even past its rings; its grove stands on.
+	towns._strike_camp(world, t)
+	_check(world.structure[core] == WorldData.Structure.RUIN
+			and BuildingStyles.former(world, core) == WorldData.Structure.GREAT_TEMPLE
+			and world.structure[inner] == WorldData.Structure.RUIN
+			and BuildingStyles.former(world, inner) == WorldData.Structure.PRIESTS_HOUSE
+			and world.structure[third] == WorldData.Structure.RUIN
+			and BuildingStyles.former(world, third) == WorldData.Structure.TEMPLE_TOWER
+			and world.structure[outer] == WorldData.Structure.GROVE,
+			"when its town goes, a great temple, its priests' house and tower fall into ruin as what they were; its grove stands on")
+
+
+## Rulers' tombs (docs/humans-plan.md, Phase 10, part 5): a ruling house's barrow, or stone
+## tomb, raised when its first chief dies in power, and rebuilt as a royal tomb (Tombs).
+func _check_tombs() -> void:
+	var structures := WorldData.Structure.size()
+	var sprite_rows: Array = load("res://tools/draw_tiles.gd").ROWS
+	var tables := Tombs.KINDS.size() == 3 and Tombs.TOLD.size() == 3 and sprite_rows.has("barrow") \
+			and Towns.LEFT_STANDING.has(WorldData.Structure.BARROW) and BuildingStyles.kind_of(WorldData.Structure.BARROW) < 0
+	for kind: int in Tombs.KINDS:
+		tables = tables and kind < structures and Towns.BUILDING_NAMES.has(kind) and Humans.BUILD_DAYS[kind] > 0.0 \
+				and Tombs.is_tomb(kind) and Towns.FAR.has(kind) and not Humans.FIRE_CATCHES.has(kind) \
+				and not Towns.DAMAGED.has(kind)
+	for kind: int in [WorldData.Structure.TOMB, WorldData.Structure.ROYAL_TOMB]:
+		tables = tables and Towns.LASTING.has(kind) and BuildingStyles.kind_of(kind) >= 0 \
+				and WorldSimulation.RUIN_LASTS.get(kind, 0.0) > WorldSimulation.RUIN_LASTS[WorldData.Structure.KEEP]
+	_check(tables, "a barrow, a stone tomb and a royal tomb have their names, costs and drawings, none burns, and the stone ones' ruins outlast a keep's")
+
+	# A village ruled by chiefs, its first chief dying in power.
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var t := _live_bands(world)[0]
+	_plain_ways(world, t)
+	towns.settled[t] = 2
+	towns.wood[t] = 1000.0
+	towns.stone[t] = 1000.0
+	towns.clay[t] = 1000.0
+	towns.food[t] = 100.0 * towns.size[t]
+	towns._stones[t] = PackedInt32Array()
+	_teach(towns, t, Knowledge.Tech.CHIEFDOMS)
+	Leaders._first_chief(world, t, day)
+	var house := towns.ruling_house[t]
+	var chief := towns.leader[t]
+	var kinds: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var none_yet := house >= 0 and world.house_tomb.size() == world.houses.size() and world.house_tomb[house] == -1 \
+			and towns.tomb_owed[t] == -1 and not kinds.has(WorldData.Structure.BARROW)
+	people.remove(world, chief, People.Death.OLD_AGE)
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var owed := towns.tomb_owed[t] == house and kinds.has(WorldData.Structure.BARROW) \
+			and not kinds.has(WorldData.Structure.TOMB)
+	# Where: open ground past its rings, a rise first.
+	var spot := Tombs.spot(world, t)
+	var home := towns.home[t]
+	var hill := -1
+	for i in Towns._tiles_within(world, home, towns.field_far(t)):
+		var distance := PathFinder.distance(world, home, i)
+		if hill < 0 and i != spot and distance >= towns.field_near(t) and world.roads[i] == 0 and Towns.sowable(world, i) \
+				and world.regions[i] == world.regions[home]:
+			hill = i
+	if hill >= 0:
+		world.terrain[hill] = WorldData.Terrain.HILLS
+	var on_hill := Tombs.spot(world, t)
+	var distance_out := PathFinder.distance(world, home, on_hill) if on_hill >= 0 else -1
+	_check(none_yet and owed and spot >= 0 and hill >= 0 and on_hill == hill and distance_out >= towns.field_near(t)
+			and distance_out <= towns.field_far(t),
+			"when the first chief of a house dies in power, their village owes the house a tomb, and wants a barrow for it, out past its rings on a rise")
+
+	# It raises the barrow, the house's tomb from now on, which holds the town to its rule.
+	towns._begin_site(world, t, WorldData.Structure.BARROW, on_hill, 1.0)
+	towns.build(world, t, on_hill, Humans.BUILD_DAYS[WorldData.Structure.BARROW], day)
+	var house_name := Leaders.house_name(world, house)
+	var raised := world.structure[on_hill] == WorldData.Structure.BARROW and world.house_tomb[house] == on_hill \
+			and towns.tomb_owed[t] == -1 and Tombs.of_house(world, house) == on_hill \
+			and _told(world, Chronicle.Kind.BUILT, t, "raised a barrow for the dead of " + house_name)
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var drift: Array[float] = []
+	for standing in 2:
+		world.structure[on_hill] = WorldData.Structure.BARROW if standing == 1 else WorldData.Structure.NONE
+		towns.legitimacy[t] = 50.0
+		Leaders._drift(world, t, day)
+		drift.append(towns.legitimacy[t])
+	world.structure[on_hill] = WorldData.Structure.BARROW
+	var image := TerrainLayer.build_structures(world)
+	_check(raised and not kinds.has(WorldData.Structure.BARROW) and is_equal_approx(Tombs.legitimacy(world, t), Tombs.LEGITIMACY)
+			and is_equal_approx(drift[1] - drift[0], Tombs.LEGITIMACY * Leaders.DRIFT)
+			and roundi(image.get_pixelv(world.cell_of(on_hill)).r * 255.0) == WorldData.Structure.BARROW,
+			"it raises the barrow, drawn there, and the chronicle tells of it; while it stands, the house holds the town the more firmly (%.1f against %.1f)" % [
+			drift[1], drift[0]])
+
+	# Made a kingdom's capital, knowing masonry with stone near camp, it rebuilds the barrow as a
+	# royal tomb, in place.
+	_teach(towns, t, Knowledge.Tech.MASONRY)
+	towns._stones[t] = PackedInt32Array([home])
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var not_yet := not kinds.has(-WorldData.Structure.ROYAL_TOMB)
+	towns.kingdom_since[t] = day
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var royal := not_yet and kinds.has(-WorldData.Structure.ROYAL_TOMB) \
+			and towns._outdated(world, t, WorldData.Structure.ROYAL_TOMB) == on_hill
+	towns._begin_site(world, t, WorldData.Structure.ROYAL_TOMB, on_hill, 1.0)
+	towns.build(world, t, on_hill, Humans.BUILD_DAYS[WorldData.Structure.ROYAL_TOMB], day)
+	_check(royal and world.structure[on_hill] == WorldData.Structure.ROYAL_TOMB and world.house_tomb[house] == on_hill
+			and is_equal_approx(Tombs.legitimacy(world, t), Tombs.ROYAL_LEGITIMACY)
+			and _told(world, Chronicle.Kind.BUILT, t, "rebuilt the tomb of %s as a royal tomb" % house_name),
+			"a kingdom's capital that knows masonry rebuilds its house's barrow as a royal tomb, in place, and it lends the house more")
+
+	# A new house comes to rule it; its first chief dies, and it builds them a stone tomb,
+	# beside the royal tomb, so the town has a burial ground.
+	var heir := -1
+	for i in people.members(t):
+		if heir < 0 and not people.is_child(i, day):
+			heir = i
+	people.house[heir] = -1
+	towns.leader[t] = heir
+	towns.leader_born[t] = people.born[heir]
+	var second := Leaders._found_house(world, t, heir)
+	people.remove(world, heir, People.Death.KILLED)
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var stone_spot := Tombs.spot(world, t)
+	var beside := false
+	for next in Towns._around(world, stone_spot):
+		beside = beside or next == on_hill
+	towns._begin_site(world, t, WorldData.Structure.TOMB, stone_spot, 1.0)
+	towns.build(world, t, stone_spot, Humans.BUILD_DAYS[WorldData.Structure.TOMB], day)
+	_check(second != house and towns.tomb_owed[t] == -1 and kinds.has(WorldData.Structure.TOMB) and beside
+			and world.structure[stone_spot] == WorldData.Structure.TOMB and world.house_tomb[second] == stone_spot
+			and world.house_tomb[house] == on_hill and is_equal_approx(Tombs.legitimacy(world, t), Tombs.LEGITIMACY)
+			and _told(world, Chronicle.Kind.BUILT, t, "built a stone tomb for the dead of " + Leaders.house_name(world, second))
+			and WorldChecks.problems(world).is_empty(),
+			"a new house's first chief dies, and the town, knowing masonry, builds them a stone tomb beside the royal tomb")
+
+	# The tombs survive a save; a save from before them has none.
+	world.name = "Tombs"
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	var tombless: WorldData = null
+	if saved:
+		var reader := FileAccess.open_compressed(WorldSaves._path(world.save_id), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		var parts := [reader.get_var(), reader.get_var(), reader.get_var(), reader.get_var()]
+		reader.close()
+		parts[3].erase("house_tomb")
+		parts[3].towns.erase("tomb_owed")
+		var writer := FileAccess.open_compressed(WorldSaves._path("tombless"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		for part: Variant in parts:
+			writer.store_var(part)
+		writer.close()
+		tombless = WorldSaves.load_world("tombless")
+		if tombless != null:
+			WorldSimulation.prepare(tombless)
+		WorldSaves.delete("tombless")
+		WorldSaves.delete(world.save_id)
+	_check(back != null and back.house_tomb == world.house_tomb and back.towns.tomb_owed == towns.tomb_owed
+			and tombless != null and tombless.house_tomb.size() == tombless.houses.size()
+			and tombless.house_tomb.count(-1) == tombless.houses.size()
+			and tombless.towns.tomb_owed.count(-1) == tombless.towns.tomb_owed.size()
+			and tombless.towns.leader_born == towns.leader_born and tombless.towns.leader_since == towns.leader_since
+			and tombless.towns.shaman_born == towns.shaman_born and tombless.towns.legitimacy == towns.legitimacy,
+			"houses' tombs and the tombs towns owe load back exactly; a save from before tombs has none, and keeps its leaders")
+
+	# When the town goes, its royal and stone tombs fall into ruin, remembered as what they were;
+	# a barrow stands on.
+	var mound := -1
+	for i in Towns._tiles_within(world, home, towns.field_far(t)):
+		if mound < 0 and PathFinder.distance(world, home, i) > towns.radius[t] and Towns.sowable(world, i) and world.roads[i] == 0:
+			mound = i
+	world.structure[mound] = WorldData.Structure.BARROW
+	towns._strike_camp(world, t)
+	_check(world.structure[on_hill] == WorldData.Structure.RUIN
+			and BuildingStyles.former(world, on_hill) == WorldData.Structure.ROYAL_TOMB
+			and world.structure[stone_spot] == WorldData.Structure.RUIN
+			and BuildingStyles.former(world, stone_spot) == WorldData.Structure.TOMB
+			and world.structure[mound] == WorldData.Structure.BARROW and Tombs.of_house(world, house) < 0,
+			"when its town goes, its royal tomb and stone tomb fall into ruin as what they were, and a barrow stands on")
+
+
+## What a town puts up in its square (docs/humans-plan.md, Phase 10, part 5): a fountain, a
+## ruler's statue and a monument to its victories (Decorations).
+func _check_decorations() -> void:
+	var sprite_rows: Array = load("res://tools/draw_tiles.gd").ROWS
+	var tables := Decorations.BUILT_AS.size() == Decorations.Kind.size() \
+			and Decorations.CHOICES.size() == Decorations.Kind.size() \
+			and Towns.LASTING.has(WorldData.Structure.FOUNTAIN) and Towns.LEFT_STANDING.has(WorldData.Structure.STATUE) \
+			and Towns.LEFT_STANDING.has(WorldData.Structure.MONUMENT)
+	for kind: int in Decorations.BUILT_AS:
+		tables = tables and kind < WorldData.Structure.size() and Towns.BUILDING_NAMES.has(kind) \
+				and Humans.BUILD_DAYS[kind] > 0.0 and WorldData.SOLID[kind] == 0 and BuildingStyles.kind_of(kind) < 0 \
+				and sprite_rows.has(WorldData.Structure.keys()[kind].to_lower()) and not Humans.FIRE_CATCHES.has(kind) \
+				and TerrainLayer.IN_THE_OPEN.has(kind)
+	_check(tables, "a fountain, a statue and a victory monument have their names, costs and drawings, none burns, and none is in the way")
+
+	# A town of three rings, its square round its fire paved in stone, its main streets running
+	# out from three of its six tiles.
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var day := world.day
+	var t := _live_bands(world)[0]
+	_plain_ways(world, t)
+	towns.settled[t] = 2
+	towns.radius[t] = Towns.BASE_RADIUS + 1
+	towns.wood[t] = 1000.0
+	towns.stone[t] = 1000.0
+	towns.clay[t] = 1000.0
+	towns.food[t] = 100.0 * towns.size[t]
+	var home := towns.home[t]
+	var square := PackedInt32Array()
+	for direction in 6:
+		var at := world.neighbour_table[home * 6 + direction]
+		square.append(at)
+		world.structure[at] = WorldData.Structure.NONE
+		world.roads[at] = Roads.Kind.STONE
+		var on := world.neighbour_table[at * 6 + direction]
+		world.roads[on] = Roads.Kind.STONE if direction % 2 == 0 else 0
+	towns._count_buildings(world, t)
+	var kinds: Array[int] = []
+	var scores: Array[float] = []
+	towns.wanted_buildings(world, t, kinds, scores)
+	var unplanned := not kinds.has(WorldData.Structure.FOUNTAIN)
+	_teach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	_teach(towns, t, Knowledge.Tech.MASONRY)
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var fountain := Decorations.spot(world, t)
+	var before := Unrest.cheer_of(world, t, day)
+	towns._begin_site(world, t, WorldData.Structure.FOUNTAIN, fountain, 1.0)
+	towns.build(world, t, fountain, Humans.BUILD_DAYS[WorldData.Structure.FOUNTAIN], day)
+	var image := TerrainLayer.build_structures(world)
+	_check(unplanned and kinds.has(WorldData.Structure.FOUNTAIN) and not kinds.has(WorldData.Structure.STATUE)
+			and not kinds.has(WorldData.Structure.MONUMENT) and fountain == square[1]
+			and world.structure[fountain] == WorldData.Structure.FOUNTAIN and world.roads[fountain] == Roads.Kind.STONE
+			and Decorations.has(towns, t, Decorations.Kind.FOUNTAIN)
+			and is_equal_approx(Unrest.cheer_of(world, t, day) - before, Decorations.FOUNTAIN_CHEER)
+			and roundi(image.get_pixelv(world.cell_of(fountain)).r * 255.0) == WorldData.Structure.FOUNTAIN
+			and _told(world, Chronicle.Kind.BUILT, t, "built a fountain in their square"),
+			"a planned town that knows masonry builds a fountain on its paved square, off its main streets, and it cheers its people")
+
+	# Once its chief has ruled it a good while, it raises a statue of them, which lends their
+	# rule legitimacy.
+	_teach(towns, t, Knowledge.Tech.CHIEFDOMS)
+	Leaders._first_chief(world, t, day)
+	var chief := towns.leader[t]
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var newly := not kinds.has(WorldData.Structure.STATUE)
+	towns.leader_since[t] = world.day - Decorations.STATUE_REIGN * WorldData.DAYS_PER_YEAR
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var statue := Decorations.spot(world, t)
+	towns._begin_site(world, t, WorldData.Structure.STATUE, statue, 1.0)
+	towns.build(world, t, statue, Humans.BUILD_DAYS[WorldData.Structure.STATUE], day)
+	var drift: Array[float] = []
+	for standing in 2:
+		world.structure[statue] = WorldData.Structure.STATUE if standing == 1 else WorldData.Structure.NONE
+		towns._count_buildings(world, t)
+		towns.legitimacy[t] = 50.0
+		Leaders._drift(world, t, day)
+		drift.append(towns.legitimacy[t])
+	world.structure[statue] = WorldData.Structure.STATUE
+	towns._count_buildings(world, t)
+	_check(newly and kinds.has(WorldData.Structure.STATUE) and statue == square[3]
+			and Decorations.has(towns, t, Decorations.Kind.STATUE)
+			and is_equal_approx(drift[1] - drift[0], Decorations.STATUE_LEGITIMACY * Leaders.DRIFT)
+			and _told(world, Chronicle.Kind.BUILT, t, "raised a statue of %s, their chief, in their square" % world.people.names[chief]),
+			"once its chief has ruled it ten years, it raises a statue of them in its square, which lends their rule legitimacy")
+
+	# A realm's capital, its glory high from battles won, raises a monument to its victories,
+	# which holds the realm together once the glory has faded.
+	var r := world.history.begin(world, t, day)
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var inglorious := not kinds.has(WorldData.Structure.MONUMENT)
+	world.history.glory[r] = Decorations.MONUMENT_GLORY
+	kinds.clear()
+	towns.wanted_buildings(world, t, kinds, scores)
+	var monument := Decorations.spot(world, t)
+	towns._begin_site(world, t, WorldData.Structure.MONUMENT, monument, 1.0)
+	towns.build(world, t, monument, Humans.BUILD_DAYS[WorldData.Structure.MONUMENT], day)
+	world.history.glory[r] = 0.0
+	var remembered := false
+	for reason: Array in Realms.cohesion_reasons(world, t, day):
+		remembered = remembered or (reason[0] == "a victory monument" and is_equal_approx(reason[1], Decorations.MONUMENT_COHESION))
+	_check(inglorious and kinds.has(WorldData.Structure.MONUMENT) and monument == square[5] and remembered
+			and Decorations.spot(world, t) == square[0]
+			and _told(world, Chronicle.Kind.BUILT, t, "raised a monument to their victories in their square"),
+			"a realm's capital, glorious from battles won, raises a monument to its victories, which holds its realm together after the glory fades")
+
+	# When the town goes, its fountain falls into ruin; its statue and monument stand on.
+	towns._strike_camp(world, t)
+	_check(world.structure[fountain] == WorldData.Structure.RUIN
+			and BuildingStyles.former(world, fountain) == WorldData.Structure.FOUNTAIN
+			and world.structure[statue] == WorldData.Structure.STATUE and world.structure[monument] == WorldData.Structure.MONUMENT,
+			"when its town goes, its fountain falls into ruin, and its statue and monument stand on")
+
+
 ## A new town split off from town `t` (with a share of its people), nearby; -1 if it
 ## couldn't.
 func _split_off(world: WorldData, t: int) -> int:
@@ -4035,6 +7261,15 @@ func _live_bands(world: WorldData) -> PackedInt32Array:
 		if world.towns.culture[t] >= 0:
 			found.append(t)
 	return found
+
+
+## Whether the annals have an entry of `kind` about realm `r` that mentions `text`.
+func _annal(world: WorldData, kind: Chronicle.Kind, r: int, text: String) -> bool:
+	var annals := world.annals
+	for k in annals.size():
+		if annals.kinds[k] == kind and annals.realms[k] == r and annals.texts[k].contains(text):
+			return true
+	return false
 
 
 ## The band nearest town `t`'s camp, leaving out `except`, or -1.
@@ -4061,6 +7296,33 @@ func _run_while(world: WorldData, going: Callable, days: int) -> void:
 
 
 ## Whether the chronicle has an entry of `kind` about town `t` that mentions `text`.
+## Gives town `t`'s people no ways of their own (Leanings), born or since, so its ruler's
+## temperament alone leans it.
+func _plain_ways(world: WorldData, t: int) -> void:
+	var p := world.towns.culture[t]
+	world.cultures.set_born(p, PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]))
+	for k in Leanings.COUNT:
+		world.cultures.drift[p * Leanings.COUNT + k] = 0.0
+
+
+## Makes the first grown-up of town `t` of temperament `temper` its leader; returns whether
+## there was one.
+func _lead_with(world: WorldData, t: int, temper: int) -> bool:
+	for i in world.people.members(t):
+		if not world.people.is_child(i, world.day) and Leaders.temper(world, i) == temper:
+			Leaders._set_leader(world, t, i, world.day)
+			return true
+	return false
+
+
+## Whichever of `among` comes first in `kinds`, or -1 if none is there.
+func _first_of(kinds: Array[int], among: Array) -> int:
+	for kind in kinds:
+		if kind in among:
+			return kind
+	return -1
+
+
 func _told(world: WorldData, kind: Chronicle.Kind, t: int, text: String) -> bool:
 	for k in world.chronicle.size():
 		if world.chronicle.kinds[k] == kind and world.chronicle.towns[k] == t and world.chronicle.texts[k].contains(text):

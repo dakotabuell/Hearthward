@@ -8,7 +8,9 @@ extends RefCounted
 ## See docs/humans-plan.md for the tree to come.
 ##
 ## Every table below has one entry per Tech, in order. Saves store what towns know as bits
-## of Tech: only ever add new ones at the end.
+## of Tech: only ever add new ones at the end. Techs below WORD are bits of one number (a
+## town's known, and forgotten), the rest bits of a second (known_more, forgotten_more), as
+## tech - WORD: see has and bit.
 
 enum Tech {
 	SPEARS, NETS, BASKETS, AXES, DRYING, BOWS, GRINDING, STORAGE, HUTS,
@@ -26,7 +28,11 @@ enum Tech {
 	CHARCOAL, CANDLES, LAMPS,
 	BARNS, WATERMILLS, WINDMILLS,
 	PLANK_BOATS, SAILS,
+	KILNS, HORSE_MILLS, OIL_PRESSES,
+	SAWMILLS, FULLING, TRIP_HAMMERS, GUILDS,
 }
+## Techs from WORD on are bits of a town's second number (see the top).
+const WORD := 64
 enum Category { TOOLS, FOOD, BUILDING, FARMING, BELIEF, SOCIETY, HEALING, METALS, WAR, CLOTH }
 
 const NAMES: Array[String] = [
@@ -47,6 +53,8 @@ const NAMES: Array[String] = [
 	"charcoal burning", "tallow candles", "oil lamps",
 	"barns", "watermills", "windmills",
 	"plank boats", "sailing ships",
+	"brick and tile kilns", "horse mills", "oil presses",
+	"sawmills", "fulling mills", "hammer mills", "guilds",
 ]
 ## How the chronicle puts learning it: "Ostra of the Kavari learned to ...". Techs that are
 ## tools (Items) aren't told when they're learned but when the first is made.
@@ -76,6 +84,10 @@ const LEARNED: Array[String] = [
 	"build barns for their harvests and their herds", "grind their grain at watermills",
 	"grind their grain at windmills",
 	"build boats of planks and fish from them on open water", "rig their ships with sails",
+	"fire bricks and roof tiles in kilns", "grind their grain at mills turned by horses",
+	"press oil from seeds and olives for their lamps",
+	"saw timber into planks at mills turned by water", "full their cloth at mills turned by water",
+	"forge iron under hammers turned by water", "band their crafts together in guilds",
 ]
 const CATEGORIES: Array[Category] = [
 	Category.TOOLS, Category.FOOD, Category.TOOLS, Category.TOOLS, Category.FOOD, Category.TOOLS, Category.FOOD,
@@ -97,15 +109,22 @@ const CATEGORIES: Array[Category] = [
 	Category.METALS, Category.TOOLS, Category.TOOLS,
 	Category.FARMING, Category.FARMING, Category.FARMING,
 	Category.TOOLS, Category.TOOLS,
+	Category.BUILDING, Category.FARMING, Category.FOOD,
+	Category.BUILDING, Category.CLOTH, Category.METALS, Category.SOCIETY,
 ]
-## The techs each needs first, as bits of Tech.
+## The techs each needs first, as bits of Tech: those below WORD here, the rest in NEEDS_MORE.
 ## The tree is a graph: a tech can't be learned (or picked up from neighbours) before these.
 ## The lessons set the pace; this sets the order:
 ## - fishing and boats: spears, then fishing rods, then nets; fish traps once a band has
 ##   spears and baskets; rafts once it has axes and baskets, then (with nets) canoes;
 ## - farming: baskets, gardens, digging sticks, then (with huts) plots, hoes (with axes)
 ##   and sickles (with grinding stones), then irrigation and wells (with hoes); pottery
-##   once a band stores food and gardens.
+##   once a band stores food and gardens;
+## - the Classical era's crafts and the Medieval's mills (docs/humans-plan.md, Phase 10):
+##   kilns for bricks and tiles once a town fires pots, burns charcoal and lays roads; horse
+##   mills once it grinds grain, tames horses and lays roads; oil presses with iron for the
+##   screw; and mills turned by water for sawing timber, fulling cloth and hammering iron
+##   once it has watermills, and guilds once its towns are planned and its cloth fulled.
 const NEEDS: Array[int] = [
 	0,
 	1 << Tech.FISHING_RODS,
@@ -166,6 +185,33 @@ const NEEDS: Array[int] = [
 	1 << Tech.WATERMILLS | 1 << Tech.MASONRY,
 	1 << Tech.CANOES | 1 << Tech.BRONZE,  # Planks, cut and fitted with bronze tools.
 	1 << Tech.PLANK_BOATS | 1 << Tech.WEAVING,  # Sailcloth.
+	1 << Tech.POTTERY | 1 << Tech.CHARCOAL | 1 << Tech.ROADS,  # Kilns hotter than a potter's, for builders.
+	1 << Tech.GRINDING | 1 << Tech.HORSES | 1 << Tech.ROADS,
+	1 << Tech.GRINDING | 1 << Tech.POTTERY | 1 << Tech.IRON,  # The fruit crushed, then pressed with an iron screw.
+	1 << Tech.WATERMILLS | 1 << Tech.FORESTRY,
+	1 << Tech.WATERMILLS | 1 << Tech.WEAVING,
+	1 << Tech.WATERMILLS | 1 << Tech.CHARCOAL,
+	1 << Tech.TOWN_PLANNING,  # And fulling (NEEDS_MORE): the cloth-makers' were the first.
+]
+## The techs from WORD on that each needs first (see NEEDS), as bits of Tech - WORD.
+const NEEDS_MORE: Array[int] = [
+	0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0,
+	0, 0, 0, 0,
+	0,
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0,
+	0, 0,
+	0, 0,
+	0,
+	0, 0, 0,
+	0, 0, 0,
+	0, 0,
+	0, 0, 0,
+	0, 0, 0, 1 << (Tech.FULLING - WORD),
 ]
 ## Living together: the bit of TAUGHT_BY for techs a town learns from being a community.
 const LIVING := 1 << Towns.Job.NONE
@@ -236,6 +282,13 @@ const TAUGHT_BY: Array[int] = [
 	1 << Towns.Job.FARM | 1 << Towns.Job.BUILD,
 	1 << Towns.Job.FISH | 1 << Towns.Job.WOOD | 1 << Towns.Job.CRAFT,
 	1 << Towns.Job.SAIL | 1 << Towns.Job.FISH | 1 << Towns.Job.TRADE,
+	1 << Towns.Job.CLAY | 1 << Towns.Job.BUILD | 1 << Towns.Job.CRAFT,  # And potters' shifts (Artisans.TEACHES).
+	1 << Towns.Job.FARM | 1 << Towns.Job.TAME | 1 << Towns.Job.BUILD,
+	1 << Towns.Job.FARM | 1 << Towns.Job.GATHER | 1 << Towns.Job.CRAFT,
+	1 << Towns.Job.WOOD | 1 << Towns.Job.BUILD,  # And carpenters' shifts,
+	1 << Towns.Job.BUILD,  # weavers',
+	1 << Towns.Job.MINE | 1 << Towns.Job.BUILD,  # and smiths'.
+	LIVING | 1 << Towns.Job.TRADE | 1 << Towns.Job.SHOP,
 ]
 ## Lessons to learn each. A band of twenty makes three dozen trips a month or so, a few of
 ## them hunting, so the first techs come within a few years and the rest over a decade or two.
@@ -256,15 +309,37 @@ const LESSONS: Array[float] = [
 	250.0, 300.0, 250.0,
 	300.0, 400.0, 350.0,
 	400.0, 400.0,
+	500.0, 300.0, 350.0,
+	500.0, 500.0, 600.0, 600.0,
 ]
 ## Herbal remedies cut everyday illness to HERBS_ILLNESS (and deaths from sickness, see
 ## Diseases); clean camps cut it to CLEAN_ILLNESS in a village (and the flux).
 const HERBS_ILLNESS := 0.85
 const CLEAN_ILLNESS := 0.85
+## Techs it takes many hands to keep (docs/humans-plan.md, Phase 9): a town keeps one only
+## while the towns it's in touch with (Ties.in_touch: its realm, its trading partners and
+## its allies) that know it have KEPT_BY people or more. Below that it forgets it with
+## FORGET_CHANCE a year (and first any tech that needs it), keeping KEPT_LESSONS of its
+## lessons, so it learns it again sooner, but not until it could keep it, or until someone
+## works it out again: with RELEARN_CHANCE a year, a generation on or so. They're taught only
+## along those ties, too. Whatever needs a fragile tech is fragile too. FRAGILE holds those
+## below WORD, as bits of Tech, and FRAGILE_MORE the rest, as bits of Tech - WORD.
+const FRAGILE := 1 << Tech.MASONRY | 1 << Tech.SIEGE_ENGINES | 1 << Tech.TOWN_PLANNING | 1 << Tech.WATERMILLS \
+		| 1 << Tech.WINDMILLS | 1 << Tech.PLANK_BOATS | 1 << Tech.SAILS | 1 << Tech.KILNS
+const FRAGILE_MORE := 1 << (Tech.SAWMILLS - WORD) | 1 << (Tech.FULLING - WORD) \
+		| 1 << (Tech.TRIP_HAMMERS - WORD) | 1 << (Tech.GUILDS - WORD)
+const KEPT_BY := 400
+const FORGET_CHANCE := 0.1
+const KEPT_LESSONS := 0.5
+const RELEARN_CHANCE := 0.04
 ## Share of a tech's lessons a town learns each month from each town it knows that knows
-## it: SAME_PEOPLE from its own people, STRANGERS from others.
+## it: SAME_PEOPLE from its own people or a trading partner (along the ties between them:
+## NEIGHBOURS_TEACH, in Ties.Tie's order, the best of them), and at least STRANGERS from
+## any other, more or less with its leanings (Leanings.Choice.STRANGERS: more for a faith of
+## openness or a people open to strangers), though never more than from its own.
 const SAME_PEOPLE := 0.08
 const STRANGERS := 0.03
+const NEIGHBOURS_TEACH: Array[float] = [SAME_PEOPLE, SAME_PEOPLE, 0.0, 0.0, 0.0, 0.0, 0.0]
 
 # --- What they do ------------------------------------------------------------------------------
 
@@ -329,12 +404,50 @@ static func age(known: int) -> String:
 
 static func _count(bits: int) -> int:
 	var n := 0
-	for tech in Tech.size():
+	for tech in mini(Tech.size(), WORD):
 		if bits & (1 << tech):
 			n += 1
 	return n
 
 
-## Whether a town that knows `known` can start learning `tech`.
-static func can_learn(known: int, tech: int) -> bool:
-	return known & (1 << tech) == 0 and known & NEEDS[tech] == NEEDS[tech]
+## Whether `tech` is among the techs `low` and `high` hold: techs below WORD as bits of
+## `low`, the rest as bits of `high` (tech - WORD), as a town's known and known_more do.
+static func has(low: int, high: int, tech: int) -> bool:
+	return (low if tech < WORD else high) & (1 << (tech % WORD)) != 0
+
+
+## The bit `tech` is in its number (see has).
+static func bit(tech: int) -> int:
+	return 1 << (tech % WORD)
+
+
+## Whether `tech` needs `other` first (NEEDS, NEEDS_MORE).
+static func needs(tech: int, other: int) -> bool:
+	return has(NEEDS[tech], NEEDS_MORE[tech], other)
+
+
+## Whether `tech` is one it takes many hands to keep (FRAGILE, FRAGILE_MORE).
+static func is_fragile(tech: int) -> bool:
+	return has(FRAGILE, FRAGILE_MORE, tech)
+
+
+## Whether a town that knows `known` and `known_more` (see has) can start learning `tech`.
+static func can_learn(known: int, known_more: int, tech: int) -> bool:
+	if (known if tech < WORD else known_more) & (1 << (tech % WORD)):
+		return false
+	return known & NEEDS[tech] == NEEDS[tech] and known_more & NEEDS_MORE[tech] == NEEDS_MORE[tech]
+
+
+static var _taught: Array[PackedInt32Array] = []
+
+
+## The techs a trip of `job` (a Towns.Job) teaches (TAUGHT_BY), in order.
+static func taught_by(job: int) -> PackedInt32Array:
+	if _taught.is_empty():
+		for each in Towns.Job.size():
+			var techs := PackedInt32Array()
+			for tech in Tech.size():
+				if TAUGHT_BY[tech] & (1 << each):
+					techs.append(tech)
+			_taught.append(techs)
+	return _taught[job]

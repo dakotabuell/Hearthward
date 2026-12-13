@@ -18,6 +18,10 @@ extends RefCounted
 ##   the walls stands a gate.
 ## Once a year a capital that knows roads has a road built to each of its vassals, and a town
 ## to each it has traded with, within ROAD_RANGE: each town builds half, from its end.
+##
+## Roads go to ruin (Phase 9): in each tile's yearly turn (WorldSimulation), a road more than
+## KEPT_RANGE from any town's edge decays with DECAY, a stone road to dirt and a dirt road to
+## nothing. Roads still between towns that deal with each other are built again (above).
 
 ## The kinds of road, the bits of the roads byte that hold one, and the gate's bits.
 enum Kind { NONE, DIRT, STONE }
@@ -36,6 +40,10 @@ const MOST_RADIUS := 4
 const ROAD_BUILDERS := 0.12
 ## How far a capital builds roads to its vassals, and towns to their trading partners.
 const ROAD_RANGE := 40
+## Roads more than this far from any town's edge decay, with these chances a year by Kind:
+## a stone road in about 30 years, a dirt road in about 15.
+const KEPT_RANGE := 12
+const DECAY: Array[float] = [0.0, 1.0 / 15.0, 1.0 / 30.0]
 ## What the way a road (or a traveller) takes counts each tile as, by what's there: lower is
 ## better. A step on a stone road is the cheapest; ground with something built on it is
 ## gone round where it can be.
@@ -54,9 +62,29 @@ const TRAVEL_FAR := 12
 ## Buildings a street pulls down in its way (to be built again elsewhere); it goes round
 ## the rest.
 const DEMOLISHED: Array[int] = [WorldData.Structure.TENT, WorldData.Structure.HUT, WorldData.Structure.HOUSE,
-		WorldData.Structure.STONE_HOUSE, WorldData.Structure.DRYING_RACK, WorldData.Structure.STORAGE_PIT,
+		WorldData.Structure.STONE_TIMBER_HOUSE, WorldData.Structure.STONE_HOUSE, WorldData.Structure.DRYING_RACK,
+		WorldData.Structure.STORAGE_PIT,
 		WorldData.Structure.DAMAGED_HUT, WorldData.Structure.DAMAGED_RACK, WorldData.Structure.DAMAGED_PIT,
 		WorldData.Structure.RUIN, WorldData.Structure.GARDEN]
+
+
+## A road's yearly turn (WorldSimulation), with `roll` (0 to 1): if it isn't kept up, it may
+## decay (DECAY), stone to dirt and dirt to nothing. Returns whether it did.
+static func decay(world: WorldData, i: int, roll: float) -> bool:
+	var road := world.roads[i]
+	if road & GATE or roll >= DECAY[road & KIND] or kept(world, i):
+		return false
+	world.roads[i] = road - 1
+	return true
+
+
+## Whether the road on tile `i` is kept up: within KEPT_RANGE of a town's edge.
+static func kept(world: WorldData, i: int) -> bool:
+	var towns := world.towns
+	for t in towns.culture.size():
+		if towns.culture[t] >= 0 and PathFinder.distance(world, i, towns.home[t]) <= KEPT_RANGE + towns.radius[t]:
+			return true
+	return false
 
 
 ## Tiles someone walks in a turn from tile `i`: more along a road.
@@ -81,6 +109,7 @@ static func can_lay(world: WorldData, i: int, street: bool) -> bool:
 static func lay(world: WorldData, i: int, kind: int, street: bool) -> void:
 	if street and world.structure[i] in DEMOLISHED:
 		world.structure[i] = WorldData.Structure.NONE
+		world.remains.erase(i)
 	if Plants.IS_TREE[world.vegetation[i]] == 1 or Plants.IS_FOOD[world.vegetation[i]] == 1:
 		world.vegetation[i] = WorldData.Vegetation.GRASS
 		world.plant_age[i] = 0

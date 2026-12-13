@@ -85,9 +85,19 @@ const ANIMAL_SHARE := 0.6
 ## - SOWN_LATE: a crop sown during its ripe months, too late to ripen until next year.
 enum FoodStage { GROWING, RIPE, SOWN_LATE }
 
-enum _Roll { STARTING_AGE, DEATH, REGROWTH, MEADOW, SEEDLING, MEADOW_GROWTH, RUIN }
-## Ruins crumble away with this chance a year.
+enum _Roll { STARTING_AGE, DEATH, REGROWTH, MEADOW, SEEDLING, MEADOW_GROWTH, RUIN, ROAD }
+## Ruins crumble away with this chance a year, divided by how much longer than most the ruin
+## of what stood there lasts (RUIN_LASTS, by WorldData.Structure, as WorldData.remains has it):
+## wattle, thatch and timber soon rot into the grass, while stone stands for generations, and
+## a house's tomb longest of all (Tombs).
 const RUIN_FADES := 0.08
+const RUIN_LASTS := {
+	WorldData.Structure.HUT: 0.6, WorldData.Structure.DRYING_RACK: 0.5, WorldData.Structure.STORAGE_PIT: 0.5,
+	WorldData.Structure.HOUSE: 0.8, WorldData.Structure.STONE_TIMBER_HOUSE: 1.5,
+	WorldData.Structure.STONE_HOUSE: 2.5, WorldData.Structure.STONE_TEMPLE: 2.5, WorldData.Structure.KEEP: 3.0,
+	WorldData.Structure.GREAT_TEMPLE: 3.0, WorldData.Structure.TEMPLE_TOWER: 3.0, WorldData.Structure.PRIESTS_HOUSE: 1.5,
+	WorldData.Structure.TOMB: 5.0, WorldData.Structure.ROYAL_TOMB: 8.0, WorldData.Structure.FOUNTAIN: 2.5,
+}
 ## Leaf litter and roots: soil under trees makes up FOREST_SOIL of the gap each year to
 ## FOREST_RICHNESS above its natural fertility (as far as 1), and under meadows MEADOW_SOIL
 ## of the gap to MEADOW_RICHNESS above it. Worn-out soil left to them recovers so, over
@@ -138,6 +148,7 @@ static func prepare(world: WorldData) -> void:
 	world.towns.prepare(world)
 	world.armies.prepare(world)
 	world.ships.prepare(world)
+	world.history.prepare(world)
 	Eras.prepare(world)
 	var tiles := world.terrain.size()
 	world.seasonal_tiles.clear()
@@ -217,9 +228,13 @@ static func _start_day(world: WorldData) -> void:
 		# stays the same.
 		world.seasonal_count = world.seasonal_tiles.size()
 		Eras.monthly(world, world.day)
+		world.history.monthly(world, world.day)
+		if world.day % WorldData.DAYS_PER_YEAR == 0 and world.day > 0:
+			Leanings.yearly(world, world.day)  # Peoples' ways drift with what befell them.
 
 
-## The yearly turns of the tiles from `from` to `to` of the way through today's share.
+## The yearly turns of the tiles from `from` to `to` of the way through today's share: trees
+## grow, meadows spread, ruins crumble and roads far from any town decay (Roads).
 @warning_ignore("integer_division")
 static func _yearly_turns(world: WorldData, from: float, to: float) -> void:
 	if to <= from:
@@ -243,8 +258,12 @@ static func _yearly_turns(world: WorldData, from: float, to: float) -> void:
 			if soil < richest:
 				world.fertility[i] = soil + (richest - soil) * MEADOW_SOIL
 			changed = _seed_meadow(world, i, year) or _grow_meadow(world, i, year)
-		if world.structure[i] == WorldData.Structure.RUIN and _chance(world, i, year, _Roll.RUIN) < RUIN_FADES:
+		if world.structure[i] == WorldData.Structure.RUIN and _chance(world, i, year, _Roll.RUIN) \
+				< RUIN_FADES / float(RUIN_LASTS.get(BuildingStyles.former(world, i), 1.0)):
 			world.structure[i] = WorldData.Structure.NONE
+			world.remains.erase(i)
+			changed = true
+		if world.roads[i] & Roads.KIND and Roads.decay(world, i, _chance(world, i, year, _Roll.ROAD)):
 			changed = true
 		if changed:
 			world.changed_tiles.append(i)

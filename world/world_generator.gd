@@ -151,8 +151,9 @@ enum _Stream {
 }
 ## Deposits of each WorldData.Ore (after NONE) for every 100,000 tiles, and how many tiles
 ## each covers. Copper lies in hills and mountains, tin (rarer) in mountains, and iron
-## (commonest) in hills and in low wet ground beside shallow water (bog iron).
-const ORE_DEPOSITS: Array[float] = [0.0, 30.0, 6.0, 40.0]
+## (commonest) in hills and in low wet ground beside shallow water (bog iron). Gold and
+## silver, rarest of all, lie in hills and mountains.
+const ORE_DEPOSITS: Array[float] = [0.0, 30.0, 6.0, 40.0, 3.0, 4.0]
 const DEPOSIT_TILES := [2, 6]
 ## Loads of ore in each tile of a deposit (see Towns, mining). At most 255.
 const ORE_LOADS := 200
@@ -757,14 +758,18 @@ static func _spread_soil(world: WorldData) -> void:
 
 ## Lays deposits of ore (ORE_DEPOSITS), from the world's seed, so a world always has the
 ## same: each grows from a tile where its ore can lie to the tiles beside it that can hold it
-## too. Saves from before metals get their ore this way as they load.
-static func lay_ore(world: WorldData) -> void:
+## too. Saves from before metals get their ore this way as they load. With `precious_only`,
+## for a world saved before gold and silver, it lays only those, where a new world of the
+## same seed has them, on tiles with no ore, and leaves the rest as it was.
+static func lay_ore(world: WorldData, precious_only := false) -> void:
 	var tiles := world.terrain.size()
 	world.ore_tiles = PackedInt32Array()  # Listed afresh when next wanted.
-	world.ore.resize(tiles)
-	world.ore.fill(WorldData.Ore.NONE)
-	world.ore_left.resize(tiles)
-	world.ore_left.fill(0)
+	var ore := PackedByteArray()
+	ore.resize(tiles)
+	ore.fill(WorldData.Ore.NONE)
+	var ore_left := PackedByteArray()
+	ore_left.resize(tiles)
+	ore_left.fill(0)
 	var rng := _rng(world, _Stream.ORE)
 	var wet := _near_water(world, 1)
 	# Where each kind can lie, found with the arrays' own searches rather than a loop over
@@ -778,29 +783,40 @@ static func lay_ore(world: WorldData) -> void:
 		var ground := world.terrain[i]
 		if ground == WorldData.Terrain.GRASS or ground == WorldData.Terrain.DIRT:
 			iron.append(i)
-	var places: Array[PackedInt32Array] = [PackedInt32Array(), copper, tin, iron]
+	var places: Array[PackedInt32Array] = [PackedInt32Array(), copper, tin, iron, copper, copper]
+	# (Each kind's deposits are laid after those before it, so adding kinds at the end leaves
+	# the others where they were.)
 	for kind in range(1, WorldData.Ore.size()):
 		var where := places[kind]
 		if where.is_empty():
 			continue
 		for d in roundi(ORE_DEPOSITS[kind] * tiles / 100000.0):
 			var start := where[rng.randi_range(0, where.size() - 1)]
-			if world.ore[start] != WorldData.Ore.NONE:
+			if ore[start] != WorldData.Ore.NONE:
 				continue
 			var size := rng.randi_range(DEPOSIT_TILES[0], DEPOSIT_TILES[1])
 			var deposit := PackedInt32Array([start])
-			world.ore[start] = kind
-			world.ore_left[start] = ORE_LOADS
+			ore[start] = kind
+			ore_left[start] = ORE_LOADS
 			var k := 0
 			while deposit.size() < size and k < deposit.size():
 				for next in world.neighbours(deposit[k]):
 					if deposit.size() >= size:
 						break
-					if world.ore[next] == WorldData.Ore.NONE and _holds_ore(world, next, kind, wet) and rng.randf() < 0.7:
-						world.ore[next] = kind
-						world.ore_left[next] = ORE_LOADS
+					if ore[next] == WorldData.Ore.NONE and _holds_ore(world, next, kind, wet) and rng.randf() < 0.7:
+						ore[next] = kind
+						ore_left[next] = ORE_LOADS
 						deposit.append(next)
 				k += 1
+	if not precious_only:
+		world.ore = ore
+		world.ore_left = ore_left
+		return
+	for kind in range(WorldData.Ore.GOLD, WorldData.Ore.size()):
+		for i in _all_of(ore, kind):
+			if world.ore[i] == WorldData.Ore.NONE:
+				world.ore[i] = kind
+				world.ore_left[i] = ore_left[i]
 
 
 ## Every index of `values` that holds `value`, in order.
@@ -825,6 +841,8 @@ static func _holds_ore(world: WorldData, i: int, kind: int, wet: PackedByteArray
 		WorldData.Ore.IRON:
 			return ground == WorldData.Terrain.HILLS or ((ground == WorldData.Terrain.GRASS
 					or ground == WorldData.Terrain.DIRT) and wet[i] == 1)
+		WorldData.Ore.GOLD, WorldData.Ore.SILVER:
+			return ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.MOUNTAIN
 	return false
 
 

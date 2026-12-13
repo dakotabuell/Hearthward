@@ -18,10 +18,11 @@ see the [README](../README.md); for the design behind it and what comes next,
 | Pause menu | Esc                | **Menu** (top right)      | **Menu** (top right)      |
 | Band panel |                    | Click a person or camp    | Click a person or camp    |
 | Chronicle  |                    | **Chronicle** (top right) | **Chronicle** (top right) |
+| History    | `H`                | **History** (top right)   | **History** (top right)   |
 
 The camera starts zoomed out to show the whole map. Space stops the clock and starts it
-again at the speed it had. Esc closes the band panel or the chronicle before it opens
-the pause menu. The keys are actions in the project's Input Map, so they can
+again at the speed it had. Esc closes the band panel, the chronicle or the History panel
+before it opens the pause menu. The keys are actions in the project's Input Map, so they can
 be rebound in Godot under **Project Settings > Input Map**.
 
 **Skip ahead** fast-forwards 1, 10, 50 or 100 years, as fast as the world will run,
@@ -245,7 +246,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     pairs, a few days' walk apart, so they meet as they spread. Each people has its own
     made-up language ([language.gd](../world/language.gd)), so the names of its people and
     bands sound alike and unlike their neighbours': the Kavari's bands might be Ostra and
-    Tamu. The **People** setting on the New World screen sets how many bands there are.
+    Tamu. Its sounds change as the ages pass, and its names with them (**Names**, below).
+    The **People** setting on the New World screen sets how many bands there are.
   - **A band's work.** Each band decides what needs doing and sends its people out:
     gathering wild grain, beans, vegetables and berries when they ripen, foraging roots,
     greens and nuts in the meadows and woods (which leaves less for the grazing animals),
@@ -258,9 +260,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Stores and seasons.** Everything is brought back to camp and eaten from the band's
     stores, which spoil slowly. Plants grow back from spring to autumn but not in winter,
     so the band has to put food by in summer and autumn to last through the cold.
-  - **Life and death.** Women have children while their band is fed. People die of old
-    age, illness and hunger (mostly in late winter), of thirst if their camp has no water,
-    and in fighting.
+  - **Life and death.** Women have children while their band is fed, but not while they
+    nurse: a mother nurses each child for two years before she has another (one year in a
+    village, where children are weaned sooner, on porridge), and each birth puts her life
+    at risk (one in a hundred). People die of old age, illness and hunger (mostly in late
+    winter), of thirst if their camp has no water, in childbirth, and in fighting. Crowding
+    breeds sickness: past 100 people, a town sees half as much everyday illness again for
+    each hundred more, up to two and a half times as much (clean camps halve the rise). So
+    a world grows quickly while there's land to spare, and slowly once it's full.
   - **Water.** A band needs water within 2 tiles of its camp, or a well. Without it, its
     people die of thirst and it moves to water. A band that knows wells may camp up to 8
     tiles from water, fetching it until it has dug its well, which it builds first.
@@ -324,6 +331,13 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | Barns                   | Farming, taming, building        | The plough, axes       | Barns: food kept dry, more milk and eggs (below)  |
     | Watermills              | Farming, building, making tools  | Grinding stones, iron  | Watermills by the streams grind the grain (below) |
     | Windmills               | Farming, building                | Watermills, masonry    | Windmills on open ground grind the grain (below)  |
+    | Brick and tile kilns    | Digging clay, building, making tools, potters' shifts | Pottery, charcoal, roads | A brickworks: roofs of tile (below) |
+    | Horse mills             | Farming, taming, building        | Grinding stones, horses, roads | A horse mill turned by its horses or cattle (below) |
+    | Oil presses             | Farming, gathering, making tools | Grinding stones, pottery, iron | Oil pressed from the harvest for lamps (below) |
+    | Sawmills                | Fetching wood, building, carpenters' shifts | Watermills, forestry | A sawmill: planks, and more furniture (below) |
+    | Fulling mills           | Building, weavers' shifts        | Watermills, weaving    | A fulling mill: more cloth (below)                |
+    | Hammer mills            | Mining, building, smiths' shifts | Watermills, charcoal   | A hammer mill: more metalware, tools sooner (below) |
+    | Guilds                  | Living together, trading, workshop shifts | Town planning, fulling mills | Workshops grow into works (below) |
     | Dugout canoes           | Fishing, fetching wood           | Axes, nets, rafts      | Canoes: cross water, fish out on it (1.8 × catch) |
     | Plank boats             | Fishing, fetching wood, making tools | Canoes, bronze     | A dock, and boats of planks to fish from (below)  |
     | Sailing ships           | Sailing, fishing, trading        | Plank boats, weaving   | Ships under sail: bigger, faster, further (below) |
@@ -341,13 +355,15 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | The plough              | Farming                          | Cattle, hoes           | Ploughs: with an ox, sow six fields a turn        |
 
     "Living together" teaches a town a lesson a month for every ten of its people. A band
-    also learns what the bands it knows know: in about a year from its own people
-    or its trading partners, and about three times as slowly from strangers. An age is a
-    label for what a band knows. Bands start in the Old Stone Age. One that knows three
-    of nets, bows, drying, storage pits, baskets, huts, grinding stones, fish traps,
-    fishing rods and rafts is in the Middle Stone Age. One that knows plots and two of hoes,
-    sickles, pottery, irrigation, grinding stones, hens, cattle and the plough is in the
-    New Stone Age.
+    also learns what the bands it knows know: in about a year from its own people or its
+    trading partners, and about three times as slowly from strangers (faster for a people
+    open to strangers or a faith of openness, though never faster than from its own, and
+    slower for an insular one). An age is a label for what a band knows. Bands start in the
+    Old Stone Age. One that knows three of nets, bows, drying, storage pits, baskets, huts,
+    grinding stones, fish traps, fishing rods and rafts is in the Middle Stone Age. One that
+    knows plots and two of hoes, sickles, pottery, irrigation, grinding stones, hens, cattle
+    and the plough is in the New Stone Age. (There are more techs than one number's 64 bits
+    hold, so a town keeps the last of them, the Medieval mills and guilds, in a second.)
   - **Homesteads and building.** A band of 12 or more that knows huts and how to keep
     food (drying or storage pits) settles down as a homestead, if there's enough food and
     wood around its camp. A homestead stays put unless it starves, and builds one thing at a time
@@ -356,7 +372,36 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     storage pit for every 15 people. Its people fetch what each building takes (wood,
     stone from hills, mountains and gravel, and clay from muddy banks, going without
     whatever isn't near), then build it: a hut takes 20 days of work, shared among its
-    builders. The map shows the building going up.
+    builders. The map shows the building going up, and the town panel what it's building
+    or gathering materials for.
+  - **Choosing what to build.** Repairs come first, then breached walls, then a well where
+    water is far. Everything else a town weighs ([towns.gd](../world/towns.gd),
+    `choose_building`): each building it wants scores how much it matters, times how short
+    of it the town is, times how readily its ways build for that purpose (a row of
+    weights over its leanings, as its other choices have: see Peoples' ways). It builds
+    the best there's room for.
+    - Shelter matters most while many are in tents: a dwelling scores 2 for a town all in
+      tents, falling as they're housed (never under 0.5).
+    - Walls score 3 at war, 1 while only threatened; an inn 2 once the town grumbles, 1
+      otherwise; barns, mills, docks and ships 1; shrines, standing stones and temples 0.8;
+      the next trade's workshop 0.7 (see Trades and workshops); a brickworks, an oil press
+      and the trades' mills 0.6 (see Manufacturing); storage pits up to 0.6; a tomb owed to its
+      ruling house 0.6 (see Tombs); a workshop grown into a works, a drying rack, a pen and a
+      smelter 0.5; a temple's priests' house, tower and sacred place 0.4 (see Temples
+      spread); a fountain, a statue and a victory monument in its square 0.35 (see Roads and
+      growing towns); old dwellings rebuilt finer, the temple in stone or as a great temple, or the
+      ruling house's tomb as a royal tomb, 0.3; ditches 0.25. So once half its people are housed, a town's walls, inn, barns and mills
+      come before more dwellings, its workshops once two thirds are, and its racks and pens
+      before the last few.
+    - Its ways move them: a devout town builds its temple before its huts (a temple scores
+      2.1 at devout 0.8), a worldly one after its barns; the warlike and insular wall
+      themselves in sooner; the mercantile and open build docks, ships and inns sooner (and
+      the mercantile workshops and works); the warlike and mercantile their smelters,
+      brickworks, presses and mills; the self-sufficient and close-knit barns, racks and pits;
+      the hierarchical rebuild their dwellings and temple finer sooner, and raise its
+      towers, their rulers' tombs, statues and monuments sooner; the devout build its
+      priests' house and sacred place sooner; the mercantile, open and worldly their
+      fountains.
   - **Gardens, plots and villages.** Farming grows gradually.
     - **Gardens.** A band that knows gardens sows a few near its camp each spring, from
       the seed of wild wheat, beans and vegetables, and reaps them when they ripen. A
@@ -421,19 +466,36 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Leaders.** Every band has a leader, named in its panel. At first it's the eldest
     grown-up. A town that knows councils is led by a council of elders, and one that
     knows chiefs by a chief, for life.
-    - A chief founds a house. Children belong to their mother's house, so a chief who's a
-      man takes a wife into his, and her children carry it on. When a chief dies, the
+    - A chief founds a house, named after them in their people's tongue: "the Tamids", or,
+      among peoples who name houses so, "the house of Tamo" (**Names**, below). Children
+      belong to their mother's house, so a chief who's a man takes a wife into his, and
+      her children carry it on. When a chief dies, the
       eldest of the house in the town takes over. With no heir, a new chief founds a new
       house, or, if the town's rule is weak, it splits over it.
-    - Each leader has a temperament, which shows in what their town does. A bold one
-      raids more and goes to war sooner, a cautious one raids less and makes peace sooner,
-      a generous one shares more, a pious one builds for the faith first, a proud one never
-      submits, and a wise one's town learns faster.
-    - A council raids less. A chief leads their fighters, who fight a tenth harder, and
-      chiefs and shamans don't do the everyday work.
+    - Each leader has a temperament, which leans what their town does, along with its
+      people's ways and its faith (**Ways**, below). A bold one raids more and goes to war
+      sooner, a cautious one raids less and makes peace sooner, a generous one shares
+      more, a pious one builds for the faith first, a proud one never submits, and a wise
+      one's town learns faster.
+    - A council, which must agree, raids less and goes to war later. A chief leads their
+      fighters, who fight a tenth harder, and chiefs and shamans don't do the everyday
+      work.
     - **Legitimacy** (0–100) is how far a town accepts its rule. A shaman, a shrine or
-      temple and a chief's years raise it; hunger and paying tribute lower it, and raids
-      won or lost move it. A hungry band with weak rule is likelier to split in a quarrel.
+      temple, its ruling house's tomb, a statue of its chief and a chief's years raise it;
+      hunger and paying tribute lower it, and raids won or lost move it. A hungry band with
+      weak rule is likelier to split in a quarrel.
+    - **Tombs** ([tombs.gd](../world/tombs.gd)). When the first of a ruling house's chiefs
+      dies in power, their town raises the house a tomb, where its dead are laid. It stands
+      a little way off, past the town's rings, among or beyond its fields: on a rise if
+      there's one, and beside the tombs already there, so a town that has had several
+      houses has a burial ground. It's a **barrow**, a mound of turf over a chamber of
+      stone, or, once the town knows masonry, with stone near its camp, a **stone tomb** in
+      its people's style. A house that comes to rule a kingdom rebuilds its tomb as a
+      **royal tomb**, where it stands. While its tomb stands, the house holds its town the
+      more firmly, whatever its fortunes: 5 legitimacy, 10 for a royal tomb. The chronicle
+      tells of each ("Ostra raised a barrow for the dead of the house of Tamo"). A tomb
+      outlasts its house: a barrow stands on when its town is gone, and a stone tomb falls
+      into a ruin that lasts longer than any other.
   - **Faiths.** A band that learns of spirits and totems takes up its kin's faith, or its
     teacher's, or begins one of its own, honouring what it lives with: the deer mother
     for hunters, the spirit of the waters by a lake, the earth mother for farmers, the
@@ -442,15 +504,115 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     or openness), which nudge what its towns do.
     - Towns of one faith like each other more (+20), and zealous ones dislike the rest.
     - Faiths spread: a town may turn to the faith that pulls on it harder than its own
-      holds it, by kin, trade, overlords and allies, shrines and temples.
+      holds it, by kin, trade, overlords and allies, shrines and temples, and the devotion
+      of the towns on each side (a zealous faith, a pious leader, a devout people).
     - A band that splits in a quarrel may break away into a new faith, and the two pull
       little on each other's towns after.
     - A town that knows shamans has a shaman (a priest, with temples), who heals its
       people and holds them to their faith. Towns raise **standing stones** at a sacred
       place, a **shrine** in camp and, in villages, a **temple**.
+    - **Temples grow** ([modules.gd](../world/modules.gd)). A town that knows masonry, with
+      stone near its camp, rebuilds its temple in stone, and once it has 150 people, its
+      stone temple as a **great temple**, the biggest building it has. A great temple holds
+      its town to its faith harder than a temple (6 against 4, where a shrine adds 2), pulls
+      on the towns that know it harder than a temple (twice, against half again), and lends
+      its chief 20 legitimacy, against a temple's 15.
+    - **Temples spread.** One at a time, as the town grows and can spare it, a temple takes
+      buildings beside it, and the bigger it has grown, the more:
+      - a **priests' house**, from 60 people once it knows priests: the temple's priests
+        live there and keep the town's learning, so it forgets its fragile techs half as
+        often, and it holds the town to its faith 1 more;
+      - a **tower**, from 100 people once its temple is of stone (a great temple takes
+        two): seen from far off, each makes the faith pull a quarter harder on the towns
+        that know the town;
+      - its faith's **sacred place**, from 40 people once it knows sacred places, as its
+        spirit has it: a grove for the old forest and the deer mother; a pool for the
+        spirit of the waters; carved poles for the ancestors, the wolf, the bull and the
+        horse; a cairn for the mountain; and a fire altar for the earth and the sun. It
+        holds the town to its faith 1 more, and its festivals draw one more guest from each
+        town that comes.
+
+      A temple stands at the edge of its town, so they go on open ground beside it, or a
+      field just past the town's rings, cleared for them, or else where a house stood, its
+      household building again elsewhere (a priests' house's becomes the priests'). They
+      weigh against the town's other buildings at 0.4 (see Choosing what to build): the
+      devout build a priests' house and sacred place sooner, the hierarchical a tower. The
+      chronicle tells of the first of each ("Ostra planted a sacred grove beside their
+      temple, for Kesha, the Deer Mother"), and of a great temple. Other buildings will
+      take modules of their own later.
     - **Festivals.** At midsummer and after the harvest, a town with standing stones, a
       shrine or a temple hosts the towns of its faith nearby. They feast and come to like
       each other more, and now and then a guest marries into the host's town.
+  - **Ways** ([leanings.gd](../world/leanings.gd)). Each people has ways of its own: six
+    leanings, each one way or the other. It can be warlike or peaceable, mercantile or
+    self-sufficient, devout or worldly, open to strangers or insular, close-knit or
+    loose-knit, and hierarchical or egalitarian. Each people is born strong in one, leaning
+    in another and mild in the rest, from the world's seed.
+    - A town's leanings add up its people's ways, its leader's temperament, its faith's
+      tenets (war, peace, kinship, zeal and openness) and its rule. They make everything it
+      chooses more or less likely:
+      - raids, wars and armies;
+      - demanding tribute, and bowing to a demand;
+      - making peace, rising against an overlord, and seeking a protector;
+      - claiming a throne;
+      - trading and sharing food with kin;
+      - holding to its faith and drawing others to it;
+      - learning from strangers;
+      - and what it builds next (see Choosing what to build).
+
+      So a warlike people's chiefs go to war of their own will more often, and fall on
+      their neighbours though they like them better. A mercantile people trades more,
+      covets riches, and builds docks and inns sooner. A devout people's faith pulls
+      harder and holds firmer, and it builds its temple first. An open people learns
+      faster from strangers. A close-knit people shares more and seldom turns on its own,
+      and a loose-knit one's chiefs are readier to. A hierarchical people bows sooner,
+      rises later, and rebuilds finer sooner.
+    - What befalls a people moves its ways a little each year, compared with what befalls
+      the world's other peoples. Each of these moves it:
+      - Winning fights and wars makes it more warlike, and its dead in battle more
+        peaceable.
+      - Raids by other peoples make it insular, and a little more warlike.
+      - Trade makes it mercantile, and learning from strangers open.
+      - Famine and sickness make it devout.
+      - Sharing with its kin makes it close-knit, and quarrels loose-knit.
+      - Rising up and refusing tribute make it egalitarian, and bowing to tribute or to a
+        king hierarchical.
+
+      Each year it drifts a twentieth of the way back to how it was born, and never more
+      than 0.6 from it. The annals tell when a people grows into a way or out of one ("The
+      Kavari grew warlike.").
+    - The band panel names its people's ways, and where its own leanings go further, why
+      ("Ways: the Kavari are warlike and close-knit · Ostra, with its bold chief and its
+      faith of war: very warlike, egalitarian").
+  - **Names** ([names.gd](../world/names.gd), [language.gd](../world/language.gd)). Each
+    people's tongue has a name of its own (the Kavari speak Kavarin), and its sounds change
+    as the ages pass, and the names it has given with them.
+    - **Sound changes.** Now and then a people's tongue changes a sound: a to e everywhere,
+      t between vowels to d, k before e and i to ch, a first h dropped, a last d to t; or
+      long words lose their last vowel or one in the middle, or short words gain one at
+      the end. Each tongue's changes come one after another from the world's seed, each
+      changing some of its words, and none undoing or repeating an earlier one.
+    - **Drift brings them sooner.** A tongue moves towards its next change a little each
+      year, and more the more its people's ways moved that year (**Ways**, above): about
+      every 120 years for a people whose ways stand still, and sooner for one whose
+      fortunes keep moving them.
+    - **What changes with it.** At a change, the people's names for themselves and their
+      tongue, and the names of their towns, of their realms that still stand and of their
+      houses, change with it, so the Kavari may become the Kevari, Ostra Ostre, and the
+      Tamids the Temids. A town keeps its old name if another town already has the new
+      one. People keep the names they were given, but those born from then on are named
+      as the tongue is now. Gods' names and fallen realms' names never change, and the
+      chronicle keeps what it told as it told it. The annals tell of each change ("The
+      tongue of the Kavari changed, as a became e: the Kavari became the Kevari and Kavarin
+      became Kevarin; Ostra became Ostre, Tamar became Temar and Kesh became Kech, and 4
+      more towns took new names; the Tamids became the Temids").
+    - **Kingdoms take land names.** A realm is named after its capital until it's
+      proclaimed a kingdom, when it takes a land name in its people's tongue, after its
+      people ("the Kingdom of Kavaria") or after its capital ("the Kingdom of Ostrand"), as
+      its people's habit has it, whichever no realm has had; if both have been taken, a
+      name is coined afresh.
+    - The band panel names its people's tongue and how far it has come ("Tongue: Kavarin
+      (3 sound changes since the world began)").
   - **Weather.** Each spring a few weather systems settle over the map for the year, each
     a soft-edged patch: about 2.5 a year, so any one place has a bad year about one year
     in six. They come from the seed and the year, so a world always has the same weather.
@@ -460,27 +622,40 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       camp nearer it, and a homestead or village without a well fetches water from
       further, and some die of thirst.
     - A **wet year** grows plants a little better, but in mid-spring the rivers and lakes
-      flood the land beside them for a month. Crops there are lost, huts, racks, pits and
-      wells damaged, a flooded camp loses a third of its stores, and the water leaves silt
-      that enriches the soil.
-    - A **hard winter** burns more firewood and brings more illness. In any winter, a band
+      flood the land beside them for a month. Crops there are lost; racks, pits and wells
+      are damaged, and dwellings by what they're built of (every hut, three timber houses
+      in five, three stone-and-timber houses in ten, one stone house in seven); a flooded
+      camp loses a third of its stores; and the water leaves silt that enriches the soil.
+    - A drought dries thatch and timber: dwellings catch fire more readily, up to 60% more,
+      and in its summer the cooking fires set some alight too (see Fires, below).
+    - A **hard winter** burns more firewood, brings more illness, and sets more house fires
+      (up to three quarters more), with the hearths banked high. In any winter, a band
       out of firewood (and charcoal) falls ill up to twice as often: as much more often as
       wood was of its fuel, since brushwood and dung keep some fires lit (see Fuel, below).
   - **Famine.** A band whose people have had less than 45% of their meals lately is in
     famine, and its allies share food with it as kin do. The chronicle tells of famines
     that a drought, floods, a hard winter or sickness brought on, and of famines that
     spread to three or more bands of a people.
-  - **Sickness.** Four sicknesses break out now and then and spread from person to person,
+  - **Sickness.** Five sicknesses break out now and then and spread from person to person,
     and between bands along their parties: raiders, traders, tribute bearers and
-    festival-goers bring them, and catch them, where they go.
+    festival-goers bring them, and catch them, where they go. Soldiers who take a town
+    where one is going round bring it home.
     - The coughing sickness (anywhere, more in winter), the flux (in hungry or crowded
       camps and after floods), the spotted fever (rarely, where cattle are kept; one in
       seven of those who catch it die) and the marsh fever (by the water, in summer).
     - The sick stay at camp: they don't work, go on parties or fight, so an epidemic
       weakens a band. Babies, children and elders die of it more often, and the hungry; a
       shaman and herbal remedies save lives.
-    - Survivors of the coughing sickness and the spotted fever are immune for life, so
-      they come back once a generation has grown up without them.
+    - **The swelling sickness**, a great plague, breaks out very rarely, in a town of 100
+      or more that trades with others: the more towns it trades with, the likelier. It
+      kills about a third of those who catch it, the strong almost as readily as the
+      weak, and no shaman or herb can help. While it goes round a town, traders carry it
+      on to the towns it trades with, tribute bearers to its overlord and its vassals, and
+      those fleeing it to the towns near it, each way it could go adding to the chance. So it travels the trade routes and the realms,
+      and can take a quarter of a people within a year or two; peoples that don't know
+      each other are spared each other's plagues.
+    - Survivors of the coughing sickness, the spotted fever and the swelling sickness are
+      immune for life, so they come back once a generation has grown up without them.
   - **Hard times shake the rest.** A band in famine or an epidemic holds to its faith half
     as firmly, and now and then a prophet leads it into a new faith. An epidemic lowers
     legitimacy, as hunger does.
@@ -496,6 +671,15 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       (×1.25 copper, ×1.4 bronze, ×1.5 iron) and wear out less. A band that has all the
       tools it wants still replaces its stone ones with metal.
     - The ages follow the metals: the Copper Age, the Bronze Age, the Iron Age.
+    - **Gold and silver** lie, rarer still, in hills and mountains, drawn as gleaming
+      outcrops. A band that works metal may find the gold or silver within its miners'
+      reach, and the annals tell of it ("Gold was found in the hills near Kesh"). Once its
+      stores are full, some of its people dig it at their leisure, and each load is worked
+      into a quarter of a bar, without a smelter: its **treasure**, shown in its panel.
+      Treasure raises its ruler's standing, by up to 10 for a treasure worth 100 bars of
+      silver (a bar of gold is worth four). A twentieth of it goes each year in gifts and
+      offerings. Tribute bearers carry a share of it to the overlord, and raiders and
+      conquering armies carry off half.
     - A homestead or village (or a band that knows axes) with little deadwood left fells
       standing trees, clearing the woods near a town for its fields (they seed back slowly
       from the woods' edge) and coppicing those beyond its fields and round a band's camp:
@@ -511,9 +695,20 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Clothing.** Each people has its colours. Bands dress in hides at first, in undyed
     wool and linen once they weave, and in their people's colours once they dye their
     cloth.
-  - **Damage and ruins.** Raiders who win burn a building, which the band repairs before
-    building anything new. A homestead or village that moves away or dies out leaves its
-    buildings to fall into ruin, and the ruins crumble over the years.
+  - **Damage and ruins.** Raiders who win burn a building, their torches finding thatch and
+    timber before stone (a hut beside a stone house is the one burned three times in four).
+    The band repairs it before building anything new, as it stood (or better, if it now
+    builds better): a hut or timber house for half of what building it took, a
+    stone-and-timber house for 40%, a stone house for 30%, its walls having stood through
+    the fire; flood damage for 60% of that, with only the silt to dig out and the daub to
+    lay on again. The chronicle told of it as it first went up, and doesn't again as it's
+    mended. A homestead or village that moves away or dies out leaves its buildings to fall
+    into ruin: its dwellings, racks and pits, and its temples (with their priests' houses and
+    towers), smelters, keep, inns, barns, mills and docks, its rulers' stone tombs and its
+    fountain. Its standing stones, its temple's sacred place, its rulers' barrows, and the
+    statue and monument in its square stand on. The ruins crumble over the years, those of
+    wattle and timber within a few, those of stone over generations, and a tomb's longest
+    of all.
   - **Moving, splitting and joining.** A band moves camp when it's going hungry, or the
     land around has been stripped, and there is better land near. A band that grows too
     big, or big and hungry, splits: a party leaves to make camp under a new name, and the
@@ -538,7 +733,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | Attacked our friends             | Allies, overlord | -10 a raid, down to -30      |
     | Tribute we pay                   | The vassal       | -10, growing to -30          |
 
-  - **Trade.** About once a season a band sends a trader or two with some of what it has
+  - **Trade.** About once a season (more often for a mercantile people, less for a
+    self-sufficient one) a band sends a trader or two with some of what it has
     most to spare (food, wood, stone or clay) to a neighbour it gets on with. They bring
     back as much worth of what it lacks. Trading partners grow friendlier and learn from
     each other as fast as kin do.
@@ -550,31 +746,99 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     sides.
   - **War and peace.** A raid that kills, or another raid, turns a feud into war. Allies
     join in, and at war both sides raid each other often. A beaten side gives in: a
-    small band is taken in by the victor, and a bigger one becomes its vassal. Weary
-    sides make peace and keep a truce for five years.
+    small band is taken in by the victor, and a bigger one becomes its vassal, and won't
+    rise against it for five years. Weary sides make peace and keep a truce for five
+    years.
   - **Alliances and vassals.** Friends who share an enemy ally against it. A band hard
-    pressed in a war may put itself under a stronger friend's protection as its vassal.
+    pressed in a war may put itself under a stronger friend's protection as its vassal,
+    unless its ruler is too proud (a proud one, or a bold one of an egalitarian people).
     Vassals send tribute bearers with food each season, and rise up once they hate their
-    overlord and feel strong enough.
+    overlord and feel strong enough, but only if they could hold out against its realm.
   - **Realms and kingdoms** ([realms.gd](../world/realms.gd)). A town with no overlord rules
     a realm: itself and its vassals.
     - A chief whose realm is twice as strong as an independent neighbour's demands
-      tribute of it. The neighbour's ruler submits or refuses by temperament (the bold
-      unless it's hopeless, the cautious early, the generous to friends, the proud
-      never), and a refusal is war.
+      tribute of it. The neighbour's ruler submits or refuses by their leanings (the bold
+      unless it's hopeless, the cautious early, the proud never; a hierarchical people
+      sooner, an egalitarian one later), and a refusal is war.
     - A capital ruled by a chief that knows kingship and rules three or more towns
-      proclaims a **kingdom** ("the Kingdom of Ostra"), and its chief is crowned king or
-      queen. A kingdom ends when its capital submits to another realm.
+      proclaims a **kingdom**, which takes a land name in its people's tongue ("the
+      Kingdom of Kavaria": **Names**, above), and its chief is crowned king or queen. A
+      kingdom ends when its capital submits to another realm or is conquered, or when it
+      breaks apart (below).
     - War is the ruler's to make. Of their own will, for land and power, a chief goes to
       war with a weaker neighbour within 40 tiles, and a king with a weaker rival realm
-      within 60, as their temperament has it: the bold often, even against their own kin,
-      the proud where there's bad blood, the wise and the cautious only with the odds well
-      in their favour, the generous never against kin. Over a wrong done them, rulers go to
-      war sooner or later by temperament, and councils, which must agree, later still. The
+      within 60, as their leanings have it: the bold often, even against their own kin,
+      the proud where there's bad blood, the cautious only with the odds well in their
+      favour, the generous never against kin, and the chiefs of a warlike people or a faith
+      of war more often than most. Over a wrong done them, rulers go to war sooner or later
+      by their leanings, and councils, which must agree, later still. The
       chronicle names who decided ("Shotor, the bold chief of Yaiyenur, went to war with
       Ostra of the Kavari for the land between them").
+    - **Wars of want and riches.** Rulers go to war of their own will up to three times as
+      readily when their town lacks something a neighbour has: land, when its people go
+      hungry or idle; an ore it needs for its metal and has none of within reach; or wood,
+      when it's felling its last trees. They go to war two and a half times as readily
+      with a town that has found gold or silver, and up to four times with one that also
+      holds a great treasure, more for a mercantile ruler. For ore, wood or riches they go
+      as far as 60 tiles. A loose-knit people's rulers turn on their own kin the more
+      readily, and a close-knit people's less. The chronicle says what drew them
+      ("Shotor, the bold chief of Yaiyenur, went to war with Ostra of the Kavari for its
+      gold"; "Short of tin, Shotor, the bold chief of Yaiyenur, went to war with Ostra of
+      the Kavari for the tin near it"; and, for a ruler loose-knit enough to be known
+      for it, "Heedless of kinship, Shotor, the bold chief of Yaiyenur, went to war with
+      Anai").
     - The map shows each realm's land, tinted and outlined in its colour: the land within
       4 to 12 tiles of its towns (B shows or hides the borders).
+    - **Cohesion.** Each realm holds together more or less well, from 0 to 100. Its
+      cohesion moves a little each month towards 50, plus or minus its reasons:
+      - a new realm, or a new house on its throne (+25, fading over 30 years);
+      - the same house ruling too long (−8 for each of its rulers after the second);
+      - a foreign foe in the last 10 years (+15): a war with another people, or a raid or
+        a demand for tribute by one;
+      - a long peace (after 20 years);
+      - its capital's legitimacy;
+      - too many vassals (more than five);
+      - towns of other peoples, and of other faiths;
+      - famine or sickness in its capital;
+      - battles and sieges won and lost;
+      - a victory monument in its capital's square (+5).
+
+      The band panel shows it, with its reasons ("Cohesion 62 · a new house +18, a foreign
+      foe +15, legitimacy +9"). The higher it is, the more men and tribute the realm's
+      vassals send, and the harder they are to stir to rebellion; the lower, the readier
+      they are to rise. Each vassal that rises makes the others resent their overlord too
+      ("others rose against them").
+    - **Reach.** A vassal more than 40 tiles from its capital, counted along the way (a
+      dirt road shortens it by a third, a stone road by half), comes to feel "far from the
+      throne", so roads hold a big realm together.
+    - **Wars for the throne.** When a realm's ruler dies, the succession may be contested:
+      if the throne passes to a new house (there's no grown heir), the capital's
+      legitimacy is under 50, or the realm's cohesion is under 40. Then a claimant may
+      rise, if they choose to by their leanings:
+      - the eldest grown member of the late ruler's house living in a vassal town;
+      - or a vassal ruler ready to claim it (a bold or proud one, as a rule) at least half
+        as strong as the capital.
+
+      The other vassals take sides by how they feel about each side, by kin and by faith.
+      The claimant's side breaks away and goes to war for the throne ("On the death of
+      Tamo, king of Ostra, Ilun of the house of Kesh claimed the throne, and Ushet and Mara
+      rose with them").
+      - If the claimant's army takes the capital, the claimant takes the throne, and their
+        house rules the realm.
+      - If the capital's army takes the claimant's town, the claimant is put to death.
+      - If peace comes first, the realm stays split.
+    - **Collapse.** Under cohesion 20 a realm falls apart. Each month, each vassal that
+      doesn't feel well of its overlord breaks away, with a chance of one in ten and
+      without a war. A realm left with no vassals breaks apart, and a kingdom with it. The
+      strongest of the freed towns demand tribute of their neighbours, so new realms grow
+      from the pieces.
+    - **Frontier peoples.** A town raided by a realm of another people, or pressed for
+      tribute by another people's chief, draws together with the towns of its own people
+      it knows nearby ("a common foe"), and its realm gains a foreign foe's cohesion. A
+      warlike ruler, of any people, goes to war with a realm whose cohesion has
+      fallen under 30, or with any of its towns, twice as readily, and from as far as 60
+      tiles ("Shotor, the bold chief of Yaiyenur, went to war with Anai, seeing the
+      Kingdom of Kavaria weakened"). The realm comes to its town's defence.
   - **Armies** ([armies.gd](../world/armies.gd)). A realm at war, ruled by a chief, raises an
     army of 15 or more to take an enemy town: its capital's men and half of each willing
     vassal's, each armed from their own town's stock. They march to posts in a ring round
@@ -602,24 +866,47 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     on walled towns mostly stop. A few armed men keep watch on the walls, and under siege
     all its men stand on them. Breached walls are mended, and a town that's gone leaves
     its walls standing, broken.
-  - **Buildings of each age.** Dwellings follow the ages: huts, then timber houses once a
-    town works bronze, then stone houses with tiled roofs once it knows masonry. A town
-    rebuilds its old dwellings one at a time, and its temple in stone.
-  - **Building styles.** Each people builds its tents, dwellings, temples, inns and barns
-    in a style of its own, the same through the ages: **thatch and timber** (golden thatch,
-    daub, red tiles and grey stone), **turf and tar** (green turf roofs, tarred timber,
-    slate and dark stone), **whitewash and terracotta** (white walls, red clay roofs, pale
-    limestone) or **ochre and reed** (ochre mud walls, pale reed roofs, sandstone). A town
-    that splits off keeps its people's style, so you can tell whose village is whose, and
-    from far off its roofs' colour shows.
+  - **Buildings of each age.** Dwellings follow the ages: huts of wattle, daub and thatch;
+    timber houses once a town works bronze; houses of stone below and timber above once it
+    knows masonry, or works iron, with a little stone near camp; and stone houses once it
+    knows masonry with stone enough near camp (60 tiles of hills, mountains or gravel within
+    reach, as about half the camps near any stone have). A town rebuilds its old dwellings one at a time, and its temple in stone, and later as
+    a great temple (see Temples grow). What a
+    dwelling is built of decides how readily it burns (a timber house four fifths as
+    readily as a hut, a stone-and-timber house about half, a stone house under a third),
+    how a flood harms it, what mending it costs, how warm it keeps, and how long its ruin
+    lasts.
+  - **Building styles.** Each people builds its tents, dwellings, temples, inns, barns and
+    workshops in a style of its own, the same through the ages, in shapes and colours of its
+    own:
+    - **thatch and timber** builds **roundhouses**, round under cones, in golden thatch,
+      daub, red tiles and grey stone;
+    - **turf and tar** builds **longhouses**, long low halls with carved gable ends, in green
+      turf roofs, tarred timber, slate and dark stone;
+    - **whitewash and terracotta** builds **courtyard houses**, wings round a walled yard
+      under low roofs, in white walls, red clay roofs and pale limestone;
+    - **ochre and reed** builds **tall houses**, raised, storeyed and gable-fronted, and
+      towers, in ochre mud walls, pale reed roofs and sandstone.
+
+    A town that splits off keeps its people's style, so you can tell whose village is
+    whose, and from far off its roofs' colour shows. Pointing at a building names it ("a
+    longhouse (turf and tar)").
+  - **Damaged and ruined buildings** are drawn as what they were, in the style they were
+    built in, even once their builders are gone. Burned, a thatched or timber building
+    loses its roof to charred rafters and its timber to gaps, while stone walls stand
+    scorched. Flooded, its daub and mud wash out below a tide line of silt, its roof sags
+    and puddles stand round it. In ruin, it's low walls or a ring of stubs, with a stone
+    corner still standing, rubble and weeds; a keep is a broken tower among its fallen
+    walls, a mill stumps of stone round its fallen millstone, a dock rotten piles in the
+    water with a few boards still across them.
   - **Regional ways of building.** A town builds the way its land calls for
     ([building_styles.gd](../world/building_styles.gd)): on the **grassland** as above; in the
     **desert** (where sand covers half the land round its camp) in mud brick, with flat
     roofs and parapets, beehive huts, stepped temples, domes and caravanserais; in the
     **mountains** (where mountains and pine-clad hills cover a third) in stone below and
     timber above, chalets and bank barns, under steep shingle or slate roofs. Its people's
-    style colours it in materials of the region. The town panel names both ("built in turf
-    and tar, alpine"). Each region's buildings are on a sheet of their own,
+    style shapes and colours it in materials of the region. The town panel names both
+    ("builds longhouses of turf and tar, alpine"). Each region's buildings are on a sheet of their own,
     `art/buildings/<region>.png`, labelled in [art/buildings/README.md](../art/buildings/README.md).
     For now, worlds are grassland, so only towns in mountain valleys build the alpine way.
   - **Buildings take up their tile.** Dwellings, temples, the keep, inns, smelters, pens,
@@ -648,9 +935,19 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     quick, and raiders, traders and armies going far take the roads where that's quicker.
     A town that knows town planning paves a square round its fire, puts its temple, well
     and keep by the square and its smelter, pens and stores at its edge, and as a city
-    lays out six streets. Where a street runs out through the walls stands a **gate**: in a
+    lays out six streets. Once it knows masonry too, its square paved in stone, it puts up
+    one of each in the square ([decorations.gd](../world/decorations.gd)), on the paving
+    and off its main streets, so they take no room from its houses: a **fountain**, which
+    cheers its people; a **statue** of its chief, once they've ruled it ten years, which
+    lends their rule 5 legitimacy; and, as a
+    realm's capital with its glory high from battles and sieges won (three within a year
+    and a half, about), a **monument** to its victories, which holds the realm together
+    (cohesion +5) after the glory has faded. People walk round them. Where a street runs out through the walls stands a **gate**: in a
     siege, rams make for the gates and half the defenders hold them, and a broken gate
     lets attackers in until it's mended.
+
+    Roads more than 12 tiles from any town go to ruin with no one to keep them up: stone
+    roads to dirt in about 30 years, dirt roads to nothing in about 15.
   - **Banners.** Every town flies its realm's banner, in the realm's colour (the colour of
     its borders), by its fire, on its keep and on its gate towers.
   - **Work, leisure and unrest** ([unrest.gd](../world/unrest.gd)). In spring and summer, a
@@ -658,8 +955,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     **out of work**; with full stores they're at their leisure, and in autumn and winter
     idleness is the slack of the year that the stores are for. Each month a town counts the
     share of its asks that found no work, and its **cheer**: stories, songs and dances by
-    the fire, ale once it brews, a festival held or gone to in the last three months, and
-    its inns. Want of work (and of bread) stirs **unrest**, less the cheer, and unrest
+    the fire, ale once it brews, a festival held or gone to in the last three months, its
+    inns, and a fountain in its square. Want of work (and of bread) stirs **unrest**, less the cheer, and unrest
     wears down legitimacy. Past half, a village's out-of-work leave for the nearest town of
     their people or realm that has work ("For want of work, 33 of Shudia left for
     Nairviar"); past three-quarters it may **riot**: the stores looted, a building set on
@@ -667,15 +964,35 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     another (or a new chief, of a new house) in their place.
   - **Eras** ([eras.gd](../world/eras.gd)). The Ancient era gives way to the Classical, and
     that to the Medieval, with no year between them: each town moves on as it learns the
-    next era's hallmarks (for the Classical roads, kingship and iron working; for the
-    Medieval masonry, siege engines and town planning), a third of the way with each,
+    next era's hallmarks (for the Classical roads, kingship, iron working and brick and
+    tile kilns, a quarter of the way with each; for the Medieval masonry, siege engines,
+    town planning, fulling mills, hammer mills and guilds, a sixth of the way with each),
     turning from one era to the next on the way ("Ancient era, turning Classical"). The
     world's era is its people's, on the whole. The HUD names the world's era, the town
     panel each town's (beside its age: Stone, Copper, Bronze or Iron), and the chronicle
     tells of the first town to come into each era and of the time most people live in it.
     Wars arise in the Ancient era: bands raid from the start, feuds turn to war, and from
     the first chiefs, ambitious ones fight their neighbours for land and demand tribute, so
-    the first realms and kingdoms rise from war.
+    the first realms and kingdoms rise from war. When most of the world's people no longer
+    live in towns of an era they once did, the annals tell of a **dark age** ("A dark age:
+    most of the world's people no longer live in towns of the Medieval era"), and of the
+    era's return.
+  - **Lost knowledge.** Some advanced techs need enough people to keep them alive:
+    masonry, siege engines, town planning, watermills, windmills, plank boats, sails, brick
+    and tile kilns, sawmills, fulling mills, hammer mills and guilds.
+    - A town keeps one while the towns it's in touch with that know it have 400 people or
+      more between them. Those towns are itself, its realm, its allies and its trading
+      partners.
+    - With fewer, it may forget the tech, with a chance of one in ten a year, and the
+      techs that need it go first ("Ostra of the Kavari forgot how to build walls and keeps
+      of dressed stone").
+    - It can't learn the tech again until it could keep it, when the towns it's in touch
+      with that know it have 400 people with its own; or until someone works it out again,
+      with a chance of one in 25 a year, so a generation on or so. Then it learns it
+      sooner than the first time, as it kept half the lessons, but only from a town it's
+      in touch with, not from every neighbour. Until then the band panel says so ("Has
+      forgotten masonry: too few to keep it").
+    - What it built still stands, but stone walls it can no longer mend stay broken.
   - **Arms of quality** ([arms.gd](../world/arms.gd)). Each town has a skill at making each
     of its arms (spears, bows, swords, shields, armour), which grows with practice: every
     one made, and every trip out with one (hunting and fishing teach its bowyers and spear
@@ -699,14 +1016,84 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Inns.** A village or town of 60 or more that knows inns builds one beside a street,
     as far out as it can where travellers come in (in place of a house, if it has no room),
     and another for every 150 people more; with half its people housed, or once it
-    grumbles, the inn comes before new houses. Each day it takes on one of the town's
+    grumbles, the inn comes before new houses (see Choosing what to build). Each day it takes on one of the town's
     people to work there for every 40, brewing their ale from the stores, and while it's
     open it cheers the town. Traders, tribute bearers and festival-goers from other towns
     lodge at the inn.
+  - **Trades and workshops** ([artisans.gd](../world/artisans.gd)). A village takes up
+    trades as it grows, each with a workshop of its own: a **pottery** (potters), a
+    **smithy** (smiths), a **carpenter's shop**, a **weaving shed**, **dye works**, a
+    **tannery**, a **masons' lodge**, a **brewhouse**, a **bakehouse**, a **chandlery**, a
+    **goldsmith's shop** and a **smokehouse** (fish smokers).
+    - **What each needs.** Its tech and something to work from: potters need pottery and
+      clay pits within reach, smiths a metal, carpenters a metal and woods, weavers weaving
+      and fields of flax, dyers dyeing and a weaving shed, tanners cattle or horses, masons
+      masonry and stone, brewers brewing and fields, bakers grinding and fields, chandlers
+      candles and herds, goldsmiths gold or silver, and fish smokers drying and a shore.
+      Dyers, masons and goldsmiths, the fine trades, wait for a town of 100.
+    - **How many.** A village builds its first workshop at 30 people, and another for every
+      35 more, one of each trade, by a street if it can.
+    - **Home and workshop.** A workshop is its artisans' home as well: it shelters a
+      household as a dwelling does, and keeps them as warm as a timber house. So a village
+      with no room left (and most fill their two rings) turns one of its houses into a
+      workshop, by a street if it can, rather than go without: its household takes up the
+      trade. A workshop's hearth, kiln or forge can set it alight as a house's can.
+    - **Which, and in what order**, is each town's own. Each trade it could take up is
+      weighed by how much its land offers (a town by clay pits makes pots, one on the shore
+      smokes fish, one with herds tans hides; any town working metal has tools for a smith
+      to mend, ore near or not), by its ways (the warlike keep smiths and
+      tanners, the devout chandlers and masons, the hierarchical goldsmiths and dyers, the
+      worldly and open brewers, the close-knit bakers and potters), by a trade it favours
+      above the rest, from its founding, and by a little fancy of its own. So two villages
+      of one people, side by side, still differ.
+    - **Work.** Each day each workshop takes on one of the town's people for every 80 of
+      them (at least one) for a shift, while it has ten days' food a head put by. A shift
+      turns materials into a load of goods: clay into pots, the town's worn tools and scrap
+      into metalware (its metal goes into its tools), wood into furniture, flax into cloth,
+      cloth into dyed cloth, hides into leather, stone into carvings, grain into ale or
+      bread, tallow rendered from the herds into candles, gold and silver into jewellery,
+      fish into smoked fish. With too little to hand it makes less, and a town sends for
+      clay, stone or wood when it has less than a month's work of them. Brewers, bakers and
+      fish smokers work only from a surplus: they use none of the food a town needs for its
+      next 30 days, as brewing stopped in a dearth. Goods wear out, a tenth a month.
+    - **What goods do.** Two and a half loads a head is plenty. Everyday goods in plenty
+      cheer a town, more the more kinds (10 with four kinds); cloth and leather keep up to
+      30% of the winter coughs away; and the fine goods, dyed cloth, carvings and jewellery,
+      raise its ruler's legitimacy by up to 5.
+    - **Tools.** Toolmakers work at the workshop their tool belongs to, where the town has
+      one, half as fast again: metal tools and swords at the smithy, wooden ones at the
+      carpenter's, nets, baskets and traps at the weaving shed, pots at the pottery, stone
+      axes and grinding stones at the masons' lodge, hide armour at the tannery.
+    - **What shifts teach.** A shift teaches the town a lesson towards its trade's next
+      step, once it could learn it: the potters' brick and tile kilns, the smiths' hammer
+      mills, the carpenters' sawmills, the weavers' fulling mills (see Manufacturing).
+    - **Works.** A village of 150 that knows guilds grows one of its workshops into a
+      **works**, and another for every 75 people more: the trade it weighs best first. The
+      workshop is rebuilt bigger where it stands, as a **pottery works**, an **ironworks**, a
+      **joinery**, a **cloth hall**, a **dyers' hall**, a **tanyard**, a **masons' yard**, a
+      **brewery**, a **bakery**, a **candle works**, a **mint** or a **curing house**, and the
+      chronicle tells of it ("Ostra's pottery grew into a pottery works"). A works takes on
+      three times the hands a workshop does, so it makes three times the goods and uses
+      three times the materials, and the town sends for them sooner. It burns, floods and
+      is mended as its workshop does.
+    - **Drawn** as a small building in the town's style, its yard beside it with its trade's
+      work: a beehive kiln and pots, a forge under a lean-to and an anvil, stacked planks,
+      a loom, dye vats and coloured cloth on a line, a hide on a frame, dressed stone and a
+      carving, barrels, a domed oven, candles hung to dry, a strongbox and a crucible, fish
+      over a smoking fire; its sign over the door in its trade's colour, smoke from those
+      that keep a fire. Its artisans are seen at work in the yard. A works is its workshop
+      with a long hall rising behind it in the town's style, and a tall chimney smoking over
+      the yard for the trades that keep a fire. Workshops burn by what
+      they're built of and what's in them (a carpenter's shavings and a chandler's tallow
+      like thatch, a stone smithy hardly), flood, and are repaired as they were.
+    - The town panel lists its trades and goods ("Trades: potters and smiths · pots in
+      plenty, little metalware"), and the chronicle tells of each town's first workshop of
+      each trade.
   - **Fuel.** A town keeps a hearth for every five of its people, each burning 0.15 logs a
     winter day for warmth and cooking, and a fifth of that the rest of the year.
     - Dwellings keep the warmth in: a hearth in a hut needs four fifths of what one in a
-      tent does, in a timber house 65%, in a stone house half.
+      tent does, in a timber house (or a workshop) 65%, in a stone-and-timber house 57%,
+      in a stone house half.
     - Not every fire is wood. A band burns brushwood and dung for 30% of its fuel, and a
       village straw from its fields too, for half; where trees are scarce (fewer tiles of
       them within reach than it has people) up to 70%.
@@ -724,29 +1111,57 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - **Light.** Through the long winter evenings, a town that knows how burns lamps of fish
     oil and candles of tallow: a tenth of a load a hearth each winter day, lamps first. Its
     fishers bring home oil from the fish, its hunters tallow from the game, and each beast
-    culled from its herds some tallow, until it has two winters' worth put by. So fishing
-    towns burn lamps, herding towns candles, and towns with neither sit in the dark. With
+    culled from its herds some tallow, until it has two winters' worth put by; a town with
+    an oil press burns lamps whether it fishes or not, its farmers bringing oil home with
+    the harvest (see Manufacturing). So fishing towns burn lamps, herding towns candles,
+    and towns with neither sit in the dark. With
     all its hearths lit, its craftsmen get 30% more done in a winter day, it learns a fifth
     faster from living together, and it's the cheerier; with some of them lit, that share
     of it.
-  - **Fires.** In each winter month a town's hearths may set one of its dwellings alight: a
-    1% chance for every 20 hearths (up to 25%), half as likely again with all its lamps and
-    candles lit. The fire spreads to each dwelling beside a burning one with a 25% chance
-    (stone houses catch, and start fires, less, and a planned town's firebreaks halve it);
-    each one burnt is left damaged, and may take one of its people with it. The chronicle
-    tells of it.
+  - **Fires.** In each winter month a town's hearths may set one of its homes (a dwelling
+    or a workshop) alight: a 1% chance for every 20 hearths (up to 25%), half as likely
+    again with all its lamps and candles lit, and up to three quarters more in a hard
+    winter. In a drought's summer months its cooking fires may too, up to half as often.
+    The home catches by what it's built of, and the fire spreads to each dwelling or
+    workshop beside a burning one with a 25% chance, as readily as that one catches (a
+    planned town's firebreaks halve it, and roofs of tile from a brickworks quarter it); in
+    a drought everything catches more readily.
+    Each one burnt is left damaged, and may take one of its people with it. The chronicle
+    tells of it, on a winter's night or a dry summer's day.
   - **Barns and mills.** A village builds as many as its fields need. Knowing barns, with
     four fields or more, it builds a barn for every 15 fields, at its edge: a barn keeps
     2,000 days of its food dry, spoiling half as fast, and its byre and hay keep the herds
     in a quarter more milk and eggs. Knowing watermills, it builds a mill for every 20
     fields (none before it has 20), among them, beside a stream; knowing windmills, where
-    there's no stream, a windmill on open ground, on a rise if it can. A mill grinds the
-    grain and beans of 20 fields, which give half as much food again (grinding stones a
-    third). Once half its people are housed, a village builds its barns and mills before
-    more dwellings.
+    there's no stream, a windmill on open ground, on a rise if it can; and knowing horse
+    mills, with horses or cattle to turn one, a horse mill among its fields. Where it could
+    build either, it builds the one its land and herds suit: a windmill on a rise to catch
+    the wind, a horse mill on the flat once it keeps six horses and cattle, and otherwise a
+    windmill. A mill grinds the grain and beans of 20 fields, which give half as much food
+    again (grinding stones a third). Once half its people are housed, a village builds its
+    barns and mills before more dwellings (see Choosing what to build).
+  - **Manufacturing** ([industry.gd](../world/industry.gd)). The crafts of the Classical and
+    Medieval eras build out among a village's fields, as its mills stand, and are left as
+    ruins when it goes. Each is weighed with the rest of what it would build, for industry.
+    - **Brickworks.** Knowing brick and tile kilns, with clay pits within reach, a village
+      builds a brickworks, and roofs its houses and workshops with its tiles: a fire spreads
+      from one to the next a quarter as often. The chronicle tells of it ("Ostra built a
+      brickworks, and roofed their houses with its tiles").
+    - **Oil press.** Knowing oil presses, with ten fields, a village builds an oil press:
+      its farmers bring home oil from the harvest (a hundredth of a load for each day of
+      food they reap) until it has its two winters' store, and it lights its lamps with it.
+    - **Mills turned by water.** By a stream among its fields, as a watermill stands, a
+      village builds a **sawmill** for its carpenters (knowing sawmills), a **fulling mill**
+      for its weavers (fulling mills) and a **hammer mill** for its smiths (hammer mills),
+      once it has their workshop. A shift at a workshop with its mill makes half as much
+      again; planks sawn at the sawmill go further, so building takes three quarters of the
+      wood; and toolmakers at a smithy with a hammer mill get on half as fast again.
+    - The town panel tells of it ("Industry: Roofs of tile · lamps of pressed oil · the
+      smiths' and carpenters' mills · a works").
   - **Watching.** The HUD counts the people, bands and peoples. Point at a person to see
     who they are and what they're doing ("Ilun, a woman of the Kavari, 24 · foraging ·
     Ostra (band of 23) · well fed", or "raiding Tamu", "reaping wheat", "making a hoe",
+    "throwing pots",
     "fishing in a canoe", "Tamo, a man of the Kavari, chief of Ostra"). People are drawn
     with what they carry: a bow or spear, a fishing rod, net or trap, a basket on the
     back, an axe, a hoe or sickle, and out on the water, sitting in their canoe or on their
@@ -778,19 +1193,31 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     plots, bands settling down, villages, the first animals each band keeps, first trades,
     raids (and the cattle driven off in them), wars, alliances, submission, rebellion and
     peace, riots, people leaving for want of work, the coming of each era, and renowned
-    makers of arms.
-  - On a Medium map, the people grow by about 2% a year once they've settled to what the
-    land can feed, and spread across the map as bands split. Baskets, axes and rafts come
-    within the first few years, and by year 10 to 12 most bands are in the Middle Stone
-    Age. Canoes follow between years 14 and 25, and from then on fishers paddle out onto
-    the lakes.
-    Homesteads follow, then gardens and the first villages around year 17, plots and
+    makers of arms. The chronicle keeps only its newest thousand entries. Its **Annals**
+    tab keeps the great events in full:
+    - realms begun, risen against and fallen;
+    - kingdoms proclaimed, the rulers of realms and wars for the throne;
+    - capitals taken, great plagues and famines;
+    - the eras and dark ages;
+    - faiths begun and forsaken, and peoples dying out.
+
+    The **History** button (or H) opens a chart of the world's people over the years and,
+    below it, each realm's share of them year by year in its colour on the map, with the
+    annals marked along it, so you can watch empires swell and break. Point at the chart to
+    see a year's realms, or an event. The band panel of a realm's town tells of the realm:
+    when and under whom it began, its height, its last five rulers and how each reign ended,
+    and its cohesion with the reasons.
+  - On a Medium map, the people grow slowly at first, then by about 2% a year once farming
+    spreads, until the land fills after year 200; and they spread across the map as bands
+    split. Baskets, axes and rafts come within the first few years, and by year 10 to 12
+    most bands are in the Middle Stone Age. Canoes follow between years 14 and 25, and
+    from then on fishers paddle out onto the lakes.
+    Homesteads follow, then gardens and the first villages from about year 14, plots and
     the New Stone Age around year 25, and the first irrigation ditches toward year 30.
-    By then there are 6 to 12 villages, a dozen or more raids and a war or two, and
-    about 400–540 people, up from about 250. The first hens are kept in the late 20s,
-    and cattle, horses and the plough follow in the early 30s. By year 50 most towns keep
-    hens, about two-thirds keep cattle, half or more keep horses, and there are
-    700–1,050 people.
+    By then there are 7 to 11 villages and about 300–370 people, up from about 250, and
+    raids are still rare. The first hens are kept around year 20, cattle in the late
+    20s, and horses and the plough between years 29 and 40. By year 50 there are
+    390–530 people; by year 150, 3,000 to 5,000; by year 300, 12,000 to 18,000.
 - Zoomed out, each tile is one colour. Slopes are shaded so mountain ranges stand out,
   and deep water darkens away from the shore. Zoom in and tiles are drawn with pixel-art
   sprites (see [Art](../art/README.md)):
@@ -801,15 +1228,40 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
   - Farmland, hills, peaks, sand, dirt, gravel and rippling water.
   - Camps: hide tents and lean-tos around a flickering fire, and at homesteads huts,
     drying racks, storage pits, wells, pens, shrines, temples and buildings going up, with
-    standing stones at the sacred place nearby. Buildings burned in a raid are drawn
-    charred and broken, and abandoned ones as ruins. Later, timber houses, then stone
-    houses with red-tiled roofs, stone temples, and the stone keep of a capital; and inns,
+    standing stones at the sacred place nearby. Later, timber houses, then houses of stone
+    below and timber above, then stone houses, stone temples, and the stone keep of a
+    capital. Great temples rise over the roofs round them, gilded at the top, each people's
+    its own way: a great dome on a ring of columns, a long hall between two towers, a
+    temple of columns under a pediment (behind great pylons in the desert), or four roofs
+    one above another (a stepped mound in the desert). Beside a temple stand its priests'
+    house, its herb garden fenced beside it, its towers (round under a cone, a bell tower
+    under a spire, a gate tower, or a tower in stages under a needle spire), and its sacred
+    place: a grove of dark evergreens round an offering stone, ribbons in their branches;
+    a still pool in a ring of stones, gold glinting at its bottom; painted poles topped with
+    faces, horns, wolves' ears and horses' heads; a cairn with cloths strung down from its
+    top stone; or a fire altar, its flames flickering before a disc of the sun. And inns,
     two storeys of timber, the upper jutting over the street, a sign hanging out. Out in
     the woods, charcoal burners' clamps smoulder: low mounds of turf, smoke curling from
     their tops. Among the fields stand barns, long and dark under steep thatch, their doors
     open on the hay; watermills by the streams, wheels turning; and windmills, their sails
-    going round. On the shore, docks: landing stages of planks on posts, with barrels,
-    crates and nets; and beside them ships going up on the stocks, ribs standing.
+    going round. Later, brickworks, their bottle kilns smoking by stacks of bricks and
+    tiles; oil presses under their sheds, jars of oil beside them; sawmills, fulling mills
+    (cloth stretched on tenter frames) and hammer mills (a forge's chimney smoking, the
+    hammer rising and falling) by the streams, wheels turning; and horse mills, a horse
+    walking round the sweep. Past the fields, rulers' tombs: barrows, grassy mounds ringed
+    by kerbstones, a doorway of three great stones in their sides; stone tombs in each
+    people's style (a beehive tomb, its dome turfed over; a long chamber of great slabs; a
+    little temple on a stepped base; a tower tomb, its door high up); and royal tombs
+    rising over the land round them, gilded (a great drum of stone under a mound of turf; a
+    great mound ringed by standing stones in a ship's shape; a mausoleum, a colonnade under
+    a stepped roof, a chariot on top; a great tower in stages, statues in its niches), each
+    its region's way too, a pyramid or a mastaba in the desert. In a town's square, a
+    fountain, water falling from its bowl into its basin; a statue of its chief on a
+    plinth, in bronze, standing, seated on a throne or on horseback; and a victory
+    monument: a carved column under a gilded winged victory, an obelisk, a stone carved
+    with the battle, or a trophy of the beaten foe's arms. On the shore, docks: landing
+    stages of planks on posts, with barrels, crates and nets; and beside them ships going
+    up on the stocks, ribs standing.
   - Ships on the water: plank boats rowed by their crews, and sailing ships under a
     striped square sail, their wake behind them; moored by the dock, or out fishing with a
     net over the side.
@@ -858,5 +1310,11 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     saved before states and armies have no walls, kingdoms or armies yet, worlds saved
     before roads have none, with every town in two rings round its fire, in worlds saved
     before work and leisure nobody is out of work or restless, and in worlds saved before
-    arms of quality every town's arms are plain.
+    arms of quality every town's arms are plain. Worlds saved before the rise and fall of
+    realms start their annals and history afresh: their realms are numbered anew, each at
+    the cohesion its reasons give it, and every mother is free to have another child.
+    Worlds saved before burned and ruined buildings remembered what stood there draw them
+    as any burned hut or ruin, and the towns of worlds saved before the artisans have made
+    no goods yet. The tongues of worlds saved before names changed have been through no
+    sound changes yet, and their houses keep their names as "the house of Tamo" for good.
 - Settings: fullscreen, VSync and master volume, saved to `user://settings.cfg`

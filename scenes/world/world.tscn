@@ -13,6 +13,7 @@
 [ext_resource type="Texture2D" path="res://art/people.png" id="11_people_sprites"]
 [ext_resource type="Script" path="res://scenes/world/ship_layer.gd" id="12_ships"]
 [ext_resource type="Texture2D" path="res://art/ships.png" id="13_ship_sprites"]
+[ext_resource type="Script" path="res://scenes/world/history_chart.gd" id="14_history_chart"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_terrain"]
 shader = ExtResource("4_shader")
@@ -110,7 +111,7 @@ theme_type_variation = &"MutedLabel"
 text = "Move: WASD, arrow keys, right-drag or two-finger swipe
 Zoom: scroll wheel, pinch, or + and -
 Time: Space pauses; 1, 2 and 3 set the speed; F skips ahead
-B shows or hides realms' borders
+B shows or hides realms' borders · H the history of the realms
 Click a camp or a person to see their band · Esc: menu"
 
 [node name="MenuButton" type="Button" parent="HUD"]
@@ -140,6 +141,21 @@ focus_mode = 0
 toggle_mode = true
 text = "Chronicle"
 
+[node name="HistoryButton" type="Button" parent="HUD"]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -456.0
+offset_top = 16.0
+offset_right = -308.0
+offset_bottom = 60.0
+grow_horizontal = 0
+focus_mode = 0
+tooltip_text = "The realms' rise and fall, year by year (H)"
+toggle_mode = true
+text = "History"
+
 [node name="BandPanel" type="PanelContainer" parent="HUD"]
 unique_name_in_owner = true
 visible = false
@@ -162,16 +178,27 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 
-[node name="BandDetails" type="Label" parent="HUD/BandPanel/Layout"]
+[node name="BandScroll" type="ScrollContainer" parent="HUD/BandPanel/Layout"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(428, 0)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="BandText" type="VBoxContainer" parent="HUD/BandPanel/Layout/BandScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="BandDetails" type="Label" parent="HUD/BandPanel/Layout/BandScroll/BandText"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(416, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
 
-[node name="BandRelations" type="Label" parent="HUD/BandPanel/Layout"]
+[node name="BandRelations" type="Label" parent="HUD/BandPanel/Layout/BandScroll/BandText"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(428, 0)
+custom_minimum_size = Vector2(416, 0)
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
@@ -198,6 +225,14 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Chronicle"
 
+[node name="ChronicleTabs" type="TabBar" parent="HUD/ChroniclePanel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+tab_count = 2
+tab_0/title = "Recent"
+tab_1/title = "Annals"
+
 [node name="Scroll" type="ScrollContainer" parent="HUD/ChroniclePanel/Layout"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -210,6 +245,41 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 15
 autowrap_mode = 3
+
+[node name="HistoryPanel" type="PanelContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = 76.0
+offset_right = -16.0
+offset_bottom = -84.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"SolidHudPanel"
+
+[node name="Layout" type="VBoxContainer" parent="HUD/HistoryPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HistoryTitle" type="Label" parent="HUD/HistoryPanel/Layout"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "History"
+
+[node name="HistorySummary" type="Label" parent="HUD/HistoryPanel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="HistoryChart" type="Control" parent="HUD/HistoryPanel/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("14_history_chart")
 
 [node name="TimePanel" type="PanelContainer" parent="HUD"]
 anchors_preset = 7

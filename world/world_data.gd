@@ -9,38 +9,71 @@ enum Terrain { GRASS, HILLS, MOUNTAIN, IMPASSABLE_MOUNTAIN, SHALLOW_WATER, DEEP_
 ## What grows on a tile. Saves store these numbers too: only ever add new ones at the end.
 ## Wheat, beans and vegetables grow wild on open land and as crops on farmland.
 enum Vegetation { NONE, GRASS, TALL_GRASS, FLOWERS, TREES, PINES, WHEAT, BEANS, VEGETABLES, BERRIES }
-## What people have built on a tile, or are building (SITE). Saves store these too: only
-## ever add new ones at the end.
-## What stands on a tile. Saves store them as numbers: only ever add new ones at the end.
-## A GARDEN marks farmland sown as a garden (see Towns), a DITCH carries water to the fields
-## beside it. The DAMAGED_ ones are buildings burned in a raid, waiting to be repaired, and a
-## RUIN is what's left of an abandoned building. A PEN holds a town's tame animals. A SHRINE
-## and a TEMPLE are where a town keeps its faith, and STONES (standing stones) mark its
-## sacred place, a little way off. A KEEP is a stone castle. PALISADE and STONE_WALLS never
-## stand on a tile: they're what a building site is raising, the town's walls (see walls).
-## Dwellings follow the ages: HUT, then HOUSE (timber, once a town works bronze), then
-## STONE_HOUSE (once it knows masonry); and a TEMPLE is rebuilt as a STONE_TEMPLE. A RAM
-## and a CATAPULT are an army's siege engines, standing before a town's walls (Armies).
+## What people have built on a tile, or are building (SITE). Saves store these as numbers:
+## only ever add new ones at the end. A GARDEN marks farmland sown as a garden (see Towns), a
+## DITCH carries water to the fields beside it. The DAMAGED_ ones are buildings burned or
+## flooded, waiting to be repaired, and a RUIN is what's left of an abandoned building (what
+## stood there: remains). A PEN holds a town's tame animals. A SHRINE and a TEMPLE are where
+## a town keeps its faith, and STONES (standing stones) mark its sacred place, a little way
+## off. A KEEP is a stone castle. PALISADE and STONE_WALLS never stand on a tile: they're
+## what a building site is raising, the town's walls (see walls). Dwellings follow the ages:
+## HUT, then HOUSE (timber, once a town works bronze), then STONE_TIMBER_HOUSE (a storey of
+## stone under timber, once it knows masonry or works iron, with stone near camp), then
+## STONE_HOUSE (once it knows masonry, with stone enough near camp: see Towns._dwelling); and
+## a TEMPLE is rebuilt as a STONE_TEMPLE, and that as a GREAT_TEMPLE. What a dwelling is
+## built of decides how it stands up to fire, flood and raiders (Humans.FIRE_CATCHES and the
+## rest). A RAM and a CATAPULT are an army's siege engines, standing before a town's walls
+## (Armies). From POTTERY to SMOKEHOUSE are the artisans' workshops, one for each
+## Artisans.Trade, in its order: a pottery, a smithy, a carpenter's shop, a weaving shed, dye
+## works, a tannery, a masons' lodge, a brewhouse, a bakehouse, a chandlery, a goldsmith's
+## shop and a smokehouse; and from POTTERY_WORKS to CURING_HOUSE the works they grow into in
+## big towns, in the same order (Artisans.WORKS). A BRICKWORKS fires bricks and roof tiles, an
+## OIL_PRESS presses oil from the harvest, and a SAWMILL, FULLING_MILL and HAMMER_MILL are
+## mills turned by water for the carpenters, weavers and smiths; a HORSE_MILL grinds grain
+## where no watermill or windmill can (Industry). From PRIESTS_HOUSE on are a temple's
+## modules, beside it (Modules): its priests' house and tower, and its faith's sacred place,
+## a GROVE, SACRED_POOL, CARVED_POLES, CAIRN or ALTAR by its spirit. A BARROW, a TOMB and a
+## ROYAL_TOMB are a ruling house's tomb, past its town's fields (Tombs); a FOUNTAIN, a STATUE
+## and a MONUMENT stand in a town's square (Decorations).
 enum Structure {
 	NONE, TENT, CAMPFIRE, HUT, DRYING_RACK, STORAGE_PIT, SITE, GARDEN, DITCH, WELL,
 	DAMAGED_HUT, DAMAGED_RACK, DAMAGED_PIT, DAMAGED_WELL, RUIN, PEN, SHRINE, TEMPLE, STONES,
 	SMELTER, PALISADE, STONE_WALLS, KEEP, HOUSE, STONE_HOUSE, STONE_TEMPLE, RAM, CATAPULT, INN, CLAMP,
-	BARN, WATERMILL, WINDMILL, DOCK, SHIP,
+	BARN, WATERMILL, WINDMILL, DOCK, SHIP, STONE_TIMBER_HOUSE,
+	POTTERY, SMITHY, CARPENTRY, WEAVERY, DYEWORKS, TANNERY, LODGE, BREWHOUSE, BAKEHOUSE, CHANDLERY, GOLDSMITHY,
+	SMOKEHOUSE,
+	POTTERY_WORKS, IRONWORKS, JOINERY, CLOTH_HALL, DYERS_HALL, TANYARD, MASONS_YARD, BREWERY, BAKERY, CANDLE_WORKS,
+	MINT, CURING_HOUSE,
+	BRICKWORKS, OIL_PRESS, SAWMILL, FULLING_MILL, HAMMER_MILL, HORSE_MILL,
+	GREAT_TEMPLE, PRIESTS_HOUSE, TEMPLE_TOWER, GROVE, SACRED_POOL, CARVED_POLES, CAIRN, ALTAR,
+	BARROW, TOMB, ROYAL_TOMB, FOUNTAIN, STATUE, MONUMENT,
 }
 ## Buildings take up their tile (docs/humans-plan.md, Phase 8j): the solid ones, by
 ## Structure, can be gone into (as the end of a way) and out of, but never through, by people
 ## or animals (passable; PathFinder, People._closer, Wildlife, Roads.route). Tents, fires,
-## racks, pits, wells, gardens, ditches, sites, ruins, standing stones, shrines and siege
-## engines can be walked over or round within their tile.
+## racks, pits, wells, gardens, ditches, sites, ruins, standing stones, shrines, sacred places,
+## barrows, what stands in a town's square and siege engines can be walked over or round
+## within their tile.
 const SOLID: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1,
-		1, 1, 1, 0, 0]
+		1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+		1, 1, 1, 1, 1, 1,
+		1, 1, 1, 0, 0, 0, 0, 0,
+		0, 1, 1, 0, 0, 0]
 ## The buildings with a roof to go in under: someone inside one isn't drawn (PeopleLayer).
+## (Workshops and works have their yards, where their artisans are seen at work, as a
+## brickworks has.)
 const INDOORS: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 0,
-		1, 1, 1, 0, 0]
+		1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 1, 1, 1, 1, 1,
+		1, 1, 1, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0]
 ## The ore a tile holds (see WorldGenerator.lay_ore). Saves store these numbers: only ever
-## add new ones at the end.
-enum Ore { NONE, COPPER, TIN, IRON }
-const ORE_NAMES: Array[String] = ["", "copper", "tin", "iron"]
+## add new ones at the end. Gold and silver, from GOLD on, are precious: worked into
+## treasure, not tools (Towns.found).
+enum Ore { NONE, COPPER, TIN, IRON, GOLD, SILVER }
+const ORE_NAMES: Array[String] = ["", "copper", "tin", "iron", "gold", "silver"]
 
 ## How long crossing a tile on foot takes compared with open grass. INF means it can't be
 ## walked: impassable mountains can't be crossed at all, and deep water needs a boat or
@@ -104,6 +137,11 @@ var forage := PackedFloat32Array()
 var forage_grown := PackedFloat32Array()
 ## What people have built on each tile: a Structure.
 var structure := PackedByteArray()
+## What stood on each burned or ruined tile (a DAMAGED_ one or a RUIN), and the look it was
+## built in, so it's drawn as what it was (docs/humans-plan.md, Phase 10): tile → the
+## Structure plus 256 times one more than its look (BuildingStyles.remember). Tiles burned or
+## ruined before a world kept them aren't listed, and are drawn as any burned hut or ruin.
+var remains := {}
 ## The walls along each tile's edges (see Walls): a bit for each edge with a wall, by
 ## HexGrid.Direction, and Walls.STONE and Walls.BREACHED.
 var walls := PackedByteArray()
@@ -129,9 +167,18 @@ var armies := Armies.new()
 var ships := Ships.new()
 var road_works := RoadWorks.new()
 var chronicle := Chronicle.new()
-## The faiths people follow, and the houses chiefs rule from (each house's founder's name).
+## The great events, kept in full, and the realms there have been, with yearly samples of
+## them and of the world (docs/humans-plan.md, Phase 9).
+var annals := Annals.new()
+var history := History.new()
+## The faiths people follow, and the houses chiefs rule from: each house's name (after its
+## founder, as its people say it now: Names.house_name), and the people it was founded among
+## (-1 for a house from a save from before names, whose name never changes).
 var faiths := Faiths.new()
 var houses := PackedStringArray()
+var house_culture := PackedInt32Array()
+## Each house's tomb (Tombs): the tile it stands on, -1 until its town raises one.
+var house_tomb := PackedInt32Array()
 ## This year's weather: droughts, wet years and floods, hard winters. Not saved: it comes from
 ## the seed and the year (see Weather).
 var weather := Weather.new()
@@ -159,8 +206,9 @@ var seasonal_tiles := PackedInt32Array()
 var seasonal_mask := PackedByteArray()
 ## How many of seasonal_tiles get visited this month: the ones listed when it began.
 var seasonal_count := 0
-## The eras the chronicle has told of (see Eras): bits of each era's first town, and of most
-## of the world's people living in it. Not saved: a loaded world counts those it has reached.
+## The eras the chronicle has told of (see Eras): bits of each era's first town, of most of
+## the world's people living in it, and of a dark age having come since. Not saved: a loaded
+## world counts those it has reached.
 var eras_told := 0
 
 

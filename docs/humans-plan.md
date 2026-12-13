@@ -3,8 +3,9 @@
 The plan for the people of Hearthward: how they live, organise, progress and
 fight, and the order they're built in. Update the status of each phase as work lands.
 
-**Status:** Phases 1 to 8g, and 8i to 8k, done, and Phase 8h's seas, ships and ports,
-2026-11-28:
+**Status:** Phases 1 to 8g, 8i to 8k, 9, 9b and 9c done, Phase 8h's seas, ships and
+ports, names that change, and Phase 10's manufacturing and mills, and its temples, tombs
+and decorations, 2026-12-12:
 - people and bands;
 - knowledge and building;
 - relations and conflict;
@@ -40,11 +41,50 @@ fight, and the order they're built in. Update the status of each phase as work l
 - buildings that take up their tile (Phase 8j): gone into and out of, never through, with a
   lane kept through every camp;
 - building styles (Phase 8k): each people builds in its own style, in its region's way
-  (grassland, desert, alpine).
+  (grassland, desert, alpine);
+- the rise and fall of realms (Phase 9, taken ahead of the rest of navies): annals and a
+  History panel, births spaced by nursing, realms' cohesion and reach, wars for the
+  throne, collapse, roads gone to ruin, lost knowledge and dark ages, and frontier
+  peoples;
+- great plagues, gold and silver, and wars of want (Phase 9b): the swelling sickness,
+  carried town to town by traders, tribute bearers and those fleeing it, which takes a
+  quarter or more of a people; gold and silver found, dug and kept as treasure, plundered
+  and coveted; and rulers going to war for the land, ore, wood and riches their towns
+  lack;
+- weighted choices, shared ties and peoples' ways (Phase 9c): a town's choices weighed
+  by six leanings that add up its people's ways, its ruler's temperament, its faith and
+  its rule; a faith, knowledge and the swelling sickness spreading along one graph of
+  ties between towns; and each people's ways, born from the world's seed, drifting with
+  what befalls it;
+- names that change (after Phase 10's part 3): each people's tongue changing its sounds,
+  sooner the more its ways drift, and the names of its people, tongue, towns, realms and
+  houses changing with it; kingdoms taking land names, and houses named after their
+  founders, in their people's tongue;
+- manufacturing and mills (Phase 10's part 4): brickworks whose tiles slow fires, oil
+  presses, sawmills, fulling mills and hammer mills by the streams, horse mills where no
+  other mill can turn, and workshops grown into works in big towns, with seven Classical
+  and Medieval techs kept in a second number;
+- temples, tombs and decorations (Phase 10's part 5): temples rebuilt in place from timber
+  to stone to great temples, taking modules beside them (a priests' house, towers and
+  their faith's sacred place); rulers' barrows and stone tombs, rebuilt as royal tombs
+  for a kingdom's house, which outlast their houses; and a fountain, a ruler's statue and
+  a victory monument in a planned town's square.
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
 come.
+
+Phase 10 (trades, works and the look of towns) is under way, in five parts: building
+styles of each people's own, choosing what to build by a town's leanings, artisans and
+workshops, manufacturing and mills, and temples, monuments and decorations. The first two
+are done (with dwellings of four materials that stand up to fire and flood as they're
+built), and of the third the workshops: twelve trades, each town taking up its own mix,
+each workshop its artisans' home too. People's lifelong trades, goods traded between towns
+and markets are still to come in it. The fourth is done: brickworks, oil presses, the
+trades' mills turned by water, horse mills, and works. So is the fifth: temples that grow
+and take modules (other buildings' modules are a ticket for later), rulers' tombs, and
+what a town puts up in its square. Monasteries, market crosses, gardens and carved posts
+are left for later.
 
 "Long runs" (below the roadmap) measures worlds over 150 years, and sets out the
 designer's choices on how big a world should grow and how to run it faster. "Scale"
@@ -124,8 +164,10 @@ Relations).
 
 Each starting band is its own people, with its own language. Names of people, towns and
 the people itself come from the language, so the Kavari's towns and people sound alike
-and unlike their neighbours'. Towns that split off keep their people. Later, peoples can
-drift apart, mix or be absorbed.
+and unlike their neighbours'. Towns that split off keep their people. A language's sounds
+change as the ages pass, sooner the more its people's ways drift, and the names it gave
+change with them (Names, after Phase 10). Later, peoples can drift apart, mix or be
+absorbed.
 
 ### Food and work (hunter-gatherers)
 
@@ -2337,7 +2379,1596 @@ what they should vary by, the designer chose by people (over land and climate, o
   valley (one of 46 settled towns on the year-160 save), and none desert (sand lies only
   along shores); the desert's buildings wait for deserts.
 
+### Phase 9: the rise and fall of realms (done)
+
+The designer's ask (2026-12-07): "more chaotic simulation but somewhat realistic with the
+rise and fall of civilizations", and to show a civilization growing into a more complex
+society. Proposed as two phases: this one, and Phase 10, complex societies (classes,
+counting and writing, markets and coin, governors). The designer took this one first,
+ahead of the rest of Phase 8h's navies, and decided (2026-12-07):
+- towns may forget advanced techs in a dark age (decision 2 still holds going forward: one
+  discovery at a time, but now progress can go back);
+- births and deaths change as proposed, so worlds are smaller (a few thousand people on a
+  Medium map at year 150, rather than 13,000).
+
+Before it, realms only grew. A kingdom ended only when its capital was conquered or
+submitted, and a vassal rose only when it hated its overlord and was nearly as strong.
+In Phase 8's long run, tribute demands had made 100 of 117 towns vassals by year 166.
+Population climbed 2–3% a year until food ran out, knowledge only accumulated, and the
+chronicle kept only its newest 1,000 entries.
+
+Its principles:
+- **At cohesion 50, Phase 8's rules.** Every rule that cohesion scales gives Phase 8's
+  numbers at 50.
+- **Rulers decide.** Every claim to a throne and every invasion is a named ruler's choice,
+  made by temperament.
+- **Emergent, not scripted.** There are no timers and no random collapses. Pressures
+  compound: a plague, a famine, a weak heir, an overstretched border.
+- **Recovery.** New realms grow from the pieces, and lost techs are learned again faster.
+
+The rules follow historians' models: Ibn Khaldun (a dynasty's solidarity fades over about
+four generations), Peter Turchin's secular cycles and his frontier peoples, Joseph
+Tainter (complexity comes to cost more than it returns) and Joseph Henrich (small, cut-off
+peoples lose complex skills). Built in six steps.
+
+**1. Annals and history** (History, world/history.gd; Annals, world/annals.gd;
+HistoryChart, scenes/world/history_chart.gd).
+- **Realms by number.** Every realm has a lasting number (Towns.realm_id, on its capital),
+  so its history can follow it when its throne passes to another house.
+  - It begins when a town with no overlord takes its first vassal, or when a claimant rises
+    to claim another's throne (step 4).
+  - It falls when its capital submits or is conquered, is taken in, dies out or joins its
+    kin, wins another realm's throne, or is left with no vassals ("broke apart").
+  - History keeps how it fell ("fell to Kesh"), its height (the most people at a yearly
+    sample, with its towns then), and its reigns: who, of what house, with what title,
+    from when to when, and how each ended ("died of old age", "lost the throne").
+- **Annals** keep the great events in full, beside the chronicle's newest 1,000:
+  - realms begun, risen against and fallen, and kingdoms proclaimed and fallen;
+  - the rulers of realms, and wars for the throne (Chronicle.Kind.THRONE);
+  - capitals taken, and towns taken in;
+  - great plagues and famines spreading among a people. A great plague is a sickness going
+    round five towns or more at once that has killed a hundredth of the world's people
+    within about a year (History.PLAGUE_TOWNS, PLAGUE_DEATHS). Counting towns alone, the
+    mild marsh fever, going round many shore towns at once in wet summers, was told of as a
+    great plague every few years;
+  - the eras and dark ages;
+  - faiths begun and forsaken, and peoples dying out.
+
+  Each is told in the chronicle too, and marked against its realm.
+- **Samples.** At the start of each year, History samples the world (its people, towns and
+  era) and each realm (its towns and people).
+- **Seeing it.**
+  - The chronicle panel has an Annals tab (the newest 1,500).
+  - The History panel (H) draws the world's people over the years, and below that each
+    realm's share of them year by year, as a band in its colour on the map, with the
+    annals marked on it. Pointing at the chart shows that year's realms, or the event
+    pointed at.
+  - A realm's town panel tells of its beginning and height, its last five rulers and its
+    cohesion, with the reasons.
+  - tools/fast_forward.gd names the realms in its status lines, counts the annals and the
+    realms by fate at the end, and prints the annals with --annals.
+
+**2. Population** (Humans, People._monthly_checks).
+- **Nursing.** A mother nurses each child for NURSING_MONTHS (24) before she can have
+  another (People.last_child, a new save layer). In a village, where children are weaned
+  sooner on porridge, she nurses for VILLAGE_NURSING_MONTHS (12).
+- **Childbirth.** Each birth risks the mother's life: CHILDBIRTH_RISK, 1%
+  (People.Death.CHILDBIRTH).
+- **Crowding.** Everyday illness rises past CROWDED (100) people, by CROWDING (0.5) for
+  each hundred more, to at most MOST_CROWDED (2.5) times. Clean camps halve the rise
+  (Humans.crowding).
+- **As built: villages nurse for 12 months.** The proposal had 24 months everywhere.
+  Measured on Medium seed 1234, that left 977 people at year 111 (7,167 before) and 1,778
+  at year 151 (13,569), the farming era growing only 1.5% a year. Weaning sooner in
+  villages, as farming peoples did, gives 3,635 people at year 151 and 9,354 at year 211,
+  growing about 2.2% a year until the land fills, around year 200–220.
+
+**3. Cohesion and reach** (Realms; run in each capital's monthly turn, Realms.monthly).
+- **Cohesion**, from 0 to 100, is kept for each realm (History.cohesion). Each month it
+  moves COHESION_DRIFT (5%) of the way to its level: 50, plus or minus its reasons
+  (Realms.cohesion_reasons).
+
+  | Reason | Level |
+  | --- | --- |
+  | A new realm, or a new house on its throne | +25, fading over 30 years |
+  | Each ruler of the same house after the second | −8 each, to −30 |
+  | A foreign foe in the last 10 years: war with another people, or a raid or demand for tribute by one (step 6) | +15 |
+  | Peace for more than 20 years | −1 a year, to −15 |
+  | The capital's legitimacy | +0.2 a point above 50, −0.2 below |
+  | More than 5 vassals | −2 for each beyond 5, to −20 |
+  | Towns of other peoples; towns of other faiths | Up to −10 each, by their share of the realm's people |
+  | Famine or sickness going round in the capital | −10 while it lasts |
+  | Battles and sieges won or lost ("victories", "defeats") | +5 or −5 each, halving every 2 years, to ±20 |
+
+- **What it changes.**
+  - Rebellion: a vassal rises once it feels −40 − 0.6 × (cohesion − 50) about its overlord
+    (Realms.rebel_affinity). The strength it needs is 0.7 of its overlord's at 50, 1.4 at
+    100 and 0.2 at 0 (Realms.rebel_strength), and less for a proud ruler.
+  - Levies and tribute: vassals send cohesion / 50 times as many men and as much tribute,
+    to at most 1.5 times (Realms.hold, levy_share).
+  - Cascades: each vassal that rises makes the realm's other vassals feel −10 about the
+    overlord ("others rose against them", to −30, halving every 3 years).
+- **Reach.** A vassal further than REACH (40) from its capital feels −1 a month for each 10
+  beyond, to −30 ("far from the throne", halving every 5 years). The distance is counted
+  along the straight line of tiles between them, a step on a dirt road counting 2/3 and on
+  stone 1/2 (Realms.reach_distance). That's cheap enough to work out monthly, where a path
+  search wouldn't be, and roads that run that way count.
+
+**4. Wars for the throne** (Realms.contest, called from Leaders._succeed).
+- **When.** The succession is contested when the throne passes to a new house, the
+  capital's legitimacy is under 50, or the realm's cohesion is under 40, and there's a
+  claimant:
+  - the eldest grown member of the late ruler's house living in one of the realm's
+    vassals, whose claim counts 1.5 times their town's strength;
+  - or a bold or proud vassal ruler at least half as strong as the capital.
+- **Pressing it.** The strongest claimant presses their claim with a chance by
+  temperament: bold and proud 90%, pious 50%, wise 40%, generous 30%, cautious 20%.
+- **Taking sides.** Each other vassal leans towards the claimant by:
+  - how much better it feels about the claimant's town than the capital;
+  - +20 if its rulers are of the claimant's house, and ±10 by faith;
+  - +0.25 for each tile nearer the claimant;
+  - −0.5 for each point of cohesion above 50.
+
+  Leaning more than 15, it joins them.
+- **The rising.** The claimant's town breaks away as a realm of its own claiming the throne
+  (History.claim), with those who joined as its vassals, and goes to war with the capital.
+  Allies join in, and the annals tell of it: "On the death of Tamo, king of Ostra, Ilun of
+  the house of Kesh claimed the throne, and Ushet and Mara rose with them."
+- **The outcome.**
+  - If the claimant's army takes the capital (Realms.takes_throne), the claimant moves
+    there and rules, their house on the throne. The realm keeps its number, with "a new
+    house" for its cohesion, the claimant's own realm falls ("won the throne of Ostra"),
+    and its towns become the capital's vassals.
+  - If the capital's army takes the claimant's town, the claimant is put to death
+    (Realms.claimant_taken).
+  - If peace comes first, the realm stays split.
+- **As built:** a realm left with no vassals breaks apart, and its kingdom with it (unless
+  it's a claimant's, at war for the throne). Without that, a kingdom stripped of every
+  vassal by risings went on as a kingdom of one town.
+
+**5. Collapse and dark ages.**
+- **Fragmentation** (Realms.break_away, from Diplomacy._serve_overlord). Under COLLAPSE (20)
+  cohesion, each month, each vassal that feels below 0 about its overlord breaks away with
+  a chance of BREAK_AWAY (10%), without a war; the others resent it, as for a rising. The
+  strongest freed towns demand tribute of their neighbours, as before, so new realms grow
+  from the pieces.
+- **Shrinking capitals.** With tribute gone, a capital's stores and work fall, and Phase
+  8c's unrest sends its out-of-work elsewhere. Nothing more was added.
+- **Roads go to ruin** (Roads.decay, in the yearly tile turns). A road more than KEPT_RANGE
+  (12) tiles beyond the edge of every town decays: stone to dirt with a chance of 1/30 a
+  year, dirt to nothing with 1/15. Gates stand.
+- **Lost knowledge** (Knowledge.FRAGILE; Towns._forget, in each town's first turn of the
+  year).
+  - The fragile techs: masonry, siege engines, town planning, watermills, windmills, plank
+    boats and sails.
+  - Each year, each fragile tech a town knows comes up with a chance of FORGET_CHANCE
+    (10%). The town counts the people of the towns it's in touch with that know it
+    (Towns.in_touch: itself, its realm, its allies and its trading partners). Under
+    KEPT_BY (400), it forgets the tech, and the techs that need it first, so what a town
+    knows stays a valid set. It keeps KEPT_LESSONS (half) of its lessons, so it learns
+    the tech again sooner, and the chronicle tells of it ("Ostra of the Kavari forgot how
+    to build walls and keeps of dressed stone").
+  - What's built still stands, but a town that no longer knows masonry can't mend its
+    stone walls, and rebuilds walls it has outgrown as a palisade.
+  - **As built: fragile techs are taught only along ties.** A town learns a fragile tech
+    only from towns it's in touch with (Towns._learn_from_neighbours), not from every
+    town it knows. With lessons from every neighbour, a forgotten tech was learned again
+    within a few years, and a dark age didn't last.
+  - **As built: a forgotten tech stays forgotten for a while** (Towns.forgotten). A town
+    whose circle was under KEPT_BY learned the tech again from that same circle within
+    months, and forgot it again within years. The first 300-year runs had 2,751 and 3,695
+    forgettings, about 10 a year. One town forgot sails 51 times, and a forgotten tech was
+    nearly always learned again within the year.
+    - Barring it until the town could keep it (the towns it's in touch with that know it
+      having KEPT_BY people with its own) was too much. When no town knows a tech, a
+      town's circle is itself alone. By year 300 seed 777 had lost every fragile tech
+      everywhere: 807 forgotten, none known, no town of the Medieval era. On seed 1234 the
+      Medieval era came to most of the world only at year 290, not around 110.
+    - So the bar also lifts with RELEARN_CHANCE (4%) a year, as someone works it out
+      again: a generation on, on average (checked each year in _forget). Until then the
+      town learns it neither from others nor by doing, and the band panel lists what it
+      has forgotten.
+- **Dark ages** (Eras). Once most of the world's people have lived in towns of an era,
+  should their share fall under DARK (40%) the annals tell of a dark age ("A dark age: most
+  of the world's people no longer live in towns of the Medieval era"), and of its return
+  when it's over half again. The gap between 40% and half keeps the annals from telling
+  of it back and forth.
+
+**6. Frontier peoples** (Realms.common_foe, Diplomacy._border_war).
+- **A common foe.** A town raided by a town of another people's realm (not its own), or
+  pressed for tribute by another people's chief, draws its people together. It and the
+  towns of its people it knows within COMMON_FOE_RANGE (40) feel +10 about each other ("a
+  common foe", halving every 10 years). Its realm has a foreign foe (+15 cohesion for 10
+  years, the same reason as a war with another people).
+- **Frontier wars.** A bold or proud ruler goes to war of their own will with a realm
+  whose cohesion has fallen under FRONTIER_COHESION (30), or with any of its towns, twice
+  as readily (FRONTIER_WAR), and from as far as FRONTIER_RANGE (60) tiles. A town is
+  weighed against its whole realm, which comes to its defence. The chronicle says why
+  ("went to war with the Kingdom of Ostra, seeing it weakened", or "went to war with
+  Anai, seeing the Kingdom of Ostra weakened"). Horse-keeping peoples already raid on
+  horseback (Diplomacy.HORSEBACK).
+  - **As built: of any people.** The proposal had only rulers of other peoples fall on a
+    weakened realm, but each people holds its own region. In the first 300-year runs that
+    rule never fired. On seed 1234 from year 300, every bold or proud ruler of another
+    people was 120 to 220 tiles from the weakened realms, and had never met them. Rulers
+    of the realm's own people were near and strong enough, so a weakened realm now
+    tempts them too. The common foe stays a matter of other peoples.
+  - **As built: its towns too.** The proposal had them fall on the realm, its capital.
+    Even rulers of its own people rarely had a weakened capital within reach. With that
+    rule, the second 300-year runs had 10 frontier wars on seed 777 and none on 1234. On seed
+    1234 from year 300 no ruler had a weakened capital within reach in 20 years. With
+    its vassals as targets too, 51 ruler-months had one, for about 1.8 wars expected in
+    those 20 years.
+- **Faith.** Conquerors should come to share the faith of those they rule. The ticket
+  asked to check whether the existing faith pull does that before adding a rule; see
+  "Measured" below.
+
+**Bookkeeping.**
+- **Saves.** WorldSaves.FORMAT_VERSION is 21. It adds:
+  - the realms' numbers and their records (History);
+  - the techs each town has forgotten (Towns.forgotten);
+  - the annals and the yearly samples;
+  - each realm's cohesion, glory, wars, ruling house and claim;
+  - each person's last child (People.last_child).
+
+  Worlds saved at version 20 load with their realms numbered afresh, each at the cohesion
+  its reasons give it, with empty annals and samples, and with every mother free to have
+  a child.
+- **WorldChecks.** Realms are checked: their numbers, cohesion (0–100) and glory (±20) in
+  bounds, and the house on the throne and any throne claimed are ones there are. Each town
+  must know the fragile techs its techs need, since forgetting one forgets what needs it
+  first, and have forgotten only fragile techs it doesn't know. The proposal checked
+  every tech's needs, but test worlds hand-set techs without theirs, and in play only
+  forgetting can break the rule.
+- **Fixed: a town besieged by two armies.** When the first army left, the town opened its
+  gates while the second still sat outside; WorldChecks found it in a long run
+  (Armies._lift_siege).
+- **Fixed: a beaten rebel rose again at once.** In a realm at cohesion 0 a vassal rises
+  with as little as LOOSE_REBELS (0.2) of its overlord's strength. But a side with under
+  SURRENDER (0.4) of the other's gives in once it has lost anyone, and giving in left no
+  truce. So a vassal could rise, lose one man to a raid, submit, and rise again the next
+  month. In the first long runs one town rose against the same kingdom 12 times in three
+  years, each time stirring the others ("others rose against them"). A side that gives
+  in and becomes a vassal now keeps a truce with its overlord for TRUCE_YEARS (5)
+  (Diplomacy._give_in). With the truce alone, such a town rose again every five years,
+  giving in within weeks each time: the rising weighed it against its overlord's town,
+  but giving in weighs it against the whole realm. So a vassal now rises only if it
+  could hold out, with at least SURRENDER of what its overlord's realm would have
+  without it (Diplomacy._serve_overlord).
+- **Native core.** Nothing in Phase 9 touches native/src: births, deaths, leaders,
+  diplomacy and knowledge are all GDScript.
+
+**Measured** (2026-12-08). Medium maps, seeds 1234 and 777, 300 years each with
+tools/fast_forward.gd, which runs WorldChecks every year. These are the final runs, with every
+as-built change above. The first runs, before the fixes for risings, forgetting and frontier
+wars, are given where they differ.
+
+| | Seed 1234 | Seed 777 |
+| --- | --- | --- |
+| People at years 51, 101, 151 | 387, 1,111, 3,000 | 531, 1,685, 5,091 |
+| People at years 201, 251, 291 | 7,528, 11,468, 12,751 | 9,965, 14,488, 16,442 |
+| Deepest fall after year 100 | 8.7% (13,239 in 287 to 12,087 in 300) | 2.8% (267 to 269) |
+| Realms in all; fallen | 215; 193 | 211; 184 |
+| Kingdoms that broke apart; conquered or fell to another | 31; 25 | 31; 26 |
+| Wars for a kingdom's throne; won by the claimant | 45; 8 | 46; 3 |
+| Risings (first runs) | 67 (163) | 72 (217) |
+| Vassals breaking away in a collapse | 98 | 103 |
+| Frontier wars (first runs) | 9 (0) | 10 (0) |
+| The biggest realm changed hands | 20 times | 44 times |
+| Forgettings (first runs) | 1,261 (2,751) | 1,522 (3,695) |
+| Learned again: how many, years later (median) | 973, 9 | 1,175, 11 |
+| Classical era: first town; most of the world | 91; 93 | 85; 86 |
+| Medieval era: first town; most of the world | 126; 170 | 99; 156 |
+| Annals; great plagues among them (first runs) | 1,188; 4 (136) | 1,248; 3 (156) |
+| A day at year 161 | 13.4 ms | 19.4 ms |
+| The run | 1,937 s | 2,418 s |
+
+- **Acceptance.**
+  - Kingdoms ending from within: met. 31 broke apart in each run, and claimants took 8
+    and 3 thrones.
+  - A realm of 10 or more towns breaking into 3 or more within 20 years, one piece
+    becoming a realm: met, many times. On seed 777 the Kingdom of Korekia (22 towns) fell
+    into a war for the throne in 238. In 240, 18 of its towns broke away or rose in a
+    single year, and it fell. One of them, Neros, became a realm of 22 towns for 56
+    years, and another, Boke, rose to rule 10.
+  - The biggest realm changing at least twice: met (20 and 44 times).
+  - A town forgetting an advanced tech and learning it again: met. Fapo of the Shohanush
+    forgot how to rig sails in year 60, and learned again from Zokhok in year 163.
+  - WorldChecks: no problems in either run.
+  - **Population: not met.** See below.
+- **Population.** Births and deaths changed as proposed, and worlds are smaller: about
+  3,000 to 5,000 people at year 150, rather than 13,000. But population still climbs,
+  slowing as the land fills: seed 1234 levels off at about 12,500 after year 260, and
+  777 still grows 0.3% a year at 300. The only fall after year 100 is seed 1234's 8.7%
+  at the very end, not yet made up. Most deaths are steady background: in seed 1234's
+  run, 41,363 died of illness (of which the spotted fever's and the marsh fever's outbreaks
+  took 6,902 and 5,427), 7,814 fighting and 7,797 of hunger. Shocks stay local: towns keep
+  large stores and share them with hungry neighbours, droughts are regional, and an
+  outbreak spreads only along parties. A fall of 15% needs one shock that reaches much of
+  the world at once. **Proposed follow-up, the designer's to decide:** a fifth sickness,
+  a great plague. It would break out rarely in a big trading town and travel with
+  traders, tribute bearers, armies and ships. It would kill about a third of those it
+  takes, and survivors would be immune for life, so it would come back only when a new
+  generation has grown up. (Built as Phase 9b, below, 2026-12-09.)
+- **Faith.** Realms almost never come to rule mostly other peoples: one at year 300 on seed
+  1234 (whose subjects keep another faith), none on 777. Every other standing realm is of
+  one people and one faith. So there's nothing yet for a rule making conquerors share
+  their subjects' faith to act on, and none was added.
+- **Benchmark** (tests/benchmark.tscn, 2 years a size). A day: Small 1.23–1.25 ms before
+  Phase 9 and 1.14–1.25 ms after, Medium 4.78–4.87 before and 4.37–4.90 after, Large
+  20.41–20.50 before and 18.31–20.71 after: within noise. A day at year 161 on Medium is
+  13–19 ms, against 47–55 ms before, as there are fewer people.
+
+### Phase 9b: great plagues, gold and silver, and wars of want (done)
+
+The designer's ask (2026-12-08), after Phase 9's runs: build the great plague its "Measured"
+notes proposed, and "make frontier wars become more common as resources become scarce or
+precious metals/resources get discovered". The world had no precious metals, so the
+designer chose to add gold and silver (2026-12-08): rare deposits laid from each world's
+seed, found by towns that work metal and dug into treasure, which raises a ruler's standing,
+is carried off by raiders and conquerors, and draws wars.
+
+**1. The swelling sickness** (Diseases, world/diseases.gd).
+- A fifth sickness (Kind.PLAGUE), "the swelling sickness". It spreads as fast as the
+  coughing sickness (SPREAD 0.3) and lasts 8 days (DAYS_ILL). It kills about a third of the
+  grown-ups who catch it (DEADLY 0.4: the day someone falls sick is spent falling sick, so
+  about a quarter fewer die of any sickness over 8 days than DEADLY says). Babies and elders
+  die of it PLAGUE_FRAIL (1.5) times as often, children no more than grown-ups, and the
+  hungry HUNGRY (1.5) times, as of any sickness; neither shamans nor herbs help. Survivors
+  are immune for life (LASTING).
+- **Where it breaks out.** Only in a town of PLAGUE_TOWN (100) people or more that has
+  traded with others lately (Relations.Reason.TRADED of PLAGUE_TRADED, 2.5, or more). The
+  chance a month is BREAKS_OUT (three in a million for 25 people) times its size over 25,
+  times the towns it trades with, up to PLAGUE_PARTNERS (10). Its trading partners are
+  counted only in a month whose roll falls under the chance with all ten.
+- **How it travels.** While it goes round a town, each month it's carried to each town the
+  town deals with that has no sickness going round (Diseases._carry_plague): by traders to
+  the towns it has traded with lately, and by tribute bearers to its overlord and its
+  vassals, with PLAGUE_CARRIED (0.4); and by those fleeing it to the other towns it knows
+  within PLAGUE_FLED (20) tiles, with half that (PLAGUE_FLEEING). That's once PLAGUE_SICK
+  (3%) of its people are sick, and less with fewer ("Traders brought the swelling sickness
+  to Kesh from Ostra."; "Those fleeing the swelling sickness in Ostra brought it to Anai.").
+  Parties carry it as they carry every sickness. Soldiers who take a town mingle with its
+  people (Diseases.mingle, from Armies._take): their sick pass theirs on, and the healthy
+  may catch the town's and bring it home ("The soldiers of the army of Kesh brought the
+  swelling sickness home from Ostra to Kesh.").
+- Deaths count as People.Death.PLAGUE: fast_forward's status line lists "the swelling
+  sickness" among the deaths, and a reign ends "died of the swelling sickness". The annals
+  tell of a great plague as before (History._plagues).
+- **As built: carried town to town.** At first it travelled only with parties and armies,
+  as the other sicknesses do, and broke out more than three times as often (BREAKS_OUT
+  0.00001). From seed 1234's world at year 301 it broke out four times in 20 years, and
+  each outbreak stayed in its town and one or two of its vassals: 170 dead among 12,500
+  people. An outbreak burns through a town in a month or two, few parties come and go in
+  that time, and the sick don't go on parties, so a sick town's own parties never carry
+  it. Carried town to town each month (_carry_plague), it travels the trade routes and the
+  realms, as the great plagues of history did.
+- **As built: tuned on trials.** build/phase9b/scripts/plague_trial.gd starts it in one of
+  a saved world's big trading towns and runs a year. From seed 1234's world at year 301
+  (135 towns, 13,046 people), carried by traders and tribute bearers at 0.3 a month:
+  - about 84% of the first town caught it, as its spread (2.4 others each) predicts;
+  - it reached 15 to 30 towns and killed 2.6% to 6% of the world, by where it began.
+
+  Three changes followed:
+  - **DEADLY 0.3 → 0.4.** Only 23% of those who caught it died, not 30%: a person falls
+    sick on their turn, so their first two days of it never roll for death. The quirk is
+    in every sickness; only the swelling sickness's number was changed, so it kills the
+    third it was meant to.
+  - **Carried more readily.** PLAGUE_CARRIED 0.3 → 0.4, and the full chance once 3% of a
+    town is sick, not 10%.
+  - **Carried by those fleeing,** to the towns near it.
+
+  Together they took the trials to 4% to 9.3% of the world. Its reach is bounded by who
+  knows whom: the 135 towns form five pieces, one for each people or two, that don't
+  know each other at all (build/phase9b/scripts/clusters.gd). Even every two towns that
+  know each other within 60 tiles join into only four. So a great plague is a disaster
+  for one people, or two, and the world falls by less. BREAKS_OUT went from 0.000001
+  (one outbreak in 300 years on seed 1234, and two on 777) to 0.000003.
+- Not by sea yet: ships only fish until their voyages come (Phase 8h). Towns that trade
+  across the water carry it there.
+
+**2. Gold and silver** (WorldData.Ore, WorldGenerator.lay_ore, Towns, Leaders, Diplomacy,
+Armies).
+- **Deposits.** Two new ores, GOLD and SILVER, lie in hills and mountains, where copper
+  does: ORE_DEPOSITS of 3 and 4 deposits per 100,000 tiles, against copper's 30. They're
+  laid after iron, from the same random stream, so every other deposit stays where it was.
+  The map draws them as outcrops (gold_ore and silver_ore in tools/draw_tiles.gd; feature
+  codes 23 and 24).
+- **Finding.** A town that works metal finds the gold, and the silver, within its miners'
+  reach (Towns._ores, within MINE_RANGE) with FIND_CHANCE (0.1) a month each. The annals
+  tell of it (Chronicle.Kind.RICHES: "Gold was found in the hills near Kesh."). Towns.found
+  keeps what each town has found.
+- **Digging.** With its stores full (Humans.FULL_STORES), PRECIOUS_DIGGERS (a fifth) of
+  those it has no other work for go to dig it (Job.MINE). Each load is worked into
+  PRECIOUS_YIELD (a quarter) of a bar, with no smelter or charcoal (Towns._work_precious).
+- **Treasure.** Towns.gold and silver, in bars, worth gold × GOLD_WORTH (4) + silver in bars
+  of silver (Towns.treasure). Each year TREASURE_SPENT (5%) goes on gifts and offerings. A
+  town that splits shares it, and one taken in hands it over.
+  - Legitimacy: up to TREASURE_LEGITIMACY (+10), at RICH_TREASURE (100) or more
+    (Leaders._drift).
+  - Tribute bearers carry TRIBUTE_SHARE × Realms.hold of it to the overlord with each
+    season's food (Diplomacy.deliver_tribute).
+  - Raiders who win carry off PLUNDER (half) of it, and an army that takes a town carries
+    off half for its realm ("The army of Kesh carried off 12 bars of gold and 30 of silver
+    from Ostra.").
+  - The town panel shows it: "Treasure: 12 bars of gold and 30 of silver · gold found
+    nearby".
+- **Saves.** Version 22 keeps gold, silver and found. A world saved before gets gold and
+  silver laid from its seed as it loads, on tiles with no ore (lay_ore with precious_only),
+  and no treasure.
+- People.KIT_ORE_BITS: the ore a miner carries home now takes three bits.
+
+**3. Wars of want and riches** (Diplomacy._border_war and land_hunger; Towns.ore_lacked,
+ore_kinds_near, short_of_wood, has_woods and riches_near).
+- **What a town lacks** multiplies its ruler's chance of a war of their own will by 1 +
+  WANT (2) × how much it lacks it, against a town that has it:
+  - land, when its people go hungry or idle: fully under a ration of 0.6, not at all at
+    WANT_RATION (0.9) or more; or fully with Unrest.WORST of its people out of work, not at
+    all under TOLERATED (land_hunger). Any neighbour will do;
+  - an ore it needs for its best metal, short of bars, with none within its miners' reach
+    (ore_lacked), against a town with that ore within MINE_RANGE of it (ore_kinds_near);
+  - wood, when it's felling standing trees with under a tile of woods a head within reach
+    (short_of_wood), against a town with woods to spare (has_woods).
+- **Riches** multiply it by 1 + RICHES (1.5) × riches, against a town that has found gold or
+  silver it can still dig (riches 1), plus its treasure (up to 1 more, at RICH_TREASURE).
+- For ore, wood or riches a ruler looks as far as Realms.FRONTIER_RANGE (60), past the
+  reach of land alone. The pulls multiply each other, and a weakened realm's FRONTIER_WAR.
+  The chronicle tells the strongest ("Short of tin, Tamo, the bold chief of Ostra, went to
+  war with Kesh of the Avari for the tin near it"; "… went to war with … for its gold";
+  "Hungry for land, … went to war with …").
+- With nothing lacked and no riches, it's Phase 9's rule, except that a weakened realm's
+  town now also scores FRONTIER_WAR times as high when the ruler picks a target.
+
+**4. Tests.** Three smoke checks: the swelling sickness (where it breaks out, a third
+dying, immunity for life, and soldiers, traders and tribute bearers carrying it), gold and
+silver (finding, digging, treasure, standing, tribute and plunder, and saves new and old)
+and wars of want and riches (for gold, for land, for tin).
+
+- **tools/fast_forward.gd --peoples** adds each people's numbers to its status lines, so a
+  fall that strikes one people shows.
+
+**Measured** (2026-12-09). Medium maps, seeds 1234 and 777, 300 years each with
+tools/fast_forward.gd (`--every 2 --peoples --chronicle --annals --save`), which runs
+WorldChecks every year. Phase 9's final runs are given for comparison.
+
+| | Seed 1234 | Seed 777 |
+| --- | --- | --- |
+| People at years 101, 201, 301 (Phase 9) | 1,230, 7,977, 12,444 (1,111, 7,528, 12,245) | 1,735, 9,339, 15,489 (1,685, 9,965, 18,007) |
+| The world's deepest fall after year 100 (Phase 9) | 13.8%: 10,418 in 230 to 8,980 in 236 (8.7%) | 13.1%: 6,630 in 161 to 5,762 in 162 (2.8%) |
+| A people's deepest fall after year 100 | The Shohanush, 28.4%: 3,890 in 235 to 2,787 in 237 | The Pibialai, 36.5%: 1,099 in 293 to 698 in 301 |
+| The swelling sickness: outbreaks, great plagues, dead | 3, 2, 2,214 | 7, 7, 5,755 |
+| Carried on by traders, tribute bearers, those fleeing | 67, 20, 12 | 191, 65, 11 |
+| Gold found, silver found | 4, 1 | 5, 8 |
+| Wars of rulers' own will (Phase 9) | 115 (57) | 144 (67) |
+| … for wood, ore, riches, land | 39, 27 (iron), 10, 1 | 54, 27 (iron), 8, 6 |
+| … for a weakened realm, or plain ambition | 2, 36 | 5, 44 |
+| All wars begun (Phase 9) | 245 (295) | 323 (243) |
+| Kingdoms broken apart; conquered or fallen to another (Phase 9) | 18; 25 (31; 25) | 27; 23 (31; 26) |
+| Wars for a kingdom's throne; won by the claimant (Phase 9) | 43; 5 (45; 8) | 47; 3 (46; 3) |
+| The run | 2,005 s | 2,278 s |
+
+- **Population: Phase 9's 15% fall, met by peoples but not by the world.** Each great
+  plague struck the one, two or three peoples whose towns trade together, and took 23% to
+  33% of them within two years, all but two (225 and 230 on seed 777):
+  - seed 1234: the Kewarir 23% and the Nianair 26% in 230 (229–231), and the Shohanush
+    28% in 235 (235–237). The outbreak of 204 went out after four towns.
+  - seed 777: the Pougoar 28% and the Kosshesek 27% in 161, the Pibialai 27% in 179, the
+    Muhuthir 27% in 197, the Pougoar 18% and the Kosshesek and the Bapanen 12% in 225, the
+    Muhuthir 15% in 230, the Kosshesek 25% and the Pougoar 24% in 274, and the Pibialai
+    33% in 299 (from 1,040 to 698 by 301).
+
+  Most grew back to their old numbers within 15 to 30 years: the Kewarir from 1,688 in
+  231 to their old 2,192 by 249, and to 3,869 by 299. The Shohanush grew back to about
+  3,500, short of their old 3,890, and stayed there; the Pibialai's plague came as the run
+  ended. Not every fall is a plague's: on seed 1234 a drought's famine and Tegou's
+  conquest of Noweth cost the Goutoir 23% in 295–297. The world fell 13.8% and 13.1% at worst
+  (yearly samples), against 8.7% and 2.8% before. As the peoples don't know each other
+  (above), the world falls 15% only if several peoples' plagues come close together: seed
+  1234's of 230 and 235 struck three of its five peoples and took 13.8%. Phase 9's
+  criterion counted the world; a people's fall is the closer measure of a civilization's.
+- **Gold and silver: a rush, then exhaustion.** On seed 1234, towns that worked metal
+  found gold in 52, 57, 59 and 74, and silver in 99. Raiders carried off up to 16 bars of
+  gold at a time, and Osu's bold queen went to war four times for its neighbours'
+  treasure (118–132). By 301 every deposit in any town's reach was dug out: 18 of 27 gold
+  tiles and 36 of 42 silver are left, none within MINE_RANGE (40) of a town on its land,
+  and the world's treasure is under a bar of each, spent and plundered
+  (build/phase9b/scripts/treasure.gd). Five of the ten wars for treasure came in 116–132,
+  while the finds were fresh, and five in the 166 years after. In the late game only 8 of
+  142 towns have full stores, and digging is at leisure, so a deposit found then would be
+  dug slowly.
+- **Wars of want.** Rulers' own wars doubled or more. Wood is the commonest want: 34 of
+  seed 1234's 39 wars for woods came after year 200, as its towns grew; on 777, 30 of 54.
+  Every war for ore was for iron (from year 104 and 110 on). Wars for land are few (1 and
+  6). A war doesn't bring the wood or ore home (tribute is food and treasure), so a town
+  that lacks it goes on wanting: in the first run on seed 1234 (BREAKS_OUT 0.000001), Osu
+  went to war 13 times for woods.
+- **WorldChecks:** no problems in any of the four 300-year runs.
+- **Benchmark** (tests/benchmark.tscn, 2 years a size, run alternately against Phase 9's
+  code): a day on Small 1.17 and 1.17 ms before, 1.18 and 1.13 after; Medium 4.45 and 4.47
+  before, 4.47 and 4.31 after; Large 18.62 and 18.76 before, 18.72 and 18.23 after. Within
+  noise. Making a Large world, with its gold and silver, takes 7.9–8.1 s either way.
+- **Not built.** Ships don't carry it yet (their voyages are to come in Phase 8h). Wars
+  for wood and ore don't win the wood or ore: tribute in kind (logs, bars) from a vassal
+  to an overlord that lacks them would close that loop, and is proposed as a follow-up.
+
+### Phase 9c: weighted choices, shared ties and peoples' ways (done)
+
+The designer's ask (2026-12-09): to think through how the mechanics are built. They see
+choices as "graphs with nodes and weights which can be summed up to make a choice", with
+weights that come from a society's culture biasing it one way or another. They want the
+engine to scale by graph theory or other algorithmic means, not grow into one giant
+if-else. The design below was proposed, and the designer took its recommendations
+(2026-12-09):
+- six axes for a people's ways;
+- slow, bounded drift with what befalls a people, judged against the world's other peoples;
+- steps 1 to 4 now, and step 5 (building and work as allocations) with Phase 10.
+
+**The design: four layers.** Before this phase, each choice judged its own inputs in its
+own way: a table per temperament (Leaders.AMBITION, WAR_ODDS, COVETS, SUBMITS_WEAKER,
+SUBMITS_LIKING, GRUDGE, Realms.PRESS_CLAIM), special cases (`if led_by(BOLD) or
+led_by(PROUD)`), a faith's tenets multiplied in where each choice remembered to
+(Faiths.WAR_RAIDS, PEACE_RAIDS, KINSHIP_SHARE, OPEN_LEARNING, PULL_ZEAL), and three ways of
+deciding whether two towns deal with each other. Each new cause meant another branch in
+every choice it touched. Now:
+
+1. **Ties** (world/ties.gd). One typed, weighted graph between the towns that know each
+   other, with a strength from 0 to 1 on each of seven channels (Tie): kin (the same
+   people), trade (Relations.Reason.TRADED, in full at TRADE_FULL, 2.5), lord, vassal, the
+   same realm, allies, and near (within NEAR, 20 tiles). Whatever spreads from town to
+   town weighs the channels by rates of its own, and combines them in one of three ways
+   (Combine, in conductance):
+   - ANY: each channel a route that may carry it, the chance any does:
+     1 − Π(1 − rate × strength). The swelling sickness travels this way.
+   - MOST: the best channel. Knowledge travels this way.
+   - PRODUCT: each channel multiplies it by 1 + (rate − 1) × strength. A faith's pull
+     travels this way.
+
+   The strongest channel (strongest) names the route in the chronicle. in_touch is the
+   one test of whether two towns are in touch (fragile knowledge). networks finds the
+   pieces of the world that something could travel through (union-find, with path
+   halving), and `tools/fast_forward.gd --peoples` counts them.
+2. **Drives** (world/drives.gd). What a town needs, each on a fixed scale of its own, read
+   by every choice that cares, rather than each judging hunger its own way. These are:
+   - hungry, for raiders: rations under HUNGRY_RATION (0.85) or stores under HUNGRY_STORES
+     (15) days a head;
+   - land, from 0 to 1, as rations fall from WANT_RATION (0.9) to LAND_RATION (0.6), or
+     idleness from Unrest.TOLERATED to WORST;
+   - riches, from 0 to 2: gold or silver to dig, and treasure.
+3. **Leanings** (world/leanings.gd). Six axes, each a number about 0 (Lean):
+   - warlike or peaceable (MARTIAL);
+   - mercantile or self-sufficient (MERCANTILE);
+   - devout or worldly (PIOUS);
+   - open to strangers or insular (OPEN);
+   - close-knit or loose-knit (KIN);
+   - hierarchical or egalitarian (HIERARCHY).
+
+   A town's leanings (vector) are the sum of what shapes them, each a table of rows over
+   the six: its people's ways (Cultures.way), its ruler's temperament (TEMPERS), its
+   faith's tenets (TENETS) and its form of rule (RULES). Sources, leanings and choices
+   make a small graph, and the tables are its edges, kept in one file.
+4. **Choices.** Each choice has a row of weights over the leanings (WEIGHTS, by Choice).
+   It's made e^(weights · leanings) times as readily as its usual chance (ready), or, for
+   a threshold in affinity, that sum sooner (shift). Adding in log space is multiplying
+   chances, so +0.7 of a leaning a choice weighs fully doubles it, and −0.7 halves it.
+   Each choice keeps its own usual chance and limits, and only how leanings move it lives
+   in the table. A choice with several reasons (a ruler's war of their own will) adds up
+   its motives (world/motives.gd): each pulls by a multiplier, the pulls multiply, and
+   the strongest is the reason the chronicle gives. A motive that's only worth telling
+   when it stands out names the least pull it's told at.
+
+**Peoples' ways** (Cultures, Leanings).
+- Each people is born with ways of its own, from its seed (born): one strong (0.5 to 0.8,
+  for or against), another lesser (0.3 to 0.5), the rest mild (within 0.15).
+- What befalls its towns is counted over the year (feel, Felt), each event in one of ten
+  kinds:
+  - WON: raids won or driven off, wars won, towns taken;
+  - KILLED: its people killed fighting;
+  - RAIDED: raids on it by other peoples;
+  - TRADED: trade done;
+  - TAUGHT: techs learned from other peoples;
+  - HARDSHIP: sickness breaking out, and a third of one for each month of famine
+    (FAMINE_FELT);
+  - SHARED: food shared with its own in need;
+  - QUARREL: splits in a quarrel;
+  - DEFIED: risings, break-aways, claims to a throne and refusals of tribute;
+  - BOWED: submitting to tribute or for protection, and kingdoms proclaimed.
+- **The yearly drift.** Once a year (yearly), each people's share of each kind, per town,
+  is set against the world's. For each kind, how far it stands from the world's share, as
+  a share of that (or of FELT_FLOOR, 0.02 a town), up to the whole of it either way,
+  moves its ways by that kind's IMPULSES (0.02 a year at most). So a people that wins
+  more than most grows warlike, and one that trades less than most self-sufficient.
+  Events that come together cancel out: a people that fights a lot both wins and loses
+  men, so its way moves with how it fares, not with how often it fights.
+- Each year its drift goes back RELAX (5%) of the way to its born ways, and is never
+  more than MOST_DRIFT (0.6) from them. A kind felt at the most, year on year, settles
+  at 0.4.
+- The annals tell when a people's way reaches NOTED (0.4), and when it falls back under
+  UNNOTED (0.3): "The Kavari grew warlike.", "The Kavari were warlike no more."
+  (Chronicle.Kind.WAYS).
+- The band panel has a Ways line (Leanings.describe): "Ways: the Kavari are warlike and
+  close-knit · Ostra, with its bold chief and its faith of war: very warlike,
+  egalitarian".
+
+**What moved where.** The old tables were fitted onto the weights, so the temperaments do
+about what they did:
+
+| Choice (where) | Weights | Was | Now (bold, cautious, generous, pious, proud, wise) |
+| --- | --- | --- | --- |
+| Raid, demand tribute, raise an army (Diplomacy._raid, _demand_tribute, Armies.campaign) | 0.6 warlike | bold 1.5, cautious 0.5, council 0.8; faith of war 1.5, peace 0.5 | 1.52, 0.43, 0.66, 0.89, 1.27, 1; council 0.74; war 1.43, peace 0.55 |
+| A ruler's war of their own will: how often (Leaders.ambition) | 1.0 warlike | AMBITION 2, 0.25, 0.5, 0.8, 1.5, 1; faith 1.5 or 0.5 | 2.01, 0.25, 0.50, 0.82, 1.49, 1; war 1.82, peace 0.37 |
+| … the odds they want (between 1 and 2.5) | 1.4 × e^(−0.35 warlike) | WAR_ODDS 1, 2, 1.5, 1.2, 1.2, 1.5 | 1.10, 2.29, 1.79, 1.50, 1.22, 1.4 |
+| … how well they may like a town and still fall on it (0 to 90) | 10 + 86 warlike | COVETS 70, 0, 0, 10, 40, 10 | 70, 0, 0, 0, 44, 10 |
+| … the pull of a town of their own people | e^(−close-knit) | none | 1 at 0; 0.55 close-knit 0.6; 1.8 loose-knit −0.6 ("Heedless of kinship, …", told past loose-knit 0.4: Diplomacy.KIN_TOLD) |
+| … the pull of riches | 1 + 1.5 × riches × e^(mercantile) | 1 + 1.5 × riches | the same at 0; ×1.8 at mercantile 0.6 |
+| … a weakened realm (Realms.FRONTIER_MARTIAL) | warlike 0.3 or more | bold or proud | bold or proud unless peaceable; any warlike town |
+| Over a wrong (Leaders.grudge, affinity) | 14 warlike | GRUDGE 10, −15, −5, 0, 5, 0; council −10 | 9.8, −19.6, −9.8, −2.8, 5.6, 0; council −7 |
+| Submit to a demand (Leaders.submits): weaker than | 0.3 × e^(hierarchical) | 0.15, 0.5, 0.3, 0.3, 0, 0.4 | 0.15, 0.49, 0.3, 0.3, 0.04, 0.4 |
+| … or like the demander at | 30 × e^(−1.2 hierarchical) | 70, 15, 20, 30, never, 30 | 69, 16, 30, 30, 330, 21 |
+| Seek protection (Diplomacy.TOO_PROUD) | hierarchical over −1 | never if proud | never if proud, or bold of an egalitarian people |
+| Rise against an overlord (Realms.rebel_strength) | e^(0.168 hierarchical) | proud 0.5 of the overlord, others 0.7 | 0.62, 0.76, 0.7, 0.7, 0.50, 0.74 |
+| Press a claim to a throne (Realms.press, up to 0.95) | 0.45 × e^(0.6 warlike − 0.3 hierarchical) | PRESS_CLAIM 0.9, 0.2, 0.3, 0.5, 0.9, 0.4; only bold or proud without blood | 0.85, 0.17, 0.30, 0.40, 0.95, 0.41; without blood, 0.8 or more (CLAIMANT_READY) |
+| Make peace (Diplomacy._wars), the readier side's | −0.5 warlike | cautious 2 | 0.70, 2.01, 1.42, 1.11, 0.82, 1 |
+| Share with kin (Towns._ask_kin, up to 0.9) | 0.5 × e^(close-knit) | 0.5; generous or kinship 0.7 | 0.5; generous 0.71, kinship 0.71 |
+| Trade (Diplomacy._trade) | e^(mercantile) / 3 a month | every third month | a third a month at 0 |
+| Faith: pull on others; hold (Faiths.monthly) | e^(devout); e^(0.5 devout) | zeal 1.5, pious leader 1.5 | zeal 1.49, pious 1.49; and a people's devotion |
+| Learn from strangers (Towns._learn_from_neighbours) | 0.03 × e^(open), at most 0.08 (SAME_PEOPLE) | openness 1.5 | openness 1.49; and a people's openness |
+| Sacred buildings first (Towns.SACRED_FIRST) | devout 0.3 or more | a pious leader | a pious leader, a zealous faith or a devout people |
+
+Temperaments' abilities that aren't leanings stay as they were: a wise leader's town
+learns faster (Leaders.WISE_LESSONS), a pious leader raises legitimacy
+(PIOUS_LEGITIMACY) and prefers a shaman, and a chief leads their fighters
+(CHIEF_LEADS). A leader's temperament now leans their town under any rule: an elder's or
+a council speaker's, too. Raids already worked this way, and now submitting and grudges
+do as well.
+
+**The shared ties.** Three spreads use the one graph:
+- **A faith's pull** (PRODUCT, Faiths.PULL_TIES 2, 1.5, 3, 1, 1, 1.5, 1). It's as before,
+  but trade is graded by how much the towns trade, and the other town's devotion
+  multiplies the pull (Choice.PULL), replacing PULL_ZEAL and PULL_PIOUS.
+- **Knowledge** (MOST, Knowledge.NEIGHBOURS_TEACH 0.08 for kin and trade), at least
+  STRANGERS (0.03) times the town's openness, though never more than from kin.
+- **The swelling sickness** (ANY, Diseases.PLAGUE_TIES: 0.4 for trade, lord and vassal,
+  0.2 for near), in place of PLAGUE_FLED and the old order of checks. Routes now add up:
+  a trading vassal nearby catches it with 0.71 of the chance, not 0.4.
+
+**Saves.** Format 23 keeps each people's drift, this year's felt and its noted ways.
+Worlds saved before it load with the ways each people was born with, unmoved. WorldChecks
+checks their sizes and bounds.
+
+**Measured** (2026-12-10). Medium maps, seeds 1234 and 777, 300 years each with
+tools/fast_forward.gd (`--every 2 --peoples --chronicle --annals --save`), which runs
+WorldChecks every year, the two side by side as Phase 9b's were. Phase 9b's runs are given
+for comparison.
+
+| | Seed 1234 | Seed 777 |
+| --- | --- | --- |
+| People at years 101, 201, 301 (Phase 9b) | 1,501, 7,688, 12,739 (1,230, 7,977, 12,444) | 1,786, 9,490, 15,782 (1,735, 9,339, 15,489) |
+| The world's deepest fall after year 100 (Phase 9b) | 12.5%: 11,648 in 241 to 10,192 in 245 (13.8%) | 19.3%: 18,077 in 289 to 14,596 in 297 (13.1%) |
+| A people's deepest fall after year 100 (Phase 9b) | The Nianair, 36.8%: 1,628 in 241 to 1,029 in 245 (28.4%) | The Pibialai, 39.6%: 760 in 163 to 459 in 199 (36.5%) |
+| Ways the annals told grown into; out of | 10; 6 | 5; 3 |
+| Wars of rulers' own will (Phase 9b) | 123 (115) | 147 (144) |
+| … for wood, ore, riches, land | 44, 15 (14 iron, 1 copper), 3, 2 | 31, 50 (iron), 17, 5 |
+| … for a weakened realm; plain ambition; heedless of kinship (Phase 9b) | 12; 46; 1 (2; 36; none) | 1; 18; 25 (5; 44; none) |
+| All wars begun (Phase 9b) | 232 (245) | 349 (323) |
+| Raids; trade begun; towns turned to another faith (Phase 9b) | 603; 1,144; 8 (746; 1,418; 20) | 693; 1,302; 43 (495; 1,152; 29) |
+| Bowed to a demand for tribute; risings (Phase 9b) | 222; 45 (196; 43) | 260; 70 (218; 55) |
+| The swelling sickness: outbreaks, great plagues, dead (Phase 9b) | 3, 3, 2,490 (3, 2, 2,214) | 7, 6, 6,008 (7, 7, 5,755) |
+| Carried on by traders, tribute bearers, those fleeing (Phase 9b) | 94, 17, 11 (67, 20, 12) | 237, 33, 11 (191, 65, 11) |
+| Pieces of the world's ties (Ties.networks) at years 101, 201, 301, and the biggest's towns | 4 (16), 5 (45), 4 (56) of 33, 113, 130 towns | 4 (13), 5 (72), 4 (117) of 33, 129, 181 towns |
+| Kingdoms broken apart; conquered or fallen to another (Phase 9b) | 17; 25 (18; 25) | 23; 21 (27; 23) |
+| Wars for a kingdom's throne; won by the claimant (Phase 9b) | 43; 9 (43; 5) | 36; 4 (47; 3) |
+| The run (Phase 9b) | 1,987 s (2,005 s) | 2,525 s (2,278 s) |
+
+- **Peoples' ways: slow, bounded, and mostly deepening.** In 300 years no people's way
+  moved more than 0.35 from what it was born with, and 40 of the 60 moved less than 0.1.
+  Trade moved them most:
+  - seed 777's Pibialai, born mercantile (0.60), traded more than most and reached 0.95;
+  - seed 1234's Shohanush, born only mildly so (0.15), reached 0.49, and the annals told
+    it in 117 ("The Shohanush grew mercantile.");
+  - the Goutoir, born self-sufficient (−0.79), traded less than most and reached −1.03.
+
+  Most ways deepened, as a people does more of what its ways lean it to, but not all:
+  seed 777's insular Muhuthir grew more open (−0.53 to −0.35), and the loose-knit
+  Kosshesek a little less loose (−0.76 to −0.67). A people born near NOTED crosses it
+  back and forth: the Goutoir, born a little worldly (−0.37), grew worldly, and were
+  worldly no more, twice each.
+- **The chronicle's reasons.** In the first pair of runs, any ruler of a mildly loose-knit
+  people (−0.1) who went to war with a town of their own people, with nothing else drawing
+  them, was told as "Heedless of kinship" (30 and 36 wars), in place of plain ambition.
+  Now a motive may name the least pull it's told at (Motives.pull), and kinship is told
+  only past loose-knit 0.4 (Diplomacy.KIN_TOLD). On seed 777 all 25 are the Kosshesek's,
+  and on seed 1234 the one is the Nianair's, in the years they were loose-knit (130 to
+  218). Learning from strangers was also capped at learning from kin (SAME_PEOPLE). The
+  runs above are with both, and came out the same, event for event, as the first pair:
+  the cap never came into play.
+- **What spreads.** As routes now add up (Combine.ANY), traders carried the swelling
+  sickness on more often than before, and a trading vassal's plague is told as the
+  traders'. The world fell 19.3% on seed 777 when three peoples' plagues came within six
+  years: the Bapanen's in 289, the Kosshesek's in 290 and the Pougoar's in 295. It's the
+  first of these runs to take a whole world past Phase 9's 15%, in the way Phase 9b
+  foresaw. Each great plague of the swelling sickness still struck one people, or two
+  that trade together.
+- **Wars and dealings.** Rulers' own wars came as often as before. Raids, trade and
+  conversions differ from Phase 9b's runs, up on one seed and down on the other. On seed
+  1234, whose peoples mostly lean worldly or self-sufficient, towns turned to another
+  faith 8 times (20 before) and began to trade 1,144 times (1,418), as their ways would
+  have it, though one run a seed can't tell that from the world simply going otherwise.
+- **WorldChecks:** no problems in any of the four 300-year runs.
+- **Cost.** Against Phase 9b's code, alternately, one run at a time on a quiet machine:
+  - two years on from Phase 9b's year-301 save of seed 1234 (12,444 people): 37.9, 38.7,
+    38.2 and 38.6 ms a day, against 37.2, 37.4, 37.8 and 38.1 (about 2% more);
+  - the benchmark (tests/benchmark.tscn, 2 years a size): Small 1.16 and 1.16 ms a day,
+    against 1.14 and 1.17; Medium 4.66 and 4.46, against 4.41 and 4.54; Large 18.79 and
+    18.77, against 18.70 and 18.62. Within noise.
+
+  In the 300-year runs a day costs about 3 ms for each 1,000 people late on, as before;
+  seed 777's run took longer for its bigger world (18,077 people at most, against
+  15,489). The first pair of runs had days of 43 to 78 ms in years 173 to 257. Both runs
+  slowed down at about the same minutes by the clock (11.5, 13.5 to 14, 18.5 to 19, 20.5
+  to 21), so the cause was the machine, not the simulation, and the second pair had none.
+- **Not built.** Step 5, building and work as allocations, waits for Phase 10 (part 2).
+  Building is now weighed so (Phase 10, part 2); work isn't yet.
+
+### Phase 10: trades, works and the look of towns (in progress)
+
+The designer's ask (2026-12-10): "more complexity to the society with artisans, craftsmen,
+manufacturing, mills, temples and decorations. Ideally we add variety of building types
+and styles. We should have a few flavors of building styles assigned for cultures." (They
+had first asked whether there were ruins and damaged buildings, and about repairs, and
+about leaving a village to found a new one with a party of settlers: all there since
+Phases 1 and 4, but settlers don't travel as a party; that waits for voyages, Phase 8h
+part 3.) The proposal below was taken ("Please go for it"), the look first. It takes the
+place of the Phase 10 sketched in Phase 9 (now Phase 11, Later), except for markets, which
+come with goods, and it brings Phase 9c's step 5.
+
+Before it: tools and arms made one at a time by whoever was free (Towns.craft); mills for
+grain only; barns, inns, smelters and clamps; shrines, standing stones and temples of
+timber and stone; trade in food, wood, stone, clay and charcoal; gold and silver kept as
+treasure; and four people's styles that were the same shapes, recoloured, in each region
+(Phase 8k). Burned dwellings were all drawn as one charred grassland hut, and every ruin
+as one ring of daub.
+
+1. **Styles of building by people** (first). Each people's style builds in shapes of its
+   own, not only colours of its own:
+   - thatch and timber: **roundhouses**, round plans under cones (domes in the desert,
+     stone drums under steep cones in the mountains);
+   - turf and tar: **longhouses**, long low halls under long roofs, with carved gable ends;
+   - whitewash and terracotta: **courtyard houses**, wings round a walled yard under low
+     tiled roofs, with porticoes;
+   - ochre and reed: **tall houses**, raised, storeyed and gable-fronted, and towers.
+
+   The region still sets the materials (and, in the desert, flat roofs and domes), and
+   the age the building (huts, then houses, then stone houses). The sheets are drawn from
+   parts (walls, roofs and details), so a new kind of building is drawn once for every
+   style and region. Each styled building gets a damaged and a ruined form in its style. A
+   burned or ruined building remembers what stood there and whose style it was built in
+   (saved), so the ruins of a town that is gone still show it. A town that leaves or dies
+   out leaves every lasting building a ruin: inns, barns, mills and docks too, which before
+   were packed away or left standing whole; a keep's ruin is a broken tower.
+
+   Asked for while it was being drawn (2026-12-10): "One other detail: let's add the
+   distinction between huts, wooden houses, stone houses, partial stone-wood homes, and
+   they should react to weather, damage, and fire accordingly." So dwellings are of four
+   materials, each with its own row in the sheets:
+   - huts (wattle, daub and thatch), timber houses (bronze), **stone-and-timber houses**
+     (new: a storey of stone under timber, for a town that knows masonry but has only a
+     little stone near camp, or works iron without masonry), and stone houses (masonry,
+     with stone enough near camp);
+   - what each is built of sets how readily it catches fire, from a hearth, a burning
+     neighbour or a raider's torch; how often a flood over it damages it; what a repair
+     costs (stone walls stand through a fire); how warm it keeps; and how long its ruin
+     lasts;
+   - the weather fans fires: a hard winter's hearths set more alight, and a drought dries
+     thatch and timber to catch more readily and brings fires in its summer too;
+   - a flood's damage is remembered as a flood's, drawn in a state of its own (a silt tide
+     line, washed-out daub, a sagging roof, puddles) and cheaper to mend than a fire's.
+2. **Choosing what to build** (Phase 9c's step 5). A town's next building is weighed, not
+   taken from a fixed order: each kind of building answers drives (shelter, food, water,
+   safety, faith, cheer, trade, prestige) as far as the town is short of them, times
+   e^(weights · leanings), a row for each in a table, as Phase 9c's choices are. A fixed
+   order stays only where something must come first (repairs; a well where there's no
+   water).
+3. **Artisans and workshops.** Potters, weavers, tanners, carpenters, smiths, masons,
+   brewers, bakers and goldsmiths, each trade with its tech and its workshop (a styled
+   building). People take up a trade for life once their town has its workshop, and
+   children may follow a parent's. Goods are made from materials (clay, wood, stone, bars,
+   gold and silver, and new ones: hides from hunting and herds, and fibre from flax), kept,
+   worn out or used up, and traded. Everyday goods (pottery, cloth, furniture, leather)
+   bring comfort: cheer, and less sickness from the cold. Fine goods (jewellery, dyed
+   cloth, glass) bring prestige: legitimacy, offerings, tribute and plunder. Tools and arms
+   move to the smithy and the carpenter's. Markets come to bigger towns.
+
+   Asked for as it began (2026-12-11): "Can we add more shop types, at least a variety, so
+   towns and villages feel somewhat unique?" So the workshops came first, a dozen trades
+   (potters, smiths, carpenters, weavers, dyers, tanners, masons, brewers, bakers,
+   chandlers, goldsmiths and fish smokers), each workshop drawn in its people's style with
+   its trade's work in its yard, and each town's mix its own: by what its land offers, its
+   size, its people's ways, and a trade it favours from its founding, so neighbouring towns
+   of one people still differ.
+4. **Manufacturing and mills.** Classical and Medieval techs, which also lengthen the thin
+   end of the tree (decision 22): brick and tile kilns (tiled roofs stop fires spreading),
+   sawmills, fulling mills, hammer mills, oil presses, and horse mills where there's no
+   stream or wind. In big towns, workshops grow into works.
+5. **Temples, monuments and decorations.** Sacred buildings by faith, style and age:
+   shrine, temple and great temple, and monasteries later; burial mounds, then tombs, for
+   chiefs and kings, which outlast their dynasties as ruins. Decorations from a town's
+   wealth and ways: carved posts, rulers' statues, victory monuments, fountains and paved
+   squares, market crosses, gardens and banners, for cheer and prestige.
+
+   Asked for as it began (2026-12-11): "Let make temples a structure that can grow and
+   expand. I want to set the stage to let buildings have modules, but for a future ticket."
+   So temples come first, and they both grow and spread:
+   - **Grow.** A temple is rebuilt bigger in place as its town rises, as a workshop grows
+     into its works: of timber, then of stone, then a **great temple** in a big town.
+   - **Spread.** A temple takes **modules**, smaller buildings on the tiles beside it that
+     belong to it, one at a time as the town can afford them. They are a **priests'
+     house**, whose priests keep the town's learning; a **tower**, once the temple is of
+     stone, seen from afar; and its faith's **sacred place**, by the faith's spirit. A
+     bigger temple takes more of them.
+   - **The stage for modules.** Modules are a table of their own (Modules): what each
+     belongs to, needs and does, and where it goes. For now only temples have any; giving
+     other buildings theirs (a keep's towers and hall, a farmstead's byre and granary, an
+     inn's stables, a works' yards) is a ticket for later (build/issues/building-modules.md).
+
+   Tombs for rulers, and decorations, follow the temples.
+
+Each part ends as the phases before did: the smoke test with and without the native core,
+the benchmark on a Large map, a 300-year Medium run, and the docs.
+
+#### Part 1 as built
+
+See `world/building_styles.gd` and `tools/draw_tiles.gd`, with changes in
+`world/towns.gd`, `world/weather.gd`, `world/humans.gd`, `world/world_simulation.gd`,
+`scenes/world/terrain.gdshader` and `scenes/world/terrain_layer.gd`.
+
+- **Sheets.** A region's sheet (`art/buildings/<region>.png`, legend in
+  `art/buildings/README.md`) has a row for each of 9 kinds and four blocks of 8 columns:
+  standing, burned, ruined and flooded, each with two variants of each style. Every
+  building is drawn from a library of parts (walls of daub, plaster, frame, planks, logs,
+  staves, stone, fieldstone, mud or hide; cone, gable, side, dome and flat roofs of straw,
+  turf, tiles, reed, shingles, slate or mud; doors, smoke, signs, spirit signs, finials,
+  yard walls and trees, haystacks, staddles and ladders), in the first style's colours,
+  then recoloured. Burned and flooded forms are worked from the standing one, pixel by
+  what it's made of: thatch and timber burn, stone stands scorched; daub and mud wash
+  out below a tide line. The ruin is drawn from the parts as noted (round, box, yard or
+  mound plans).
+- **Remains.** `WorldData.remains` remembers what stood on a damaged or ruined tile, the
+  look it was built in, and whether a flood damaged it (saved since format 24, checked on
+  load and by WorldChecks). The looks texture carries it to the shader as a second
+  channel. A town that leaves or dies out leaves every lasting building a ruin; a keep, a
+  mill and a dock fall to their own ruin rows in `art/tiles.png`. Pointing at a tile names
+  what stands there, and the town panel the town's way of building ("builds longhouses of
+  turf and tar, alpine").
+- **Dwellings by material** (`Humans.FIRE_CATCHES`, `FLOOD_HARMS`, `REPAIR_SHARES`):
+
+  | Dwelling          | Catches fire | Flood damages | Repair | Fuel | Ruin lasts |
+  | ----------------- | ------------ | ------------- | ------ | ---- | ---------- |
+  | Hut               | 1.0          | 1.0           | 0.5    | 0.8  | 0.6        |
+  | Timber house      | 0.8          | 0.6           | 0.5    | 0.65 | 0.8        |
+  | Stone and timber  | 0.55         | 0.3           | 0.4    | 0.57 | 1.5        |
+  | Stone house       | 0.3          | 0.15          | 0.3    | 0.5  | 2.5        |
+
+  A flood's damage costs 0.6 of a fire's to mend. A hard winter sets up to 1.75 times the
+  hearth fires; a drought makes everything catch up to 1.6 times as readily, and its
+  summer brings cooking fires (half the winter rate at full strength). Raiders' torches
+  pick a dwelling as readily as it catches. A burned dwelling is repaired as it stood,
+  or rebuilt as the town now builds if that's better (then built anew).
+- **Which stone house.** A town builds all of stone once it knows masonry with
+  `STONE_PLENTY` tiles of stone within reach, and stone below and timber above with less
+  (or working iron without masonry). In a 250-year Medium run (seed 1234) with the mark
+  at 24 tiles, the stone-and-timber houses were scarce: at year 251, 329 timber houses,
+  131 stone houses and 26 stone-and-timber ones (10 towns built them, 27 stone). Most
+  camps have no stone near them at all (45 to 60% of open tiles on three seeds); of those
+  that have some, the median has about 60 tiles of it, so the mark went to 60, to split
+  them about evenly. It did less than that: with the mark at 60, of the towns building in
+  stone a third build stone-and-timber (13 against 28 at year 301), as towns with any
+  stone near them mostly have a lot of it; but twice as many stone-and-timber houses stand
+  (58 at year 251, against 26).
+- **The 300-year run** (seed 1234, Medium, mark at 60): every town built huts until it
+  worked bronze; at year 301, 406 timber houses, 62 stone-and-timber and 127 stone houses
+  stood, 13 damaged ones waited for repair, and of the 132 towns 91 were building timber
+  houses (no stone near), 13 stone-and-timber and 28 stone. 363 winter fires and 3
+  dry-summer fires burned 405 dwellings; floods damaged buildings in 142 of the years;
+  stone ruins outlasted timber ones; WorldChecks found no problems. (An earlier 250-year
+  run, with the mark at 24: 214 winter fires and 2 dry-summer ones burned 243 dwellings.)
+- **Cost.** The benchmark (tests/benchmark.tscn) against the last commit, alternately, on
+  a busy machine: Large 18.24 and 18.31 ms a day, against 18.16, 18.41 and 18.57. Three
+  runs, of both, came out near twice as slow (27.9 to 35.6 ms), as world generation,
+  which this work doesn't touch, did in others (7.6 to 14.4 s): the machine, not the code.
+  Within noise.
+
+#### Part 2 as built
+
+See `Towns.choose_building` and `wanted_buildings` (`world/towns.gd`), and the rows
+BUILD_SHELTER to BUILD_PRESTIGE of `Leanings.WEIGHTS`.
+
+- **The weighing.** After repairs, breached walls and a well where water is far (still in
+  that order, first), each building a town wants scores its priority, times how short of
+  it the town is, times e^(weights · leanings) for what it's for; the best that has room
+  is built. This replaced the fixed order, and the special case that put the shrine first
+  for some (SACRED_FIRST).
+
+  | Building                                      | Priority                                   | For        |
+  | --------------------------------------------- | ------------------------------------------ | ---------- |
+  | Dwelling                                      | 2 × the share still in tents (at least 0.25) | shelter  |
+  | Walls (and a keep)                            | 3 at war, 1 threatened                     | defence    |
+  | Inn                                           | 2 once grumbling, 1 otherwise              | cheer      |
+  | Barn                                          | 1                                          | stores     |
+  | Watermill, windmill                           | 1                                          | harvest    |
+  | Dock, ship                                    | 1                                          | harbour    |
+  | Shrine, standing stones, temple               | 0.8                                        | faith      |
+  | Storage pit                                   | 0.6 × how short of them                    | stores     |
+  | Drying rack, pen                              | 0.5                                        | stores, harvest |
+  | Smelter                                       | 0.5                                        | industry   |
+  | An old dwelling, or the temple, rebuilt finer | 0.3                                        | prestige   |
+  | Ditch                                         | 0.25                                       | harvest    |
+
+  | For      | Warlike | Mercantile | Devout | Open | Close-knit | Hierarchical |
+  | -------- | ------- | ---------- | ------ | ---- | ---------- | ------------ |
+  | shelter  |         |            |        |      |            |              |
+  | stores   |         | -0.5       |        |      | 0.3        |              |
+  | harvest  |         | -0.3       |        |      |            |              |
+  | harbour  |         | 0.7        |        | 0.4  |            |              |
+  | defence  | 0.5     |            |        | -0.5 |            | 0.3          |
+  | faith    |         |            | 1.2    |      |            |              |
+  | cheer    |         | 0.5        | -0.4   | 0.5  |            |              |
+  | industry | 0.3     | 0.3        |        |      |            |              |
+  | prestige |         | 0.3        | 0.3    |      |            | 0.7          |
+
+  With plain ways the old order mostly holds: shelter first while most are in tents (a
+  town all in tents scores its next hut 2, its barn 1, its temple 0.8), then, once half
+  are housed, walls, inns, barns and mills before more dwellings. A devout people (0.8)
+  builds its temple first (2.1); a worldly one after its barns.
+- **The 300-year runs** (seed 1234, Medium), Part 1's code and Part 2's side by side:
+
+  | Year | People (1 / 2) | Towns     | Walled  | Housed    | Barns     | Dwellings   |
+  | ---- | -------------- | --------- | ------- | --------- | --------- | ----------- |
+  | 126  | 2,862 / 2,928  | 55 / 61   | 14 / 19 | 28 / 33%  | 41 / 76   | 121 / 146   |
+  | 176  | 6,566 / 6,095  | 97 / 107  | 49 / 52 | 34 / 33%  | 131 / 163 | 270 / 268   |
+  | 276  | 11,956 / 11,963 | 129 / 136 | 74 / 73 | 48 / 43%  | 357 / 293 | 576 / 521   |
+  | 301  | 10,405 / 11,679 | 132 / 134 | 75 / 74 | 50 / 45%  | 357 / 323 | 595 / 543   |
+
+  Growth is about the same (the worlds part ways early, so plagues and wars fall
+  differently: Part 1's lost 13% between years 276 and 301). Part 2's towns build more
+  shrines, standing stones, temples and storage pits, and late on fewer barns and windmills
+  and about a tenth fewer dwellings, as the weighing puts a town's walls, inn, barns, mills
+  and temple before its last huts. WorldChecks found no problems in either.
+- **Cost.** It runs once a month for each settled town that has nothing going up, with a
+  dozen candidates: measured with Part 3 (below).
+
+#### Part 3 as built: the workshops
+
+See `world/artisans.gd` (Artisans) and the workshop section of `world/towns.gd`. People's
+lifelong trades, goods traded between towns and markets are still to come.
+
+- **Twelve trades**, each with a workshop (Structure 36 to 47, appended), its tech and
+  something to work from, its goods, and a row of `Leanings.WEIGHTS` (TAKE_UP_POTTERY on):
+
+  | Trade        | Workshop         | Needs                              | A shift uses        | Makes       | Ways that take it up             |
+  | ------------ | ---------------- | ---------------------------------- | ------------------- | ----------- | -------------------------------- |
+  | Potters      | pottery          | pottery, clay pits                 | 0.3 clay            | pots        | close-knit 0.3                   |
+  | Smiths       | smithy           | a metal                            | (its tools, scrap)  | metalware   | warlike 0.6                      |
+  | Carpenters   | carpenter's shop | a metal, woods                     | 0.4 wood            | furniture   | close-knit 0.3                   |
+  | Weavers      | weaving shed     | weaving, fields                    | (its own flax)      | cloth       | mercantile 0.3, close-knit 0.3   |
+  | Dyers        | dye works        | dyeing, a weaving shed, 100 people | 0.5 cloth           | dyed cloth  | mercantile 0.5, open 0.3, hierarchical 0.4 |
+  | Tanners      | tannery          | cattle or horses                   | (its own hides)     | leather     | warlike 0.3, open -0.3           |
+  | Masons       | masons' lodge    | masonry, stone, 100 people         | 0.4 stone           | carvings    | devout 0.5, hierarchical 0.5     |
+  | Brewers      | brewhouse        | brewing, fields                    | a day's food        | ale         | mercantile 0.3, devout -0.4, open 0.4 |
+  | Bakers       | bakehouse        | grinding, fields                   | half a day's food   | bread       | close-knit 0.4, hierarchical -0.3 |
+  | Chandlers    | chandlery        | candles, herds                     | (its herds' tallow) | candles     | devout 0.6                       |
+  | Goldsmiths   | goldsmith's shop | gold or silver, 100 people         | 0.02 of treasure    | jewellery   | mercantile 0.4, hierarchical 0.8 |
+  | Fish smokers | smokehouse       | drying, a shore                    | half a day's food   | smoked fish | mercantile -0.3, open -0.3, close-knit 0.3 |
+
+- **How many, and which.** A village builds its first workshop at 30 people and another
+  for every 35 more, at priority 0.7 in Part 2's weighing (for trade: mercantile 0.6, open
+  0.2). Of the trades it could take up and hasn't, it builds the one it weighs best:
+  (0.5 + what its land offers, 0 to 1) × e^(weights · leanings) × 2 for the one trade it
+  favours (from its name and founding) × a fancy of its own for each (±25%). The land
+  offers clay pits (12 is plenty), ore (8), woods (40), fields (16), tame animals (16),
+  stone (40), shore (12) or treasure (50); a smith gets at least 0.5 anywhere, for the
+  town's metal tools to mend. Most villages have fields, herds and shore in plenty by
+  their second century, so their ways, their favoured trade and their fancies are what
+  set two neighbours apart.
+- **Home and workshop.** A workshop shelters a household as a dwelling does (counted among
+  a town's shelters, keeping them as warm as a timber house), and its hearth can start a
+  winter's fire as a house's can. A village with no free ground by a street or between its
+  square and edge turns a house into a workshop, by a street if it can, else the outermost.
+  This came out of the first 300-year run, before it: by year 151 only 10 of the 44
+  villages big enough had a workshop, and 21 of 65 by year 201. Replaying that world to
+  year 125, all 26 villages wanting one had no free tile in their rings: their streets
+  (three spokes from the fire to the edge, the ends of roads to other towns, and the lanes
+  kept clear) covered 310 of the villages' 810 ring tiles, wells, barns, pits, inns and
+  keeps most of the rest, and the streets had pulled down dwellings that had nowhere to go
+  again. With workshop homes 23 of the 26 would build one next, of nine different trades;
+  the other three had no house left to turn (two of them housed none of their people).
+  That crowding is older than Phase 10 (housing has stood at a third to a half of what's
+  needed since roads came in), and is left for a later phase (Choices for the designer,
+  4; Later: towns that grow into cities).
+- **Work.** Each workshop takes on one of a town's free grown-ups a day for every 80 of its
+  people (at least one), for a turn, while it has ten days' food a head; with nothing to
+  hand it takes no one that day. A shift makes a load of goods, or a share of one with
+  less to hand; a town fetches clay, stone or wood when it has less than a month's shifts
+  of them. Goods wear out, a tenth a month. Smiths first worked from the town's bars of
+  metal (0.02 a shift) and chandlers from its tallow (0.1), but watching the workshops of
+  the year-125 world for two years (years 146 to 148) found smithies never with bars to
+  hand (a town's metal goes into its tools) and chandleries with tallow on a tenth of days
+  (a town keeps a few winters' light of it and burns it); they worked 0% and 3% of days,
+  the other trades 23 to 36% (their materials always to hand, their towns fed nine days in
+  ten), with goods at 0.3 to 0.6 of plenty. So smiths now mend the town's tools and work
+  its scrap, and chandlers render their own tallow from its herds, as tanners take hides:
+  watched the same way, smithies then worked 35% of days (goods 0.61 of plenty) and
+  chandleries 23% (0.39), the rest 23 to 37%.
+- **What goods do.** 2.5 loads a head is plenty. Everyday goods: up to 10 cheer, with four
+  kinds in plenty. Cloth and leather: up to 30% fewer winter coughs. Dyed cloth, carvings
+  and jewellery: up to 5 legitimacy.
+- **Tools.** Toolmakers work at the workshop of the trade a tool belongs to (any metal one
+  at the smithy), half as fast again.
+- **Fire, flood and ruin.** Each workshop has its own chance of catching (a carpentry's
+  shavings and a chandlery's tallow 1.0, a lodge 0.3) and of flood damage; a burned one is
+  drawn damaged in its style and repaired as it stood; an abandoned town leaves its
+  workshops ruins.
+- **Drawn** on rows 9 to 20 of the building sheets: the body in the people's style (a
+  round, long, courtyard or tall workshop) with its yard beside it, mirrored for the second
+  variant, a sign over the door in its trade's colour, and smoke from the kilns, forges,
+  ovens and fires.
+- **Saves**: version 25 keeps each town's goods; older saves load with none.
+- **Tests**: `_check_artisans` in the smoke test: the tables, a village of 60 by clay pits
+  taking up pottery, a shift's work and the fetching, goods wearing out and what they do,
+  favoured trades differing, tools made at their workshops, a workshop burning and being
+  repaired, a full village turning a house into a smithy that shelters as many, and goods
+  saved and loaded (and none in a version-24 save).
+- **The 300-year runs** (seed 1234, Medium), Part 2's code and Part 3's (with workshop
+  homes) side by side:
+
+  | Year | People (2 / 3)  | Towns     | Walled  | Housed   | Dwellings (2 / 3) | Workshops (towns) | Mixes |
+  | ---- | --------------- | --------- | ------- | -------- | ----------------- | ----------------- | ----- |
+  | 126  | 2,928 / 2,460   | 61 / 53   | 19 / 18 | 33 / 34% | 146 / 74          | 49 (29)           | 20    |
+  | 176  | 6,095 / 5,771   | 107 / 86  | 52 / 46 | 33 / 29% | 268 / 100         | 111 (45)          | 31    |
+  | 226  | 9,226 / 9,182   | 136 / 120 | 65 / 66 | 41 / 39% | 454 / 190         | 231 (72)          | 51    |
+  | 276  | 11,963 / 10,981 | 136 / 126 | 73 / 76 | 43 / 44% | 521 / 239         | 287 (75)          | 56    |
+  | 301  | 11,679 / 12,057 | 134 / 124 | 74 / 76 | 45 / 47% | 543 / 246         | 337 (76)          | 60    |
+
+  Growth is about the same: Part 3's world fell behind in its second century and had caught
+  up by year 226, as plagues and wars fall differently once worlds part ways. (The run
+  before workshop homes kept pace too: 8,810 people at year 201.) Housing counts workshops
+  as shelters. Dwellings and workshops together came to 583 at year 301, against Part 2's
+  543 dwellings, so until villages get more room (Later: towns that grow into cities)
+  about half the homes standing in a full village are workshops. By year 301 the 337 were
+  52 bakehouses, 42 smithies, 40 carpenters' shops, 39 tanneries, 38 weaving sheds, 33
+  brewhouses, 32 chandleries, 28 smokehouses, 16 dye works, 9 masons' lodges, 7 potteries
+  and a goldsmith's shop: 60 different mixes in 76 towns. Potters need the pottery tech
+  and clay pits together; masons and goldsmiths a town of 100 with stone, or with gold or
+  silver of its own (most of which goes to capitals). Goods mostly fall short of plenty:
+  six workshops' goods were in plenty at year 301, and a town with workshops had about 0.6
+  of four kinds' worth of comfort, so cheer, warmth and finery stay mild until goods are
+  traded. (This run came before smiths and chandlers worked from their own stuff, Work
+  above, when their workshops stood idle; it changes their goods, and so a town's comfort
+  a little, but nothing else they do.) WorldChecks found no problems; of the chronicle's
+  last 1,000 entries, nine told of fires that reached a workshop.
+- **Cost.** The benchmark (`tests/benchmark.tscn`) against the last commit before Phase 10,
+  alternately: Large 21.72 and 21.69 ms a day, against 19.80 and 22.04; Medium 4.56 and
+  5.18, against 4.66 and 5.13. Within the noise, which is wider than the difference. It
+  covers Parts 2 and 3 together (Part 1 was measured before), but its two years come
+  before any village builds a workshop. The late game is no slower either: the 300-year
+  Medium run took 1,942 s with Part 3 against 2,099 s with Part 2, on a shared machine.
+
+#### Part 4 as built: manufacturing and mills
+
+See `world/industry.gd` (Industry), with changes in `world/knowledge.gd`, `world/towns.gd`,
+`world/artisans.gd`, `world/people.gd`, `world/eras.gd`, `world/world_saves.gd`,
+`world/world_checks.gd`, `tools/draw_tiles.gd` and `scenes/world/terrain.gdshader`.
+
+- **A second number of techs.** 61 of the 64 bits of `Towns.known` were taken. Techs from
+  `Knowledge.WORD` (64) on are bits of a second number, `Towns.known_more` (and
+  `forgotten_more`), with their needs in that number in `Knowledge.NEEDS_MORE` and the
+  fragile ones in `FRAGILE_MORE`. GDScript's `1 << 64` silently wraps round to 1, so
+  nothing shifts by a tech's number any more: `Knowledge.has`, `bit`, `needs`,
+  `is_fragile` and `can_learn(known, known_more, tech)` read the right number, and the
+  loops that run often test each number's bits themselves. Saves keep the second number
+  since format 27; towns in older saves know none of it.
+- **Seven techs**, Classical and Medieval:
+
+  | Tech                 | Needs                          | Taught by                               | Lessons | Fragile | Gives                          |
+  | -------------------- | ------------------------------ | --------------------------------------- | ------- | ------- | ------------------------------ |
+  | Brick and tile kilns | pottery, charcoal, roads       | clay, building, toolmaking, potters' shifts | 500 | yes     | a brickworks                   |
+  | Horse mills          | grinding, horses, roads        | farming, taming, building               | 300     |         | a horse mill                   |
+  | Oil presses          | grinding, pottery, iron        | farming, gathering, toolmaking          | 350     |         | an oil press                   |
+  | Sawmills             | watermills, forestry           | wood, building, carpenters' shifts      | 500     | yes     | a sawmill                      |
+  | Fulling mills        | watermills, weaving            | building, weavers' shifts               | 500     | yes     | a fulling mill                 |
+  | Hammer mills         | watermills, charcoal           | mining, building, smiths' shifts        | 600     | yes     | a hammer mill                  |
+  | Guilds               | town planning, fulling mills   | living together, trading, shifts        | 600     | yes     | works                          |
+
+  The last four need a fragile tech, so they're fragile too (WorldChecks holds that
+  closure); kilns are fragile of their own (roof tiles were a lost art after Rome). A
+  shift at a workshop teaches a lesson of its trade's next step, once the town could
+  learn it (`Artisans.TEACHES`).
+- **Eras** (decision 22). The Classical era's hallmarks gained kilns (four, a quarter of the
+  step each), the Medieval era's fulling mills, hammer mills and guilds (six, a sixth each),
+  so a town needs water mills (behind iron) and guilds (behind town planning and fulling)
+  to be wholly Medieval.
+- **The buildings** (Structure 48 to 65, appended): twelve works (48 to 59, one for each
+  trade, in `Artisans.Trade`'s order), then the brickworks, oil press, sawmill, fulling
+  mill, hammer mill and horse mill.
+
+  | Building     | Wood | Stone | Clay | Days | Where                          | Wanted                                          |
+  | ------------ | ---- | ----- | ---- | ---- | ------------------------------ | ----------------------------------------------- |
+  | Brickworks   | 8    | 4     | 16   | 30   | among the fields               | kilns, clay pits within reach                   |
+  | Oil press    | 14   | 8     | 2    | 25   | among the fields               | oil presses, 10 fields                          |
+  | Sawmill      | 24   | 10    | 0    | 45   | by a stream among the fields   | sawmills, a carpenter's shop                    |
+  | Fulling mill | 20   | 12    | 0    | 45   | by a stream among the fields   | fulling mills, a weaving shed                   |
+  | Hammer mill  | 20   | 16    | 0    | 50   | by a stream among the fields   | hammer mills, a smithy                          |
+  | Horse mill   | 16   | 8     | 2    | 30   | among the fields               | horse mills, horses or cattle, a mill short     |
+  | A works      | 12–30 | 4–30 | 0–16 | 32–50 | where its workshop stood   | guilds, 150 people (one more each 75)           |
+
+  The first five score 0.6 in the weighing (for industry: warlike and mercantile 0.3); the
+  horse mill scores as the other mills do (1, for the harvest), and ties go to a watermill
+  by a stream first; a works scores 0.5 (as workshops, for trade). What stands among the
+  fields is left a ruin when a town goes. (As first built, the horse mill was listed after
+  the windmill, so a town that knew windmills never built one; see After the run.)
+- **What they do.** A brickworks roofs a town in tile: a fire spreads from one building to
+  the next a quarter as often (`TILED_SPREAD`). An oil press: farmers bring home 0.01 of
+  oil for each day of food they reap, until the town has its two winters' store, and the
+  town burns lamps fish or no fish. A shift at a workshop with its trade's mill makes 1.5
+  loads; building with a sawmill's planks takes 0.75 of the wood; toolmakers at a smithy
+  with a hammer mill get on 1.5 times as fast again. A horse mill grinds as other mills.
+- **Works.** `Industry.works_wanted`: none before guilds and 150 people, then one, and one
+  more for every 75, never more than its workshops. The workshop it weighs best
+  (`Artisans.weigh`) is rebuilt in place as its works (`Towns._outdated`, as an old
+  dwelling is: the tile is a site meanwhile, and the town builds nothing else). A works
+  takes WORKS_HANDS (3) turns in each round of the town's shifts, fetches three times the
+  materials, burns and floods as its workshop, and is mended as a works.
+- **Drawn.** `art/tiles.png` rows 89 to 94 (four frames each: the kiln's smoke, the wheels
+  turning with the saw and the hammer, the horse walking round; the press four variants),
+  ruins as a mill's. The building sheets gained rows 21 to 32: each works is its workshop
+  with a hall rising behind it in the style, and a chimney for the fired trades. The far
+  view roofs works, and a brickworks in tile.
+- **The panel**: "Industry: Roofs of tile · lamps of pressed oil · the smiths' and
+  carpenters' mills · a works". The chronicle: "Ostra built a brickworks, and roofed their
+  houses with its tiles", "Ostra's pottery grew into a pottery works".
+- **Tests**: `_check_manufacturing`: the tables and the closure of fragile techs over both
+  numbers; a village of 150 wanting each building and a works, placed among its fields and
+  the sawmill by a stream; what each does; a works rebuilt, told of, taking three times the
+  shifts and materials, burned and mended (and not told of again); a horse mill built with
+  horses and no other mill; sawmills taught by shifts and felling, learned, and forgotten
+  before the watermills; guilds needing bits of both numbers; both numbers, and what's
+  being mended, saved, and a version-26 save loading with none of either; and fires under
+  tile against thatch.
+- **Cost.** The benchmark against the last commit, alternately: at first Large 19.10 and
+  19.25 ms a day against 18.90 and 18.84, about 1.5% slower in both, though its two years
+  come before any village builds any of this. The second number had made the monthly
+  lessons from neighbours call `Knowledge.has` for every tech of every town a town knows;
+  testing each number's bits there instead, Large 18.88 and 18.85 against 18.34 and 19.04,
+  Medium 4.30 and 4.33 against 4.27 and 4.49: within the noise.
+- **Mending isn't told again.** A building mended after a fire, a flood or a sack went up
+  through a site as a new one does, and the chronicle told of it again when it was done: a
+  works in a town taken in war "grew into" its works once more, and a town's only storage
+  pit, burned and mended, was its "first" again. A site now keeps whether it mends what
+  stood there (`Towns.site_repair`: it's built for less than building anew,
+  `repair_share`), saved since format 27, and what's mended isn't told of again. On seed
+  4321, 43 of 200 years' 977 tellings of a town's first building were repeats (a building
+  lost for good and built again), against 254 of 1,110 before; the 300-year run below,
+  made before the fix, told of 133 works growing for 86 that grew.
+- **The 300-year run** (seed 1234, Medium), against the last commit's (Part 3, with
+  names), with the deaths from hunger in the 25 years before each line:
+
+  | Year | People (before / now) | Towns (before / now) | Villages | Died of hunger |
+  | ---- | --------------------- | -------------------- | -------- | -------------- |
+  | 126  | 2,346 / 2,275         | 49 / 48              | 33 / 31  | 36 / 43        |
+  | 176  | 5,356 / 5,198         | 89 / 91              | 54 / 66  | 154 / 445      |
+  | 226  | 8,170 / 9,036         | 105 / 119            | 69 / 87  | 586 / 883      |
+  | 276  | 10,040 / 11,117       | 125 / 125            | 77 / 81  | 1,898 / 2,720  |
+  | 301  | 11,284 / 10,904       | 121 / 127            | 80 / 76  | 2,638 / 3,355  |
+
+  The worlds part ways from about year 80, as the new techs come in, and grow alike: this
+  one ahead from year 201 to 276, and behind at 301 after a hungrier, more warlike last
+  quarter century. Hunger climbs through the last century in both, as the land fills.
+  Here a third more died of it over the 300 years (9,939 against 7,481), but on seed 4321
+  a quarter fewer over 200 (1,323 against 1,740, with 6,897 people at year 201 against
+  7,448), so the difference is each world's own history. The one new draw on food is the
+  works of the bakers, brewers and fish smokers, with three times a workshop's shifts: a
+  brewery takes about 4% of what a town of 160 eats, while it has ten days a head put by.
+- **What stood at year 301**: 50 brickworks (and 5 burned or ruined), 77 oil presses, 125
+  horse mills, 7 fulling mills, 6 hammer mills and 4 sawmills, beside 38 watermills and
+  198 windmills. 56 towns were roofed in tile and 85 pressed oil; 13 had the weavers'
+  mill, 9 the smiths' and 5 the carpenters' (what stands among the fields serves every
+  town whose field_far reaches it, so neighbours share). 70 works stood in 43 towns: 11
+  bakeries, 10 tanyards, 10 candle works, 9 ironworks, 7 joineries, 7 dyers' halls, 6
+  curing houses, 5 breweries, 3 masons' yards, a pottery works and a cloth hall. Only 13
+  villages then had 150 people (all of them knowing guilds): most towns with works had
+  grown to 150 and shrunk since, and a works stands once it's built.
+- **Horse mills come first.** They need grinding, horses and roads, and aren't fragile,
+  while watermills wait for iron (and a stream) and windmills for masonry, and both are
+  lost in dark ages. So most towns build a horse mill long before they could build another
+  (the first in year 74, the first watermill in 90 and windmill in 94), and keep it, as it
+  grinds as well. By year 176 the chronicle had told of 42 towns' first horse mills, 5
+  watermills and 22 windmills, against 12 watermills and 30 windmills before. Mills for
+  the trades are rare, needing a stream among the fields and fragile knowledge: the first
+  fulling mill in year 131, sawmill in 151 and hammer mill in 191. The first works grew in
+  year 104, in the first Medieval town.
+- **Eras** (decision 22). On seed 1234 the first town came into the Classical era in year
+  83 (89 before) and most of the world's people by 88 (91); the first Medieval town in 103
+  (101), and most by 163 (154). On seed 4321: Classical 82 and 89 (85 and 90), Medieval
+  105 and 147 (106 and 122). So most of the world now spends 75 and 58 years Classical,
+  against 63 and 32. The era starts a little sooner, as a town with roads, iron and kilns
+  (three of the four hallmarks) is Classical before it has a king.
+- **Lost knowledge.** Over the 300 years towns forgot kilns 240 times, sawmills 226, hammer
+  mills 166, fulling mills 163 and guilds 137: as often as the old fragile techs (sails
+  215, catapults 202, windmills 198). Those were forgotten as often as before all told
+  (1,165 times, against 1,176), but watermills (114 against 173) and town planning (145
+  against 215) less: a town loses what needs a tech before the tech itself, and the
+  trades' mills and guilds now go first. At year 301, 116 of the 127 towns knew kilns and
+  10 had forgotten them; 114 knew sawmills, 112 fulling and hammer mills, 111 guilds, and
+  all 127 horse mills and oil presses. 16 towns (921 people) were Classical and 111 (9,983)
+  Medieval.
+- WorldChecks found no problems in either run. This one took 1,865 s; the last commit's
+  2,055 s, alongside two other runs.
+- **After the run** (the designer's answers, 2026-12-11).
+  - "Horse mills or windmills should be an option." A town that could build either builds
+    the one its land and herds suit (`Industry.prefers_horse_mill`). A windmill goes on a
+    rise among its fields, where the wind blows. A horse mill goes on the flat once the
+    town keeps `BEASTS_FOR_MILL` (6) horses and cattle. Otherwise it builds a windmill.
+    The one it would rather is listed first, so it wins the tie.
+  - For food, "do what makes sense". Brewers, bakers and fish smokers work only from a
+    surplus: they draw on a town's food beyond `Artisans.SURPLUS_FOOD` (30) days a head,
+    as brewing stopped in a dearth. So a works of theirs can't eat into the stores that
+    see a town through the winter, and nor can their workshops.
+  - Both are checked in the smoke test. They change no save.
+
+#### Part 5 as built: temples that grow and spread, rulers' tombs and town squares
+
+Temples came first, then tombs and the square (below).
+
+See `world/modules.gd` (Modules), with changes in `world/towns.gd`, `world/faiths.gd`,
+`world/leaders.gd`, `world/humans.gd`, `world/world_data.gd`,
+`world/world_simulation.gd`, `world/building_styles.gd`, `tools/draw_tiles.gd`,
+`scenes/world/terrain_layer.gd` and `scenes/world/terrain.gdshader`.
+
+- **Eight new kinds of structure** (66 to 73): `GREAT_TEMPLE`, its modules
+  `PRIESTS_HOUSE` and `TEMPLE_TOWER`, and the five sacred places `GROVE`, `SACRED_POOL`,
+  `CARVED_POLES`, `CAIRN` and `ALTAR`. The first three are styled (building sheet rows 33
+  to 35) and solid. The sacred places are rows 95 to 99 of `art/tiles.png`, aren't solid,
+  and the fire altar's flames flicker in four frames. Saves needed nothing new: a temple's
+  stage and its modules are counted from what stands (format 27 still).
+- **Grow.** `Towns.TEMPLES` lists a temple's stages: `TEMPLE`, `STONE_TEMPLE`,
+  `GREAT_TEMPLE`. `Towns._temple` holds the town's stage (0 for none) and `_temple_at` its
+  tile. A town that knows masonry, with stone near camp, rebuilds a timber temple in stone,
+  and a stone temple as a great temple once it has `Humans.GREAT_TEMPLE_SIZE` (150) people.
+  Both rebuilds go in place (`_outdated`), at `PRIORITY_PRESTIGE`. A great temple costs 20
+  wood, 70 stone and 12 clay, over 90 days. It holds its town to its faith 6
+  (`Faiths.HOLD_GREAT_TEMPLE`, against a temple's 4), pulls on others 2 (against 1.5), and
+  lends 20 legitimacy (against 15).
+- **Spread** (`Modules`). Each kind of module is a row of the tables:
+
+  | Module        | Takes it (by `CORES`)                      | Needs                     | From | Weighed for | Does                                    |
+  | ------------- | ------------------------------------------ | ------------------------- | ---- | ----------- | --------------------------------------- |
+  | Priests' house | any temple, one                           | priests                   | 60   | faith       | forgetting × 0.5, hold +1; a home        |
+  | Tower         | a stone temple one, a great temple two     | masonry, stone near camp  | 100  | prestige    | pull × 1.25 each                         |
+  | Sacred place  | any temple, one                            | sacred places, a faith    | 40   | faith       | hold +1; festival guests +1 a town      |
+
+  The sacred place is built as its faith's spirit has it (`SACRED_PLACES`): carved poles
+  for the ancestors, the wolf, the bull and the horse; a grove for the deer and the forest;
+  a pool for the waters; a cairn for the mountain; an altar for the earth and the sun. Each
+  module is wanted at `Towns.PRIORITY_MODULE` (0.4) while its temple has room for more.
+- **Belonging by where it stands.** A module belongs to the temple it stands beside.
+  `Towns._count_buildings` counts the modules on the six tiles round the town's temple
+  into `Towns._modules`, so a temple rebuilt in place keeps its modules, and nothing new
+  is saved. A priests' house counts as one of the town's homes.
+- **Room.** A probe at year 221 of the Part 4 run (seed 1234) looked at the 32 temples
+  standing. Every one stood on its town's edge ring, and none had an open tile within two
+  of it inside the rings. So `Modules.spot` takes a tile beside the temple, off lanes and
+  streets, in this order: open ground; a field just past the rings (cleared as the site
+  begins: `Towns._begin_site`, `_clear_field`); or a dwelling within them, whose household
+  builds again elsewhere. Counting those, the 32 temples had 0 such tiles for 7 of them,
+  1 for 8, 2 for 8, 3 for 6, 4 for 2 and 5 for 1.
+- **Ruins.** The great temple, priests' house and tower are `LASTING`: they fall to ruin
+  with their town, even past its rings, remembered as what they were. The great temple's
+  and the tower's ruins last as long as a keep's, the priests' house's half as long
+  (`WorldSimulation.RUIN_LASTS`). The sacred places stand on, as
+  standing stones do (`Towns.LEFT_STANDING`).
+- **The chronicle** tells of a town's first of each module ("Ostra planted a sacred grove
+  beside their temple, for Kesha, the Deer Mother.") and of its great temple ("Ostra's
+  stone temple grew into a great temple to Kesha, the Deer Mother.").
+- **Modules for other buildings** are a ticket for later (`build/issues/building-modules.md`):
+  a keep's towers and hall, a farmstead's byre and granary, an inn's stables, a works'
+  yards, a dock's slipway, each a row of the tables.
+- **Checked** in the smoke test (`_check_temples`): the tables; what a town with a temple
+  wants and where it finds room (open ground, then a field, then a house); the grove
+  planted on a cleared field and the priests' house where a house stood; the rebuilds in
+  stone and as a great temple, its modules kept; the hold, pull and festival guests; half
+  the forgetting over a thousand years; and the ruins when the town goes, the grove left
+  standing.
+
+Then rulers' tombs, in `world/tombs.gd` (Tombs), and what a town puts up in its square,
+in `world/decorations.gd` (Decorations), with changes in `world/towns.gd`,
+`world/leaders.gd`, `world/people.gd`, `world/unrest.gd`, `world/realms.gd`,
+`world/world_saves.gd` and `world/world_checks.gd`, and the files above.
+
+- **Six more kinds of structure** (74 to 79): `BARROW`, `TOMB`, `ROYAL_TOMB`, `FOUNTAIN`,
+  `STATUE` and `MONUMENT`. The stone and royal tombs are styled (building sheet rows 36
+  and 37) and solid. The barrow and the three in the square are rows 100 to 103 of
+  `art/tiles.png` and aren't solid: people walk over a barrow and round the rest. The
+  fountain's water falls in four frames.
+
+  | Kind       | Wood | Stone | Clay | Days |
+  | ---------- | ---- | ----- | ---- | ---- |
+  | Barrow     | 4    | 6     | 0    | 40   |
+  | Stone tomb | 4    | 40    | 4    | 60   |
+  | Royal tomb | 8    | 90    | 8    | 120  |
+  | Fountain   | 0    | 20    | 4    | 30   |
+  | Statue     | 0    | 10    | 0    | 40   |
+  | Monument   | 0    | 25    | 0    | 45   |
+
+- **A tomb for each ruling house** (`WorldData.house_tomb`, its tile, or -1). When a chief
+  dies in power (`People.remove`, `Tombs.died`) and their house has no tomb standing, the
+  town owes it one (`Towns.tomb_owed`). It's wanted at `Tombs.PRIORITY` (0.6), for
+  prestige: a stone `TOMB` once the town knows masonry, with stone near its camp, or else
+  a `BARROW`. A kingdom's capital (`kingdom_since`) that knows masonry rebuilds its
+  house's barrow or tomb as a `ROYAL_TOMB` in place (`Towns._outdated`), at
+  `PRIORITY_PRESTIGE`. A house that loses its tomb (crumbled, or built over) owes itself
+  another at its next chief's death.
+- **Where.** `Tombs.spot` takes open ground past the rings, from `field_near` to
+  `field_far`, off the roads, on the land the town stands on: beside another tomb first
+  (+4), then on a hill (+2), nearest first. So a town that has had several houses has a
+  burial ground.
+- **What a tomb does.** While its tomb stands, the ruling house holds its town the more
+  firmly whatever its fortunes: its legitimacy drifts towards 5 more (`Tombs.LEGITIMACY`;
+  `ROYAL_LEGITIMACY` 10, in `Leaders._drift`).
+- **The square** (`Decorations`). A town that knows town planning paves the six tiles
+  round its fire once it has three rings (Roads), in stone once it knows masonry. Then it
+  wants one of each Kind at `Decorations.PRIORITY` (0.35), each on a square tile paved in
+  stone with nothing on it, one its main streets don't run out from if it can
+  (`Decorations.spot`). So they take no room from its houses, and the streets stay clear.
+  - A **fountain**: cheer +5 (`FOUNTAIN_CHEER`, in `Unrest.cheer_of`). Weighed for cheer,
+    so the mercantile, open and worldly build it sooner.
+  - A **statue** of its chief, once they've ruled it `STATUE_REIGN` (10) years, as long as
+    a chief's years go on adding to their legitimacy (`Leaders.MOST_REIGN`): legitimacy +5
+    (`STATUE_LEGITIMACY`). It first asked for 30 bars of silver's worth in the treasury
+    (`Towns.treasure`), but the first runs with it raised only one and two statues in 276
+    years: by year 301 no town on either seed held a bar, the gold and silver within reach
+    long dug out and spent.
+  - A **monument** to its victories, as a realm's capital with `MONUMENT_GLORY` (12, three
+    battles or sieges won within a year and a half, about): cohesion +5 to its realm
+    (`MONUMENT_COHESION`, "a victory monument" in `Realms.cohesion_reasons`), lasting after
+    the glory fades.
+
+  The statue and the monument are weighed for prestige, so the hierarchical build them
+  sooner. What stands is counted (`Towns._decorations`, a bit for each Kind), so nothing
+  new is saved.
+- **Ruins.** A barrow, a statue and a monument stand on when their town is gone
+  (`Towns.LEFT_STANDING`). A stone tomb, a royal tomb and a fountain fall into ruin
+  (`LASTING`), tombs even past the rings (`FAR`). Their ruins last longest of all
+  (`WorldSimulation.RUIN_LASTS`): a royal tomb's 8, a tomb's 5, against a keep's 3 and a
+  fountain's 2.5.
+- **Saves.** `house_tomb` and `tomb_owed`, in format 27, unreleased, so it isn't bumped. A
+  format-27 save without them (from part 4) loads with no tombs. `WorldChecks` checks that
+  each `tomb_owed` is a house or -1, that `house_tomb` has a slot for each house with its
+  tiles on the map, and that no two houses share a standing tomb.
+- **The chronicle** tells of each: "Oshori raised a barrow for the dead of the house of
+  Werhouyai." "… built a stone tomb for the dead of …", "… rebuilt the tomb of … as a
+  royal tomb." "Ostra built a fountain in their square." "Ostra raised a statue of Tamo,
+  their chief, in their square." "Ostra raised a monument to their victories in their
+  square."
+- **Left for later** from the plan: monasteries (with building modules), market crosses
+  (with markets), gardens, carved posts, and banners beyond the realms' own.
+- **Checked** in the smoke test. `_check_tombs` covers:
+  - the tables;
+  - a chief's death leaving a barrow owed, wanted on a hill and raised, with the chronicle,
+    the drawing and the legitimacy;
+  - a kingdom's capital rebuilding it as a royal tomb;
+  - a second house's stone tomb beside it, `WorldChecks` content;
+  - a save's round trip, and a format-27 save without tombs;
+  - the ruins when the town goes, the barrow standing.
+
+  `_check_decorations` covers:
+  - the tables;
+  - the fountain on the paved square, off the main streets, and its cheer;
+  - the statue once its chief has ruled ten years, and its legitimacy;
+  - the monument once there's glory, and its cohesion after the glory has gone;
+  - the ruins: the fountain falls, and the statue and monument stand.
+
+**Measured** (2026-12-12). Medium maps, seeds 1234 and 4321, 300 years each, three times
+over as the part grew: with the temples alone, then with tombs and decorations, then with
+the last changes (a statue for a ten-year reign, and the fix to loading older saves,
+below). `WorldChecks` found no problems in any of the six runs.
+
+- **People**, against parts 3 and 4 (seed 4321's runs of those went 200 years), with the
+  deaths from hunger in the 25 years before each line:
+
+  | Year | Seed 1234: part 3 / 4 / 5 | Died of hunger    | Seed 4321: part 3 / 4 / 5 | Died of hunger |
+  | ---- | ------------------------- | ----------------- | ------------------------- | -------------- |
+  | 126  | 2,346 / 2,275 / 2,775     | 36 / 43 / 10      | 3,542 / 3,385 / 3,501     | 61 / 6 / 20    |
+  | 176  | 5,356 / 5,198 / 6,836     | 154 / 445 / 346   | 6,794 / 6,609 / 6,747     | 790 / 520 / 451 |
+  | 201  | 6,792 / 7,070 / 9,211     | 439 / 691 / 773   | 7,448 / 6,897 / 7,011     | 685 / 707 / 529 |
+  | 226  | 8,170 / 9,036 / 10,345    | 586 / 883 / 1,117 | 8,356 (part 5)            | 628            |
+  | 276  | 10,040 / 11,117 / 11,152  | 1,898 / 2,720 / 2,419 | 10,620 (part 5)      | 1,278          |
+  | 301  | 11,284 / 10,904 / 10,656  | 2,638 / 3,355 / 3,051 | 10,599 (part 5)      | 1,774          |
+
+  On seed 1234 the world parted from the temples-alone one in year 40, with its first
+  barrow, ran ahead until year 226, and ended where part 4's did. On seed 4321 it kept to
+  parts 3 and 4. The temples-alone runs ended with 10,742 and 10,359 people, and the first
+  runs with tombs with 9,821 and 10,340: the worlds part ways and end alike, as before.
+- **Realms** broke apart 68 and 70 times in the final runs, and 81 and 70 in the first
+  runs with tombs, against 79 and 80 in parts 3 and 4 (seed 1234) and 120 and 95 in the
+  temples-alone runs. So a ruling house's tomb and statue (+5 legitimacy each, a royal tomb
+  +10) steady realms no more than one world's history does.
+- **What stood at year 301** (the final runs, seed 1234 / 4321):
+  - Temples: 25 / 44 of timber, 6 / 4 of stone and 9 / 4 great temples, in 40 of 77 and 52
+    of 83 villages. Beside them, 32 / 34 priests' houses, 0 / 3 towers and 37 / 39 sacred
+    places. 39 / 45 sacred places stood in all, some where towns had been: 14 / 28 groves
+    and 25 / 17 pools, as these two worlds' faiths are all of the forest, the deer and the
+    waters (a faith's spirit comes from where it began, and faiths that split keep it). The first module went up in year 54 / 51, the first great temple
+    in 131 / 169.
+  - Tombs: 67 / 74 barrows, 10 / 12 stone tombs and 6 / 6 royal tombs. The ruling houses of
+    107 of 129 towns, and of 91 of 104, had their tomb. The first barrow went up in year 40
+    / 38, the first stone tomb in 125 / 90 and the first royal tomb in 95 / 103. Of the
+    towns still owing a tomb, most were bands building houses first; one or two had nowhere
+    to put it.
+  - Squares: of the 58 / 57 towns with a square paved in stone, 57 / 57 had a fountain, 54 /
+    52 a statue and 20 / 1 a monument (seed 1234's world had more wars). The first fountain
+    went up in year 111 on both, the first statue in 110 / 113 and the first monument in 185
+    / 134.
+- **Room** is what limits temples. At year 301, 37 of 77 villages (seed 1234) and 31 of 83
+  (4321) had no temple, though all knew priests. 20 and 14 had no shrine, which comes
+  first; at year 301 of the temples-alone run, none of the 29 such villages on seed 1234
+  had room for one. 17 and 17 wanted a temple and had nowhere to put it. Phase 9c's run had
+  the same, with 49 of 81 villages without a temple on seed 1234, so it isn't new. It
+  belongs with towns that grow into cities (build/issues/towns-grow-into-cities.md).
+  Towers are rare for the same reason: a tower comes last, and by then the priests' house
+  and sacred place have taken the free tiles beside the temple
+  (build/issues/building-modules.md).
+- **A bug the runs turned up.** When tombs came in, `Towns.prepare` reset every leader's
+  birthday and reign, and every town's legitimacy, on loading a save from before them (a
+  new block put inside the wrong `if`). New worlds were untouched. It was found while
+  probing the saves for how long chiefs had ruled, and fixed. The smoke test now checks
+  that a save from before tombs keeps its leaders, and fails with the bug put back.
+- **The benchmark** (Large map, three rounds each, alongside two long runs): a day took
+  21.4 ms against part 4's 21.6, and 5.1 ms against 5.0 on Medium, within noise. In the
+  long runs a day costs 3.2 to 3.7 ms for each 1,000 people late on, as in parts 3 and 4
+  (3.4 to 3.6). The final runs took 2,153 s and 1,926 s side by side.
+
+### Names: tongues that change, and the kingdoms and houses named in them (done)
+
+The designer's ask (2026-12-11, offered after Phase 10's part 3): "Names: yes please" (for
+realms, ruling houses and languages), "randomly generated but iterated as drift occurs".
+
+Before it, each people's made-up language (Phase 1) named its people, its towns, its
+children and its faiths' gods, from the seed, and never changed. A kingdom was named after
+its capital ("the Kingdom of Ostra"), any other realm by its capital's name, and a house by
+its founder's ("the house of Tamo").
+
+#### As built
+
+See `world/names.gd` (Names) and `world/language.gd` (Language).
+
+- **Sound changes.** A tongue goes through a series of sound changes, each a rule on the
+  sounds of a word (Language.Change), with the sounds read in pairs where they're written
+  so (sh, th, kh, ch, ai, ei, ou, au, oi):
+
+  | Kind          | What it does                                    | Its changes                                       | Odds |
+  | ------------- | ----------------------------------------------- | ------------------------------------------------- | ---- |
+  | VOWEL         | a vowel becomes another everywhere              | a→e, e→i, o→u, u→o, i→e, a→o, o→a, e→a, ai→e, ei→i, ou→u, au→o | 3 |
+  | LAST_VOWEL    | a word's last vowel becomes another             | a→e, o→e, u→o, i→e, e→a, a→o                      | 1    |
+  | BETWEEN       | a consonant between vowels softens              | t→d, k→g, p→b, s→z, s→r, f→v, b→v, g→y            | 2    |
+  | BEFORE_FRONT  | a consonant before e or i                       | k→ch, g→j, s→sh, t→ch, kh→sh                      | 1    |
+  | FIRST         | a word's first consonant, before a vowel        | h dropped, w→v, p→f, s→h, kh→h, y dropped         | 1    |
+  | CONSONANT     | a consonant becomes another everywhere          | th→t, th→f, kh→h, kh→k, sh→s, z→s, w→v, p→f, ch→sh | 2   |
+  | LAST          | a word's last consonant, after a vowel, in words of two syllables or more | n, s, t dropped; m→n, d→t, g→k, z→s, b→p, v→f | 2 |
+  | DROP_LAST     | a word of three syllables or more loses its last vowel, after a single consonant | | 1 |
+  | DROP_MIDDLE   | a word of three syllables or more loses a vowel between single consonants that can stand together (before r or l, or after r, l, n, m or s) | | 1 |
+  | ADD_LAST      | a word of one or two syllables ending in a consonant gains a vowel | a, e, o or i                     | 1    |
+
+  A change that would leave a word fewer than 3 letters, no vowel, or three consonants
+  together passes it by, and a sound twice in a row comes out once.
+- **Each tongue's own series.** The k-th change of a tongue is the first of up to 16 rolled
+  from its seed (`hash([seed, "sound", k, attempt])`) that changes one of 14 sample words
+  (its people's and tongue's names and 12 place names, as they are by then) and isn't an
+  earlier change again or its reverse (a→e after e→a anywhere in a word or in one place,
+  or a last vowel added after one was dropped, or the other way round). So a tongue never
+  flips back and forth. Only the count of changes so far (its stage) needs saving.
+- **Words at a stage.** Every word a language makes is made in its first sounds and put
+  through each change so far (remembered, up to 4,096 words a stage, so naming a newborn
+  stays cheap: 1.5 µs remembered, 17 µs fresh at the eighth change). So a word made at a
+  stage is the word made at the first, changed step by step: the lasting names the world
+  keeps changing one change at a time agree with words made fresh.
+- **Drift brings changes sooner.** Each year (Leanings.yearly, after the ways drift), a
+  living people's tongue moves towards its next change by CHANGE_BASE (1/120) plus
+  CHANGE_PER_DRIFT (0.3) times how far its ways moved that year (the sum, over its six
+  leanings, of how far each moved, the yearly relaxing back towards its birth included),
+  and changes when it gets to 1. Each people starts up to HEAD_START (0.5) of the way, from
+  its seed, so they don't all change together.
+- **A change** (Names.shift) puts through it the people's names for itself and its tongue
+  (they follow from the seed and the stage), the names of its towns, of its realms that
+  still stand and of its houses. A town whose new name another living town already has
+  keeps its old one. People keep their names; those born after are named as the tongue is
+  now. Gods' names never change (faiths cross peoples), nor do fallen realms', and what the
+  chronicle and annals told stays as told. The annals tell of a change that renamed
+  anything (Chronicle.Kind.TONGUE, appended), the people's own names and its kingdoms',
+  then its biggest three towns', then up to two houses ruling towns': "The tongue of the
+  Kavari changed, as a became e: the Kavari became the Kevari, Kavarin became Kevarin and
+  Kavaria became Kevaria; Ostra became Ostre, Tamar became Temar and Kesh became Kech, and
+  4 more towns took new names; the Tamids became the Temids".
+- **Tongues' names.** Each people calls its tongue after itself, with one of eight endings
+  (in, ish, ic, an, esh, ur, ek, ol) from a seed of its own (`hash([seed, "names"])`, so the
+  names made before stay as they were): the Kavari speak Kavarin.
+- **Kingdoms' land names.** A realm keeps its capital's name until it's proclaimed a
+  kingdom (History.proclaimed), when it takes a land name (Names.land_name) with its
+  people's land ending (one of ten: ia, and, ar, esh, or, un, eth, ai, ost, ien; never its
+  tongue's): after its people (Kavaria) or after its capital (Ostrand), in the order its
+  people's habit has them (60% of peoples name it after themselves first), the first no
+  other realm has had; or else one coined afresh from a place name. Realms.realm_name,
+  Realms.describe and the annals' kingdom entries use it ("the Kingdom of Kavaria").
+- **Houses' names.** A house founded among a people (WorldData.house_culture, saved) is
+  named after its founder with its people's house ending (one of id, ing, ad, ung, en, ar,
+  ik, ot): "the Tamids". 35% of peoples put no ending on, and call it "the house of Tamo".
+- **Seen.** The town panel names its people's tongue and its changes ("Tongue: Kavarin (3
+  sound changes since the world began)"); fast_forward's ways lines give each people's
+  tongue and its changes.
+- **Favoured trades** (Phase 10 part 3) came from a town's name; they now come from its
+  number, founding day and parent town, so a town keeps its favoured trade and fancies when
+  its name changes.
+- **Saves** are version 26: each people's stage and its way to the next change
+  (Cultures.stages and change), and each house's people. A save from before has tongues at
+  their first sounds, each on its head start, and its houses of no people, named "the house
+  of Tamo" for good. WorldChecks checks the stages and each house's people.
+- **Tests.** The smoke test checks that a tongue's changes come from its seed, never repeat
+  or undo one another, and leave words that can be said, over 30 changes; that a word made
+  at a stage is the first word put through every change; a kingdom's land name, and a
+  second kingdom's different one; a house's name by its people's habit; eight changes in a
+  row renaming the people, its tongue, its towns (or not, where another town has the name),
+  its standing realm and its houses, and nothing of another people or a fallen realm, with
+  the annals telling of each change that renamed anything; a newborn named as the tongue is
+  now; a town's favoured trade unchanged; a people whose ways moved changing sooner; and
+  the save round trip, with a version 25 save.
+- **Over 300 years** (Medium, seed 1234, with each year's turn of the tongues logged): the
+  peoples' ways moved 0.044 to 0.052 a year on average (the sum over their leanings; a
+  year of upheaval up to twice that), so their tongues changed first in years 32 to 45 and
+  then every 41 to 46 years, 6 or 7 times each; the people whose ways moved most changed
+  most often. 29 of the 32 changes renamed something and were told; the rest touched none
+  of the world's lasting names. The Goutoir became the Goutoiri (year 38) and the Goutri
+  (year 264), the Naisani the Naiseni and the Naisene, the Nianair the Nionair and the
+  Shohanush the Shohanosh, while the Kewarir kept their name through seven changes. Oshor,
+  the Goutoir town that began the world's first realm, became Oshori, Osori, Usuri, Uzuri and
+  Uzri, and its kingdom Osoria became Usuria. Houses went the same way: the Kobens became the Kubens and then the
+  Kuvens, and the Wofars the Wofers and then the Vofers. 63 kingdoms were proclaimed, with
+  62 different land names: one took Fewusien again after the kingdom first named so had come
+  to be called Fewusen. Each people's kingdoms sound its own: the Goutoir's end in -ia
+  (Osoria, Unuria, Toutunia), the Naisani's in -ien (Naisenien, Faineshien, Vesonien), the
+  Shohanush's and the Nianair's in -ar (Zagrar, Hokshar, Nionairar). The world came to
+  11,284 people in 121 towns at year 301 (Part 3's run: 12,057 in 124, as worlds part ways
+  once names, and with them the favoured trades, differ), with no WorldChecks problems.
+- **Cost.** The benchmark against Phase 10's part 3 (1025787), alternately: Large 19.21 and
+  19.83 ms a day, against 19.09 and 19.20; Medium 4.55 and 4.54, against 4.53 and 4.73.
+  Within the noise; its two years come before any tongue changes. A change is a pass over
+  a people's towns, houses and realms once in four decades. The 300-year run took 1,843 s,
+  against Part 3's 1,942 s.
+
 ### Later
+
+Phase 11, complex societies (Phase 9): classes, counting and writing, coin, governors
+(markets come with Phase 10's goods, and Phase 9c's last step, building and work as
+allocations, with Phase 10's part 2).
+
+Trade routes (asked for 2026-12-11; the tickets' text is in `build/issues/trade-routes.md`,
+and caravans, whose mechanics are involved enough for their own, in `caravans.md`):
+- bridges of wood, stone, or stone piers under timber;
+- roads that look like the people who built them;
+- upkeep that wears roads by traffic and weather, stone dear to build and mend but fast and
+  long-lasting, with scaling factors by level and terrain to work out carefully;
+- caravans (later) sized by their town's wealth, choosing their cargo, guards and way,
+  biased to the roads;
+- bandits that grow with a route's traffic, to a ceiling, and towns' guards, patrols and
+  expeditions against them;
+- loyalty drifting more slowly along roads (stone than dirt, dirt than none);
+- outposts and forts for large realms, guarding borders and routes and basing patrols.
+
+Towns that grow into cities (Choices for the designer, 4): villages that expand instead of
+filling up, then order their space as they advance, from clusters of huts to planned towns
+like the ancient world's (grids, a forum or agora, rows of houses, courtyard blocks) and
+medieval walled towns with market squares and suburbs. Homes pack tighter (row houses,
+storeyed houses of several households), streets in proportion to the place, farm buildings
+out among the fields and noxious trades at the edge, walls sooner for towns often
+attacked, capitals and rich trading towns, and each people's style and ways shaping its
+plan.
 
 Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
 naval combat (decision 8), kingdoms
@@ -2393,7 +4024,8 @@ growth isn't to be capped at a few thousand; the simulation must scale, with har
 food holding growth in check. Fast forward came first.
 
 1. **How big a world gets.** Fewer births when land is crowded, more deaths of children
-   and more sickness in big towns would hold a world near a target. For example, a few
+   and more sickness in big towns would hold a world near a target (Phase 9 spaced births
+   by nursing, made childbirth a risk and crowded towns sickly). For example, a few
    thousand people on a Medium map, with booms and crashes around it. Hardship (Phase 6)
    is part of this, but not enough on its own.
 2. **How to run it faster.** In order:
@@ -2409,7 +4041,23 @@ food holding growth in check. Fast forward came first.
      large, run on many cores, or run on a server. The simulation already keeps no scene
      state and is deterministic, so this would be a port rather than a redesign.
 3. **Keeping history.** Annals of the major events (peoples, faiths, chiefs, wars,
-   plagues and famines), kept in full alongside the chronicle's recent detail.
+   plagues and famines), kept in full alongside the chronicle's recent detail (done in
+   Phase 9, with a History panel).
+4. **Crowded villages** (found in Phase 10 part 3). A village builds on two rings round
+   its fire (18 tiles) until it's 100 strong, and splits past 90, so most never grow a
+   third ring. Since roads came in, its three spoke streets, the ends of its roads to other
+   towns and its lanes take about ten of the 18; its well, barns, pits, inn, shrine and
+   keep most of the rest; and its streets pull down dwellings that have nowhere to go
+   again. So villages house a third to a half of the people they should (some none), and
+   build little but repairs once full. Workshops sidestep it for now by being homes too.
+
+   The designer's answer (2026-12-11), for a later phase (Later: towns that grow into
+   cities): "Basically I want villages to expand, but eventually become more organized and
+   efficient with their usage of space (think Roman, Greek, Egyptian, and other ancient
+   societies in how their cities evolve) and medieval times. We have some of this dictated
+   by culture, size, needs (frequently attacked cities and villages are more inclined to
+   build walls; capitals and wealthy trade hubs too)." The ticket's text is in
+   `build/issues/towns-grow-into-cities.md`.
 
 ### Scale: the simulation as a native core (in progress)
 

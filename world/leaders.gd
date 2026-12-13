@@ -9,10 +9,10 @@ extends RefCounted
 ## heir finds a new chief, who founds a new house; or, if its rule is weak, it splits over
 ## who should lead.
 ##
-## A leader's temperament comes from who they are, and shapes their town's choices (see
-## Diplomacy and Towns). A town's legitimacy, how far its people accept its rule, drifts
-## each month towards a level its rule, faith and fortunes set. Low legitimacy lets hunger
-## split a town, and makes a chief's death a crisis.
+## A leader's temperament comes from who they are, and shapes their town's choices, with its
+## people's ways and its faith (Leanings.TEMPERS). A town's legitimacy, how far its people
+## accept its rule, drifts each month towards a level its rule, faith and fortunes set. Low
+## legitimacy lets hunger split a town, and makes a chief's death a crisis.
 ##
 ## The data lives in Towns (leader, legitimacy, ruling_house, shaman and the rest), People
 ## (house) and WorldData (houses); this class works on it.
@@ -23,13 +23,20 @@ const TEMPER_NAMES: Array[String] = ["bold", "cautious", "generous", "pious", "p
 
 ## The legitimacy each rule settles at, before anything else.
 const BASE_LEGITIMACY: Array[float] = [60.0, 65.0, 50.0]
-## What raises it: a shaman (or priest), a shrine, a temple, a pious leader, and each of a
-## chief's years in power (up to MOST_REIGN of them).
+## What raises it: a shaman (or priest), a shrine, a temple (a great temple more), its ruling
+## house's tomb (Tombs.LEGITIMACY, a royal tomb more), a ruler's statue in its square
+## (Decorations.STATUE_LEGITIMACY), a pious leader, each of a chief's years in power (up to
+## MOST_REIGN of them), its treasure, a ruler's gifts (up to TREASURE_LEGITIMACY, with
+## RICH_TREASURE bars of silver's worth: Towns.treasure), and the finery its artisans make
+## (up to Artisans.FINERY_LEGITIMACY: Artisans.finery).
 const SHAMAN_LEGITIMACY := 10.0
 const SHRINE_LEGITIMACY := 5.0
 const TEMPLE_LEGITIMACY := 15.0
+const GREAT_TEMPLE_LEGITIMACY := 20.0
 const PIOUS_LEGITIMACY := 5.0
 const MOST_REIGN := 10.0
+const TREASURE_LEGITIMACY := 10.0
+const RICH_TREASURE := 100.0
 ## What lowers it: going hungry (down to HUNGER_LEGITIMACY less, starving), paying tribute,
 ## and sickness going round (Diseases.EPIDEMIC_LEGITIMACY).
 const HUNGER_LEGITIMACY := 30.0
@@ -43,44 +50,21 @@ const LOST := 5.0
 const CRISIS := 40.0
 ## Raiders and defenders led by a chief fight this much harder.
 const CHIEF_LEADS := 1.1
-## Raids, as often as usual: under a council (which tempers its leader), a bold leader and
-## a cautious one.
-const COUNCIL_RAIDS := 0.8
-const BOLD_RAIDS := 1.5
-const CAUTIOUS_RAIDS := 0.5
-## A bold leader goes to war this much sooner (in affinity), and a cautious one makes peace
-## this many times as readily.
-const BOLD_WAR := 10.0
-const CAUTIOUS_PEACE := 2.0
 ## War is the ruler's to make. Of their own will, for land and power (Diplomacy._border_war),
-## a chief or king goes to war by temperament (in Temper's order: bold, cautious, generous,
-## pious, proud, wise): AMBITION times as often as most; only against a town they're WAR_ODDS
-## times as strong as; and only one they like less than COVETS (kin start at Relations.KIN):
-## the bold covet even their kin's land, the proud fight where there's bad blood, the
-## generous never turn on their own, and the cautious and the wise wait for the odds to be
+## a chief or king goes to war as often as their leanings make them (Leanings.Choice.WAR);
+## only against a town they're WAR_ODDS times as strong as, more or less with their leanings
+## (ODDS), between LEAST_ODDS and MOST_ODDS; and only one they like less than COVETS, more
+## for a warlike ruler (a shift in affinity: COVETS), up to MOST_COVETS (kin start at
+## Relations.KIN). So the bold covet even their kin's land, the proud fight where there's
+## bad blood, the generous never turn on their own, and the cautious wait for the odds to be
 ## well in their favour. Councils and elders don't go to war of their own will.
-const AMBITION: Array[float] = [2.0, 0.25, 0.5, 0.8, 1.5, 1.0]
-const WAR_ODDS: Array[float] = [1.0, 2.0, 1.5, 1.2, 1.2, 1.5]
-const COVETS: Array[float] = [70.0, 0.0, 0.0, 10.0, 40.0, 10.0]
-## Asked for tribute (Diplomacy._demand_tribute), a ruler submits, by temperament, if their
-## realm is weaker than SUBMITS_WEAKER of the demander's, or they like the demander at least
-## SUBMITS_LIKING; otherwise they refuse, and it's war. The bold refuse unless it's hopeless,
-## the cautious give in early, the generous to friends; the proud never submit (and
-## Diplomacy has them never seek protection either).
-const SUBMITS_WEAKER: Array[float] = [0.15, 0.5, 0.3, 0.3, 0.0, 0.4]
-const SUBMITS_LIKING: Array[float] = [70.0, 15.0, 20.0, 30.0, INF, 30.0]
-## Over a wrong done them (Diplomacy._declare_war), a ruler goes to war GRUDGE sooner (in
-## affinity) by temperament, and a council COUNCIL_GRUDGE later: it must agree.
-const GRUDGE: Array[float] = [BOLD_WAR, -15.0, -5.0, 0.0, 5.0, 0.0]
-const COUNCIL_GRUDGE := -10.0
-## A generous leader gives this share of what their town can spare to kin in need (others
-## give half).
-const GENEROUS_SHARE := 0.7
+const WAR_ODDS := 1.4
+const LEAST_ODDS := 1.0
+const MOST_ODDS := 2.5
+const COVETS := 10.0
+const MOST_COVETS := 90.0
 ## A wise leader's town learns this much faster.
 const WISE_LESSONS := 1.15
-## A proud leader rebels against an overlord once this strong (in share of the overlord's
-## strength; others wait for Diplomacy.REBEL_STRENGTH), and never submits for protection.
-const PROUD_REBELS := 0.5
 ## A chief who's a man marries the woman of his town nearest this age (of those who can
 ## still have children, and of no house if he can).
 const WIFE_YEARS := 20.0
@@ -104,16 +88,6 @@ static func temper(world: WorldData, i: int) -> int:
 static func led_by(world: WorldData, t: int, kind: Temper) -> bool:
 	var i := world.towns.leader[t]
 	return i >= 0 and _is(world, t, i, world.towns.leader_born[t]) and temper(world, i) == kind
-
-
-## How often a town raids, compared with the usual: its leader's temperament, and its rule.
-static func raid_share(world: WorldData, t: int) -> float:
-	var share := COUNCIL_RAIDS if rule(world.towns, t) == Rule.COUNCIL else 1.0
-	if led_by(world, t, Temper.BOLD):
-		share *= BOLD_RAIDS
-	elif led_by(world, t, Temper.CAUTIOUS):
-		share *= CAUTIOUS_RAIDS
-	return share
 
 
 ## How much harder a town's people fight: a tenth harder led by a chief.
@@ -153,6 +127,7 @@ static func overthrow(world: WorldData, t: int, day: int) -> int:
 		next = _eldest(world, members, day, -2, false)
 	if next < 0:
 		return -1
+	world.history.reign_over(world, t, day, "was overthrown")
 	_set_leader(world, t, next, day)
 	if chiefs:
 		_found_house(world, t, next)
@@ -160,39 +135,36 @@ static func overthrow(world: WorldData, t: int, day: int) -> int:
 	return next
 
 
-## A ruler's will to go to war of their own accord (see AMBITION), as Vector3(how often, the
-## odds they want, the affinity under which they'd fight): a chief's or a king's, by their
-## temperament. Zero for a council, elders, or a town with no one to lead it yet.
+## A ruler's will to go to war of their own accord (see WAR_ODDS), as Vector3(how often,
+## against the usual; the odds they want; the affinity under which they'd fight): a chief's
+## or a king's, by their leanings (Leanings). Zero for a council, elders, or a town with no one
+## to lead it yet.
 static func ambition(world: WorldData, t: int) -> Vector3:
 	var towns := world.towns
-	var i := towns.leader[t]
-	if rule(towns, t) != Rule.CHIEF or not _is(world, t, i, towns.leader_born[t]):
+	if rule(towns, t) != Rule.CHIEF or not _is(world, t, towns.leader[t], towns.leader_born[t]):
 		return Vector3.ZERO
-	var kind := temper(world, i)
-	return Vector3(AMBITION[kind], WAR_ODDS[kind], COVETS[kind])
+	var lean := Leanings.vector(world, t)
+	return Vector3(exp(Leanings.weigh(lean, Leanings.Choice.WAR)),
+			clampf(WAR_ODDS * exp(Leanings.weigh(lean, Leanings.Choice.ODDS)), LEAST_ODDS, MOST_ODDS),
+			clampf(COVETS + Leanings.weigh(lean, Leanings.Choice.COVETS), 0.0, MOST_COVETS))
 
 
-## Whether a town's rulers submit to a demand for tribute (see SUBMITS_WEAKER), with their
-## realm `theirs` as strong against the demander's `ours`, liking them `liking`. Under a
-## council or elders, or with no one to lead them, by Diplomacy's SUBMIT_SHARE and
-## SUBMIT_AFFINITY.
+## Whether a town's rulers submit to a demand for tribute, with their realm `theirs` as
+## strong against the demander's `ours`, liking them `liking`: if they're weaker than
+## Diplomacy.SUBMIT_SHARE of the demander, or like them at least Diplomacy.SUBMIT_AFFINITY,
+## each more or less with their leanings (Leanings.Choice.SUBMIT and SUBMIT_LIKING). So the
+## bold refuse unless it's hopeless, the cautious give in early, and the proud never do;
+## otherwise they refuse, and it's war.
 static func submits(world: WorldData, t: int, theirs: float, ours: float, liking: float) -> bool:
-	var towns := world.towns
-	var i := towns.leader[t]
-	if rule(towns, t) != Rule.CHIEF or not _is(world, t, i, towns.leader_born[t]):
-		return theirs < Diplomacy.SUBMIT_SHARE * ours or liking >= Diplomacy.SUBMIT_AFFINITY
-	var kind := temper(world, i)
-	return theirs < SUBMITS_WEAKER[kind] * ours or liking >= SUBMITS_LIKING[kind]
+	var lean := Leanings.vector(world, t)
+	return theirs < Diplomacy.SUBMIT_SHARE * exp(Leanings.weigh(lean, Leanings.Choice.SUBMIT)) * ours \
+			or liking >= Diplomacy.SUBMIT_AFFINITY * exp(Leanings.weigh(lean, Leanings.Choice.SUBMIT_LIKING))
 
 
-## How much sooner (in affinity) a town's rulers go to war over a wrong (see GRUDGE).
+## How much sooner (in affinity) a town's rulers go to war over a wrong, by their leanings
+## (Leanings.Choice.GRUDGE): sooner for the warlike, later for a council, which must agree.
 static func grudge(world: WorldData, t: int) -> float:
-	var towns := world.towns
-	var i := towns.leader[t]
-	var sooner := COUNCIL_GRUDGE if rule(towns, t) == Rule.COUNCIL else 0.0
-	if _is(world, t, i, towns.leader_born[t]):
-		sooner += GRUDGE[temper(world, i)]
-	return sooner
+	return Leanings.shift(world, t, Leanings.Choice.GRUDGE)
 
 
 ## Who decides for a town, as the chronicle names them: "Tamo, the bold chief of Ostra",
@@ -254,9 +226,9 @@ static func describe_shaman(world: WorldData, t: int) -> String:
 	return "%s, %d" % [world.people.names[i], (world.day - world.people.born[i]) / WorldData.DAYS_PER_YEAR]
 
 
-## "the house of Tamo".
+## "the Tamids", or "the house of Tamo" (Names.house_name).
 static func house_name(world: WorldData, house: int) -> String:
-	return "the house of " + world.houses[house] if house >= 0 and house < world.houses.size() else ""
+	return Names.house_name(world, house)
 
 
 ## Whether `i` is still the person of town `t` who was born on `birthday`.
@@ -268,7 +240,7 @@ static func _is(world: WorldData, t: int, i: int, birthday: int) -> bool:
 ## A new leader for a town whose leader has died or left: under elders or a council, the
 ## eldest grown-up; under chiefs, the eldest grown member of the ruling house, or with no
 ## heir a new chief (of a new house), unless the town's rule is too weak, when it splits
-## over it first.
+## over it first. A realm's throne may be contested (Realms.contest).
 static func _succeed(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
 	var people := world.people
@@ -284,12 +256,13 @@ static func _succeed(world: WorldData, t: int, day: int) -> void:
 		if heir >= 0:
 			_set_leader(world, t, heir, day)
 			_marry(world, t, heir, day)
-			world.chronicle.add(day, Chronicle.Kind.LEADER, "%s%s became chief of %s." % [
-					"After %s died, " % late if not late.is_empty() else "", people.names[heir], towns.town_name[t]], t)
+			_tell(world, day, "%s%s became %s of %s." % ["After %s died, " % late if not late.is_empty() else "",
+					people.names[heir], Realms.ruler_title(world, t), towns.town_name[t]], t)
+			Realms.contest(world, t, house, late, false, day)
 			return
 		if towns.legitimacy[t] < CRISIS and towns.size[t] >= Humans.HUNGRY_SPLIT:
-			world.chronicle.add(day, Chronicle.Kind.LEADER, "%s had no heir of %s, and split over who should lead." % [
-					towns.town_name[t], house_name(world, house)], t)
+			_tell(world, day, "%s had no heir of %s, and split over who should lead." % [towns.town_name[t],
+					house_name(world, house)], t)
 			towns._split(world, t, day, true)
 			members = people.members(t)
 	var chief := _eldest(world, members, day, -2, true)
@@ -301,9 +274,10 @@ static func _succeed(world: WorldData, t: int, day: int) -> void:
 	var houses := world.houses.size()
 	var founded := _found_house(world, t, chief)
 	_marry(world, t, chief, day)
-	world.chronicle.add(day, Chronicle.Kind.LEADER, "%s%s became chief of %s%s." % [
-			"With no heir of %s, " % house_name(world, house) if house >= 0 else "", people.names[chief], towns.town_name[t],
+	_tell(world, day, "%s%s became %s of %s%s." % ["With no heir of %s, " % house_name(world, house) if house >= 0 else "",
+			people.names[chief], Realms.ruler_title(world, t), towns.town_name[t],
 			", and founded " + house_name(world, founded) if world.houses.size() > houses else ""], t)
+	Realms.contest(world, t, house, late, true, day)
 
 
 ## A town that has come to follow chiefs chooses its first: the eldest grown-up in their
@@ -317,13 +291,22 @@ static func _first_chief(world: WorldData, t: int, day: int) -> void:
 	_set_leader(world, t, chief, day)
 	var house := _found_house(world, t, chief)
 	_marry(world, t, chief, day)
-	world.chronicle.add(day, Chronicle.Kind.LEADER, "%s became the first chief of %s, of %s." % [people.names[chief],
+	_tell(world, day, "%s became the first %s of %s, of %s." % [people.names[chief], Realms.ruler_title(world, t),
 			world.towns.town_name[t], house_name(world, house)], t)
+
+
+## Tells of a change of leader in town `t`: in the annals too, if it rules a realm.
+static func _tell(world: WorldData, day: int, text: String, t: int) -> void:
+	if world.towns.realm_id[t] >= 0:
+		Annals.tell(world, day, Chronicle.Kind.LEADER, text, t)
+	else:
+		world.chronicle.add(day, Chronicle.Kind.LEADER, text, t)
 
 
 ## Makes `i` a town's leader.
 static func _set_leader(world: WorldData, t: int, i: int, day: int) -> void:
 	var towns := world.towns
+	world.history.crowned(world, t, i, day)
 	towns.leader[t] = i
 	towns.leader_born[t] = world.people.born[i] if i >= 0 else 0
 	towns.leader_since[t] = day
@@ -331,13 +314,18 @@ static func _set_leader(world: WorldData, t: int, i: int, day: int) -> void:
 		world.people.changed.append(i)  # Drawn with a chief's headdress, under chiefs.
 
 
-## A chief's house: their own, or a new one named after them. It rules the town from now on.
+## A chief's house: their own, or a new one named after them in their people's tongue
+## (Language.house_word). It rules the town from now on.
 static func _found_house(world: WorldData, t: int, chief: int) -> int:
 	var people := world.people
 	if people.house[chief] < 0:
+		var p := world.towns.culture[t]
 		people.house[chief] = world.houses.size()
-		world.houses.append(people.names[chief])
+		world.houses.append(world.cultures.language(p).house_word(people.names[chief]) if p >= 0 else people.names[chief])
+		world.house_culture.append(p)
+		world.house_tomb.append(-1)
 	world.towns.ruling_house[t] = people.house[chief]
+	world.history.housed(world, t)
 	return people.house[chief]
 
 
@@ -412,12 +400,19 @@ static func _drift(world: WorldData, t: int, day: int) -> void:
 		level += SHAMAN_LEGITIMACY
 	if towns.has_shrine(t):
 		level += SHRINE_LEGITIMACY
-	if towns.has_temple(t):
+	if towns.temple(t) == WorldData.Structure.GREAT_TEMPLE:
+		level += GREAT_TEMPLE_LEGITIMACY
+	elif towns.has_temple(t):
 		level += TEMPLE_LEGITIMACY
+	level += Tombs.legitimacy(world, t)
+	if Decorations.has(towns, t, Decorations.Kind.STATUE):
+		level += Decorations.STATUE_LEGITIMACY
 	if led_by(world, t, Temper.PIOUS):
 		level += PIOUS_LEGITIMACY
 	if r == Rule.CHIEF:
 		level += minf(float(day - towns.leader_since[t]) / WorldData.DAYS_PER_YEAR, MOST_REIGN)
+	level += TREASURE_LEGITIMACY * minf(towns.treasure(t) / RICH_TREASURE, 1.0)
+	level += Artisans.FINERY_LEGITIMACY * Artisans.finery(towns, t)
 	level -= HUNGER_LEGITIMACY * clampf((0.85 - towns.ration[t]) / 0.35, 0.0, 1.0)
 	if towns.overlord[t] >= 0:
 		level -= VASSAL_LEGITIMACY
