@@ -170,9 +170,28 @@ func _status(world: WorldData, deaths_before: PackedInt32Array, ms_a_day: float)
 	var died := PackedStringArray()
 	for cause in People.Death.size():
 		died.append("%s %d" % [People.DEATH_NAMES[cause], world.people.deaths[cause] - deaths_before[cause]])
-	return "%s: %d people in %d bands (%d villages) of %d peoples · %s · %d faiths · %s · %d wars · sickness in %d bands · died: %s · %.1f ms a day" % [
+	return "%s: %d people in %d bands (%d villages) of %d peoples · %s · %d faiths · %s · %d wars · sickness in %d bands · %s · died: %s · %.1f ms a day" % [
 			world.date_text(), world.people.count, towns.count(), villages, peoples.size(), ", ".join(ages_text), faiths,
-			_realms_text(world), world.relations.war_a.size(), sick, ", ".join(died), ms_a_day]
+			_realms_text(world), world.relations.war_a.size(), sick, _housing_text(world), ", ".join(died), ms_a_day]
+
+
+## "housed 45%, 2 villages of 30+ with no home": the share of villages' people their dwellings
+## (and the workshops and priests' houses that are homes too) have room for, Humans.PEOPLE_PER_TENT
+## to a shelter, and the villages of Humans.FORT_SIZE or more with none at all.
+func _housing_text(world: WorldData) -> String:
+	var towns := world.towns
+	var people := 0
+	var housed := 0
+	var homeless := 0
+	for t in towns.culture.size():
+		if towns.culture[t] < 0 or towns.settled[t] != 2:
+			continue
+		people += towns.size[t]
+		housed += mini(towns._huts[t] * Humans.PEOPLE_PER_TENT, towns.size[t])
+		if towns._huts[t] == 0 and towns.size[t] >= Humans.FORT_SIZE:
+			homeless += 1
+	return "housed %d%%, %d villages of %d+ with no home" % [roundi(100.0 * housed / maxf(people, 1.0)), homeless,
+			Humans.FORT_SIZE]
 
 
 ## "peoples: Kavari 3120, Avari 2004, …", biggest first: each people's numbers, so a fall that

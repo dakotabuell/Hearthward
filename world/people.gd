@@ -1386,8 +1386,8 @@ func _monthly_checks(world: WorldData, day: int) -> void:
 		var old_age := maxf(age - Humans.OLD_YEARS * year, 0.0) / year * 0.004
 		var illness := Humans.MONTHLY_RISK * (4.0 if age < Humans.BABY_YEARS * year else (2.0 if age < grown_at else 1.0))
 		if winter:
-			if towns.is_warm(t):
-				illness *= Humans.HUT_WARMTH  # Huts keep the winter's chill off.
+			# Huts keep the winter's chill off those who sleep in them.
+			illness *= 1.0 - (1.0 - Humans.HUT_WARMTH) * towns.housed_share(t)
 			if towns.out_of_fuel(t):
 				illness *= towns.cold_illness(t)  # No firewood, nor charcoal.
 			illness *= 1.0 + Weather.WINTER_ILLNESS * world.weather.cold_at(world, towns.home[t])  # A hard winter.

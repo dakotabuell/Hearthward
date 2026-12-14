@@ -368,7 +368,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     food (drying or storage pits) settles down as a homestead, if there's enough food and
     wood around its camp. A homestead stays put unless it starves, and builds one thing at a time
     while it has food put by: huts by the fire until everyone sleeps in one (huts keep
-    people warmer, so they fall ill less and burn less firewood), a drying rack, and a
+    those who sleep in them warmer, so the more of its people sleep under a roof, the less
+    they fall ill in winter and the less firewood they burn), a drying rack, and a
     storage pit for every 15 people. Its people fetch what each building takes (wood,
     stone from hills, mountains and gravel, and clay from muddy banks, going without
     whatever isn't near), then build it: a hut takes 20 days of work, shared among its
@@ -415,7 +416,18 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - **Farm work.** Sowing in spring and reaping when ripe come before other work. A
       good plot of wheat feeds about one person for a year.
     - **Villages.** A homestead with four or more fields is a village. It stays put,
-      builds huts on two rings around its fire, and splits only past 90 people.
+      builds huts on two rings around its fire, and splits only past 90 people. It wants a
+      hut for every five of its people, however many; short of them, with no room left, it
+      builds out over its nearest fields into a third ring (once it has 40 people) and a
+      fourth (100), whether it knows roads or not, in winter once the harvest is in, and
+      sows new ground further out in spring ([town_plans.gd](../world/town_plans.gd)). Its
+      size makes it a village, a town (100 people) or a city (250). Its barns, pens,
+      storage pits, drying racks and smelter go out in its **yards**, the first two rings
+      of its fields past its houses, on open ground or on a fallow field cleared for them
+      (never one with a crop growing), beside each other where they can be: so its
+      rings are left to its homes, workshops, wells and the rest. Any it built within its
+      rings before (or grew over) it takes down as it needs the room, and builds again in
+      its yards.
   - **Herds.** A town that knows how to keep hens, cattle or horses keeps a tame group of
     each, from the wild animals already on the map ([wildlife.gd](../world/wildlife.gd)).
     - **Catching.** By the time people know how, their hunters have mostly cleared the
@@ -920,12 +932,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     stay clear too); a town that grew up before buildings took up their tiles has what
     stands on its lane pulled down, to be built again elsewhere.
   - **Roads and growing towns** ([roads.gd](../world/roads.gd)). A village that knows roads:
-    - lays out **streets** from its fire to its edge, three of them, built by its road
-      builders a tile at a time; they pull down the huts, racks and pits in the way, which
-      are built again elsewhere, and nothing is built on a street;
-    - **grows**: past 100 people it builds in three rings round its fire (a town), and past
-      250 in four (a city), clearing its nearest fields, which move further out. Walls it
-      has outgrown are rebuilt round its new edge;
+    - lays out **streets** from its fire to its edge, in proportion to it: a village of two
+      rings one, along its lane, both ways; one of three rings or more three, every other
+      way round, one of them along its lane, and they stay on the lines they were first
+      laid along. Its road builders lay them a tile at a time. They pull down the racks and
+      pits in the way (built again in its yards), and a hut only if its household has room
+      to build again (a street waits for one that hasn't); nothing is built on a street.
+      Walls a town has outgrown, as it grows (Villages, above), are rebuilt round its new
+      edge;
     - builds **roads** to its vassals (as a capital) and to towns it trades with: each town
       builds the half nearer it, along the way a path finder picks, joining roads already
       there.
@@ -933,9 +947,9 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     Streets and roads are dirt at first, and paved once a town knows masonry. Walking a
     dirt road is half as quick again (3 tiles a turn rather than 2), a stone road twice as
     quick, and raiders, traders and armies going far take the roads where that's quicker.
-    A town that knows town planning paves a square round its fire, puts its temple, well
-    and keep by the square and its smelter, pens and stores at its edge, and as a city
-    lays out six streets. Once it knows masonry too, its square paved in stone, it puts up
+    A town that knows town planning paves a square round its fire once it's a town (100
+    people), puts its temple, well and keep by the square, and as a city of four rings lays
+    out six streets. Once it knows masonry too, its square paved in stone, it puts up
     one of each in the square ([decorations.gd](../world/decorations.gd)), on the paving
     and off its main streets, so they take no room from its houses: a **fountain**, which
     cheers its people; a **statue** of its chief, once they've ruled it ten years, which

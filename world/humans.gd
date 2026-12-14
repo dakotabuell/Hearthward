@@ -170,8 +170,8 @@ const FAMINE_SPREAD := 3
 ## three bands make up a people at first, starting near each other.
 const BANDS_PER_THOUSAND := 0.06
 const BANDS_PER_PEOPLE := 3
-## Shelters in a camp, tents or huts: one for every this many people, up to six (the
-## tiles around the fire).
+## Shelters in a camp, tents or huts: one for every this many people, up to six round a
+## band's or homestead's fire (MAX_TENTS); a village wants one for every this many.
 const PEOPLE_PER_TENT := 5
 ## On a map of several great lands, each at least this share of all the land, the peoples
 ## start spread over them, a people to each before any gets a second (Towns._unsettled_land).
@@ -337,7 +337,7 @@ const ABANDON_RATION := 0.5
 ## A town only builds, and fetches what building takes, with this many days of food a head
 ## in store: food comes first.
 const BUILDING_FOOD := 20.0
-## People who all sleep in huts (or better) fall ill this share as often in winter.
+## People who sleep in huts (or better) fall ill this share as often in winter (Towns.housed_share).
 const HUT_WARMTH := 0.7
 ## In winter, a band out of firewood falls ill up to this many times as often: as much more
 ## often as wood is of its fuel (Towns.cold_illness), brushwood and dung keeping some fires lit.
@@ -374,10 +374,10 @@ const HARVEST_LOAD := 80.0
 const FARMERS := 0.6
 const TOOLMAKERS := 0.1
 ## A homestead with VILLAGE_FIELDS fields is a village: it splits only past VILLAGE_SPLIT
-## people, and houses up to VILLAGE_HUTS shelters (huts on two rings round the fire).
+## people, and wants a shelter for every PEOPLE_PER_TENT of them (TownPlans grows its rings
+## to make room).
 const VILLAGE_FIELDS := 4
 const VILLAGE_SPLIT := 90
-const VILLAGE_HUTS := 18
 
 # --- Barns and mills ---------------------------------------------------------------------------
 

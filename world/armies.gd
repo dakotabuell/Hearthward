@@ -296,8 +296,8 @@ static func _posts(world: WorldData, o: int, reach: int) -> PackedInt32Array:
 	for i in Towns._tiles_within(world, home, reach):
 		var ground := world.terrain[i]
 		if PathFinder.distance(world, home, i) == reach and Humans.can_walk(ground) \
-				and ground != WorldData.Terrain.SHALLOW_WATER:
-			posts.append(i)
+				and ground != WorldData.Terrain.SHALLOW_WATER and WorldData.SOLID[world.structure[i]] == 0:
+			posts.append(i)  # (Not in a barn or a pen out in the town's yards.)
 	if posts.is_empty():
 		posts.append(home)
 	return posts
