@@ -135,7 +135,8 @@ static func wanted(world: WorldData, t: int, kinds: Array[int], scores: Array[fl
 ## Where town `t` would build a module (`built`, a WorldData.Structure): a tile beside its
 ## temple, off its lanes (Towns.lanes_of) and its streets: open ground with nothing built on
 ## it; or else a field just past its rings (cleared for it as it's begun: Towns._clear_field);
-## or else a dwelling within them (for a priests' house, its household becomes the priests').
+## or else a home of its own within them (Towns.single_home: for a priests' house, its household
+## becomes the priests').
 ## -1 if there's none.
 static func spot(world: WorldData, t: int, built: int) -> int:
 	var towns := world.towns
@@ -155,7 +156,7 @@ static func spot(world: WorldData, t: int, built: int) -> int:
 		if field < 0 and not inside and world.terrain[next] == WorldData.Terrain.FARMLAND \
 				and world.structure[next] == WorldData.Structure.NONE:
 			field = next
-		elif dwelling < 0 and inside and Towns.DWELLINGS.has(world.structure[next]):
+		elif dwelling < 0 and inside and Towns.single_home(world.structure[next]):
 			dwelling = next
 	return field if field >= 0 else dwelling
 

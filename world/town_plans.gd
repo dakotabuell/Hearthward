@@ -1,7 +1,7 @@
 class_name TownPlans
 extends RefCounted
-## How towns use their room, and grow when it runs out (docs/humans-plan.md, "Towns that grow
-## into cities", part 1).
+## How towns use their room, pack their homes tighter, and grow when it runs out
+## (docs/humans-plan.md, "Towns that grow into cities", parts 1 and 2).
 ##
 ## A settled town builds in the rings round its fire (Towns.radius): its homes, workshops,
 ## wells and public buildings. Its barns, pens, storage pits, drying racks and smelter go out
@@ -10,9 +10,17 @@ extends RefCounted
 ## before, or grown over as the town grew) is moved out when the town needs the room
 ## (movable): taken down for what it builds there, and built again in its yards.
 ##
+## As it grows and learns, a town packs its homes tighter (dense_home): once it's a town (a
+## planned village sooner), in rows of houses sharing their walls, and as a planned city in
+## tenements, each sheltering more households on a tile (Humans.HOUSEHOLDS). It builds them new
+## while it has room, as its ways lean (Leanings.Choice.BUILD_DENSE); and once it hasn't, in
+## place of the homes it has (to_pack), if its ways lean to packing in rather than building
+## out over its fields (leans_dense), or it can build out no further (can_grow).
+##
 ## A village short of shelter with no room left in its rings grows another ring (grow), once
 ## it has GROW_LEAST people, in winter, once its harvest is in: the fields there go back to
-## bare ground, and its fields move out with it. Its size, not its rings, makes it a village, a
+## bare ground, and its fields move out with it. One that can pack its homes tighter, and
+## leans to, does that first (packs_tighter). Its size, not its rings, makes it a village, a
 ## town or a city (town_word).
 
 ## What goes in a town's yards, and how many rings of its fields they take.
@@ -39,6 +47,9 @@ const GROWS_IN := 3
 ## Roads), and one of CITY_SIZE a city (a planned one of four rings lays six streets).
 const TOWN_SIZE := 100
 const CITY_SIZE := 250
+## A planned village packs its homes in rows from ROWS_PLANNED people (others once they're
+## towns, TOWN_SIZE: dense_home).
+const ROWS_PLANNED := 60
 
 
 ## What a settled town is called by its size: a village, a town, or a city.
@@ -54,6 +65,64 @@ static func town_word(towns: Towns, t: int) -> String:
 static func lays_square(towns: Towns, t: int) -> bool:
 	return towns.knows(t, Knowledge.Tech.TOWN_PLANNING) and towns.radius[t] > Towns.BASE_RADIUS \
 			and towns.size[t] >= TOWN_SIZE
+
+
+## The home town `t` packs tighter (WorldData.Structure), or NONE while it doesn't: once it
+## builds houses (not huts: Towns._dwelling) and is a town (TOWN_SIZE people, or ROWS_PLANNED
+## once it knows town planning), a row of them sharing their walls, of stone (STONE_ROW) where
+## its houses are of stone or of stone and timber, else of timber (ROW_HOUSES); and as a
+## planned city (CITY_SIZE) that knows masonry, with stone near its camp or kilns for brick, a
+## TENEMENT.
+static func dense_home(towns: Towns, t: int) -> int:
+	if towns.settled[t] != 2:
+		return WorldData.Structure.NONE
+	var dwelling := towns._dwelling(t)
+	if dwelling == WorldData.Structure.HUT:
+		return WorldData.Structure.NONE
+	var planned := towns.knows(t, Knowledge.Tech.TOWN_PLANNING)
+	if planned and towns.size[t] >= CITY_SIZE and towns.knows(t, Knowledge.Tech.MASONRY) \
+			and (not towns._stones[t].is_empty() or towns.knows(t, Knowledge.Tech.KILNS)):
+		return WorldData.Structure.TENEMENT
+	if towns.size[t] < (ROWS_PLANNED if planned else TOWN_SIZE):
+		return WorldData.Structure.NONE
+	return WorldData.Structure.ROW_HOUSES if dwelling == WorldData.Structure.HOUSE else WorldData.Structure.STONE_ROW
+
+
+## The home of town `t`'s it would rebuild as `dense` (a home it packs tighter: dense_home),
+## sheltering more households there (Humans.HOUSEHOLDS): one sheltering the fewest, nearest its
+## fire first. -1 if there's none.
+static func to_pack(world: WorldData, t: int, dense: int) -> int:
+	var towns := world.towns
+	var most: int = Humans.HOUSEHOLDS[dense]
+	var found := -1
+	for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
+		var households: int = Humans.HOUSEHOLDS.get(world.structure[i], most)
+		if households < most:
+			most = households
+			found = i
+	return found
+
+
+## Whether town `t` would rather pack its homes tighter than build out over its fields (grow):
+## it has a home to pack them in (dense_home) and one to rebuild as it (to_pack), and its ways
+## lean that way (leans_dense).
+static func packs_tighter(world: WorldData, t: int) -> bool:
+	var dense := dense_home(world.towns, t)
+	return dense != WorldData.Structure.NONE and to_pack(world, t, dense) >= 0 \
+			and leans_dense(Leanings.vector(world, t))
+
+
+## Whether ways of `lean` (Leanings.vector) would pack a town's homes in rather than spread
+## them out: Leanings.Choice.BUILD_DENSE weighs no less than new homes apart (BUILD_SHELTER).
+static func leans_dense(lean: PackedFloat64Array) -> bool:
+	return Leanings.weigh(lean, Leanings.Choice.BUILD_DENSE) >= Leanings.weigh(lean, Leanings.Choice.BUILD_SHELTER)
+
+
+## Whether settled town `t` could grow another ring (grow), short of shelter and out of room:
+## it has fewer than Roads.MOST_RADIUS, and the people for the next (GROW_LEAST).
+static func can_grow(towns: Towns, t: int) -> bool:
+	var reach := towns.radius[t]
+	return reach < Roads.MOST_RADIUS and towns.size[t] >= GROW_LEAST[reach - Towns.BASE_RADIUS]
 
 
 ## Whether a building (a WorldData.Structure) goes in a town's yards.
@@ -135,17 +204,19 @@ static func movable(world: WorldData, t: int, avoid := PackedInt32Array()) -> in
 
 ## A village's month (Towns._monthly, before it plans what to build): short of shelter, with
 ## no room left for a home in its rings (Towns._building_spot, which counts what it could move
-## out of them), it grows another ring, whether it knows roads or not, once it has GROW_LEAST
-## people, up to Roads.MOST_RADIUS, in winter (GROWS_IN). The fields in the new ring go back to
-## bare ground (the gardens and ditches there are gone), and the town's fields move out with it.
+## out of them), and not packing its homes tighter first (packs_tighter), it grows another
+## ring, whether it knows roads or not, once it has GROW_LEAST people, up to
+## Roads.MOST_RADIUS, in winter (GROWS_IN). The fields in the new ring go back to bare ground
+## (the gardens and ditches there are gone), and the town's fields move out with it.
 static func grow(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
-	var reach := towns.radius[t]
-	if towns.settled[t] != 2 or reach >= Roads.MOST_RADIUS or towns.size[t] < GROW_LEAST[reach - Towns.BASE_RADIUS] \
-			or world.season() != GROWS_IN or towns.besieged[t] or towns._huts[t] >= towns._shelters_needed(t):
+	if towns.settled[t] != 2 or not can_grow(towns, t) or world.season() != GROWS_IN or towns.besieged[t] \
+			or towns._huts[t] >= towns._shelters_needed(t):
 		return
 	if towns._building_spot(world, t, towns._dwelling(t)) >= 0:
 		return  # Room yet.
+	if packs_tighter(world, t):
+		return  # It packs its homes tighter first.
 	widen(world, t, day)
 
 

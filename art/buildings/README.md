@@ -28,7 +28,7 @@ covers half of it, **alpine** where mountains (and pine woods on hills) cover ov
 
 Each cell is 16 × 24 pixels, as in `art/tiles.png`. The tile's hexagon fills the bottom
 16 × 16, and a building can stand up into the 8 rows above it. A sheet is 32 cells wide
-(512 px) and 38 tall (912 px).
+(512 px) and 41 tall (984 px).
 
 ## Rows: kinds of building (`BuildingStyles.KINDS`, `KIND_LABELS`)
 
@@ -72,9 +72,12 @@ Each cell is 16 × 24 pixels, as in `art/tiles.png`. The tile's hexagon fills th
 | 35  | `temple_tower`       | A temple's tower, standing high beside it                           |
 | 36  | `tomb`               | A ruling house's stone tomb, past its town's fields                 |
 | 37  | `royal_tomb`         | The tomb of a house that rules a kingdom, rebuilt great and gilded  |
+| 38  | `row_houses`         | Three homes sharing their walls: a town's houses packed tighter     |
+| 39  | `stone_row`          | Row houses of stone, where the town's houses are of stone           |
+| 40  | `tenement`           | Storeys of homes over shops: a planned city's                       |
 
 Rows 1 to 4 are dwellings of the ages: a town rebuilds its old dwellings as it learns to
-build better ones, and its temple in stone. What a dwelling is built of decides how it
+build better ones, and its temple in stone; rows 38 to 40, the homes it packs tighter. What a dwelling is built of decides how it
 stands up to fire, flood and raiders (`Humans.FIRE_CATCHES`, `FLOOD_HARMS`,
 `REPAIR_SHARES`).
 
@@ -123,6 +126,19 @@ stepped roof, a gilded chariot at its top (a pyramid behind pylons in the desert
 great tower in stages, statues in its niches, a gilded spire on top (a stepped tower in
 the desert). Turf is green for every people, not recoloured as roofs are. A house's first
 tomb, before it knows masonry, is a barrow of earth, unstyled, in `art/tiles.png`.
+
+Rows 38 to 40 are the homes a town packs tighter as it grows (`world/town_plans.gd`,
+`dense_home`), each sheltering more households than a house (`Humans.HOUSEHOLDS`). Row 38
+is row houses, three homes sharing their walls: a cluster of roundhouses under their own
+cones (mud domes on drums in the desert), a row of longhouses end to end under runs of
+turf (flat-roofed mud houses at heights of their own), a block of courtyard houses, their
+gables to the street (white boxes behind a parapet), or three tall houses shoulder to
+shoulder, jettied (mud towers). Row 39 is the same of stone: walls of stone or fieldstone
+under tiles or slate. Row 40 is a tenement, a planned city's: a drum of storeys round a
+court under a ring of roof, a stone hall with a gallery of homes over it, a white block of
+four storeys over shops (a balcony and awnings on some), or a tower of jettied storeys on
+a stone foot; in the desert, a parapeted drum, terraces climbing by ladders, a block with
+painted shutters, and a mud block six storeys high.
 
 ## Column blocks: states (`BuildingStyles.State`, `STATE_LABELS`)
 

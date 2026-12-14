@@ -147,8 +147,66 @@ const SPLIT_DISTANCE := [12, 30]
 ## promises at least MOVE_GAIN times the food its camp does, or if it's going hungry.
 const MOVE_RANGE := 20
 const MOVE_GAIN := 1.5
+## Where a party that splits away makes its new home, if its people could settle down there
+## (they know how to, Towns.can_settle, and are BAND_MIN or more; a foraging band's party
+## follows the food like a band moving camp, to the place with the most of six): of the good
+## places it finds (FOUNDING_SITES of them), the one worth most (Towns._site_worth). Food
+## comes first: only a place with FOOD_ENOUGH times the food the party needs to settle
+## (SETTLE_FOOD each) is weighed for the rest, and if none has, the party takes the one with
+## the most food. A place with food enough is worth 1, plus up to RESOURCES for each thing the
+## land offers a village, by how much of it there is (a share, up to 1):
+## - timber: TIMBER_WANTED tiles of trees within WOOD_RANGE;
+## - stone: STONE_PLENTY tiles of hills, mountains or gravel within it;
+## - clay: CLAY_WANTED muddy banks within FORAGE_RANGE;
+## - soil: SOIL_WANTED of fertility on open ground within FORAGE_RANGE.
+## The middling place has about a third of the timber, half the clay and soil and no stone. Plus
+## TRADE_SITE times the ease of trading, as the party's ways weigh it
+## (Leanings.Choice.SETTLE_TRADE), which adds up:
+## - the towns it could trade with beyond RIVAL_RANGE (nearer ones are rivals for its land, not
+##   partners) and within Diplomacy.TRADE_RANGE, the nearer counting more, as traders choose:
+##   a share of PARTNERS_FULL of them in all (the middling place has about a quarter);
+## - a road within ROAD_NEAR tiles, ROAD_SITE (about one place in six has one);
+## - an oasis, OASIS_SITE.
+const FOUNDING_SITES := 10
+const FOOD_ENOUGH := 1.5
+const RESOURCES := 0.5
+const TIMBER_WANTED := 80
+const CLAY_WANTED := 20
+const SOIL_WANTED := 120.0
+const TRADE_SITE := 1.0
+const PARTNERS_FULL := 4.0
+const ROAD_NEAR := 3
+const ROAD_SITE := 0.5
+const OASIS_SITE := 0.75
+## What the party settles there for, as the chronicle tells it (Towns.Founding): the best of the
+## timber, stone, clay, soil and trade shares above, if one is at least FOUNDING_STANDS_OUT; the
+## land's food otherwise.
+const FOUNDING_STANDS_OUT := 0.75
+## An oasis is a camp whose water is the only water for a day's walk: no more than OASIS_WATER
+## tiles of it within OASIS_REACH. Where there are at least two towns in range to trade with,
+## travellers between them would stop there.
+const OASIS_REACH := 12
+const OASIS_WATER := 12
+## A trading hub is a settled town that trades regularly with HUB_PARTNERS towns or more (a tie
+## of HUB_TIE or more each, Relations.Reason.TRADED: about a trade every year or two), and with
+## as many as any of them does: the busiest market among them. An oasis needs only
+## OASIS_PARTNERS, whoever else they trade with. A hub stays one until it has HUB_KEEP fewer
+## partners than it needed, or one of them trades with HUB_KEEP more towns than it does.
+## - Traders are HUB_DRAW times as keen to go there.
+## - Its market keeps HUB_DUES of what they bring (Diplomacy.exchange).
+## - It wants an inn from HUB_INN_SIZE people, against INN_SIZE elsewhere.
+const HUB_TIE := 10.0
+const HUB_PARTNERS := 5
+const OASIS_PARTNERS := 3
+const HUB_KEEP := 2
+const HUB_DRAW := 1.5
+const HUB_DUES := 0.1
+const HUB_INN_SIZE := 30
 ## Bands this close get to know each other.
 const CONTACT_RANGE := 30
+## Camps this close compete for the same land, and grow wary of each other as rivals
+## (Relations.Reason.RIVALS).
+const RIVAL_RANGE := 2 * FORAGE_RANGE + 2
 ## Peoples start in pairs: every other people's homeland is between NEIGHBOURS[0] and
 ## NEIGHBOURS[1] tiles from the last one's, so they meet as they spread.
 const NEIGHBOURS := [40, 60]
@@ -195,44 +253,53 @@ const MAX_TENTS := 6
 ## stone; and a sacred place: a grove planted, a pool dug and lined, poles carved, a cairn
 ## piled or an altar raised. Then a house's tomb (Tombs): a barrow, its earth heaped over a
 ## chamber of timber and stone by many hands; a stone tomb; and a royal tomb, the most stone
-## of anything. Last, what stands in a town's square (Decorations): a fountain, its basin and
-## its pipes; a statue, long in the carving; and a monument.
+## of anything. Then what stands in a town's square (Decorations): a fountain, its basin and
+## its pipes; a statue, long in the carving; and a monument. Last, the homes a town packs
+## tighter (TownPlans.dense_home): a row of timber houses sharing their walls takes less than
+## as many houses apart would; a row of them in stone, more stone than a stone house; and a
+## tenement, storeys of timber over stone, the most of any home. A house of two storeys (of
+## stone and timber, or of stone) takes more than one of one (HOUSEHOLDS).
 const BUILD_WOOD: Array[float] = [0.0, 0.0, 0.0, 12.0, 4.0, 2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
-		4.0, 12.0, 0.0, 3.0, 30.0, 6.0, 15.0, 16.0, 6.0, 8.0, 0.0, 0.0, 16.0, 0.0, 20.0, 18.0, 24.0, 20.0, 30.0, 12.0,
+		4.0, 12.0, 0.0, 3.0, 30.0, 6.0, 15.0, 16.0, 10.0, 8.0, 0.0, 0.0, 16.0, 0.0, 20.0, 18.0, 24.0, 20.0, 30.0, 18.0,
 		8.0, 8.0, 16.0, 12.0, 8.0, 10.0, 6.0, 12.0, 8.0, 8.0, 8.0, 12.0,
 		16.0, 16.0, 30.0, 24.0, 16.0, 20.0, 12.0, 24.0, 16.0, 16.0, 16.0, 24.0,
 		8.0, 14.0, 24.0, 20.0, 20.0, 16.0,
 		20.0, 10.0, 8.0, 0.0, 0.0, 8.0, 0.0, 2.0,
-		4.0, 4.0, 8.0, 0.0, 0.0, 0.0]
+		4.0, 4.0, 8.0, 0.0, 0.0, 0.0,
+		36.0, 18.0, 48.0]
 const BUILD_STONE: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-		0.0, 12.0, 15.0, 10.0, 0.0, 80.0, 50.0, 0.0, 16.0, 36.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 8.0, 0.0, 0.0, 8.0,
+		0.0, 12.0, 15.0, 10.0, 0.0, 80.0, 50.0, 0.0, 24.0, 36.0, 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 8.0, 0.0, 0.0, 10.0,
 		0.0, 8.0, 0.0, 0.0, 2.0, 0.0, 14.0, 2.0, 6.0, 0.0, 8.0, 0.0,
 		4.0, 20.0, 4.0, 4.0, 6.0, 4.0, 30.0, 6.0, 12.0, 4.0, 20.0, 4.0,
 		4.0, 8.0, 10.0, 12.0, 16.0, 8.0,
 		70.0, 8.0, 30.0, 2.0, 8.0, 0.0, 12.0, 10.0,
-		6.0, 40.0, 90.0, 20.0, 10.0, 25.0]
+		6.0, 40.0, 90.0, 20.0, 10.0, 25.0,
+		0.0, 36.0, 40.0]
 const BUILD_CLAY: Array[float] = [0.0, 0.0, 0.0, 6.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
 		0.0, 6.0, 0.0, 8.0, 0.0, 10.0, 10.0, 8.0, 6.0, 8.0, 0.0, 0.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
 		8.0, 4.0, 2.0, 4.0, 6.0, 2.0, 0.0, 4.0, 6.0, 4.0, 4.0, 2.0,
 		16.0, 6.0, 4.0, 8.0, 12.0, 4.0, 0.0, 8.0, 12.0, 8.0, 6.0, 4.0,
 		16.0, 2.0, 0.0, 0.0, 0.0, 2.0,
 		12.0, 4.0, 4.0, 0.0, 4.0, 0.0, 0.0, 2.0,
-		0.0, 4.0, 8.0, 4.0, 0.0, 0.0]
+		0.0, 4.0, 8.0, 4.0, 0.0, 0.0,
+		14.0, 10.0, 16.0]
 const BUILD_DAYS: Array[float] = [0.0, 0.0, 0.0, 20.0, 4.0, 10.0, 0.0, 0.0, 8.0, 15.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6.0,
-		6.0, 30.0, 20.0, 12.0, 40.0, 80.0, 60.0, 25.0, 30.0, 45.0, 0.0, 0.0, 25.0, 0.0, 30.0, 45.0, 50.0, 30.0, 40.0, 28.0,
+		6.0, 30.0, 20.0, 12.0, 40.0, 80.0, 60.0, 25.0, 40.0, 45.0, 0.0, 0.0, 25.0, 0.0, 30.0, 45.0, 50.0, 30.0, 40.0, 36.0,
 		20.0, 24.0, 20.0, 20.0, 20.0, 18.0, 22.0, 22.0, 22.0, 18.0, 26.0, 16.0,
 		40.0, 45.0, 40.0, 40.0, 40.0, 36.0, 45.0, 44.0, 44.0, 36.0, 50.0, 32.0,
 		30.0, 25.0, 45.0, 45.0, 50.0, 30.0,
 		90.0, 25.0, 40.0, 8.0, 15.0, 12.0, 10.0, 12.0,
-		40.0, 60.0, 120.0, 30.0, 40.0, 45.0]
+		40.0, 60.0, 120.0, 30.0, 40.0, 45.0,
+		55.0, 70.0, 110.0]
 ## From autumn on, a town keeps back this many days of winter firewood from its building.
 const RESERVE_DAYS := 20.0
 ## Repairing a damaged building takes this share of what building it did (a dwelling's, by
 ## what it's built of: REPAIR_SHARES).
 const REPAIR_SHARE := 0.5
 ## Dwellings by what they're built of (docs/humans-plan.md, Phase 10), by WorldData.Structure:
-## huts of wattle, daub and thatch; timber houses; houses of stone below and timber above; and
-## stone houses. How readily each catches fire, from a hearth, a burning neighbour or a
+## huts of wattle, daub and thatch; timber houses; houses of stone below and timber above;
+## stone houses; and the homes a town packs tighter, rows of timber or of stone, and tenements,
+## storeys of timber over stone. How readily each catches fire, from a hearth, a burning neighbour or a
 ## raider's torch (FIRE_CATCHES: thatch and wattle go up at once, stone walls hardly); how
 ## often a flood over it damages it (FLOOD_HARMS: it washes the daub from a hut's wattle and
 ## rots a timber house's sills, while stone stands); and what share of building it a repair
@@ -247,6 +314,7 @@ const REPAIR_SHARE := 0.5
 const FIRE_CATCHES := {
 	WorldData.Structure.HUT: 1.0, WorldData.Structure.HOUSE: 0.8,
 	WorldData.Structure.STONE_TIMBER_HOUSE: 0.55, WorldData.Structure.STONE_HOUSE: 0.3,
+	WorldData.Structure.ROW_HOUSES: 0.85, WorldData.Structure.STONE_ROW: 0.3, WorldData.Structure.TENEMENT: 0.55,
 	WorldData.Structure.POTTERY: 0.6, WorldData.Structure.SMITHY: 0.4, WorldData.Structure.CARPENTRY: 1.0,
 	WorldData.Structure.WEAVERY: 0.9, WorldData.Structure.DYEWORKS: 0.6, WorldData.Structure.TANNERY: 0.6,
 	WorldData.Structure.LODGE: 0.3, WorldData.Structure.BREWHOUSE: 0.7, WorldData.Structure.BAKEHOUSE: 0.6,
@@ -259,6 +327,7 @@ const FIRE_CATCHES := {
 const FLOOD_HARMS := {
 	WorldData.Structure.HUT: 1.0, WorldData.Structure.HOUSE: 0.6,
 	WorldData.Structure.STONE_TIMBER_HOUSE: 0.3, WorldData.Structure.STONE_HOUSE: 0.15,
+	WorldData.Structure.ROW_HOUSES: 0.6, WorldData.Structure.STONE_ROW: 0.15, WorldData.Structure.TENEMENT: 0.3,
 	WorldData.Structure.POTTERY: 0.5, WorldData.Structure.SMITHY: 0.2, WorldData.Structure.CARPENTRY: 0.5,
 	WorldData.Structure.WEAVERY: 0.5, WorldData.Structure.DYEWORKS: 0.6, WorldData.Structure.TANNERY: 0.6,
 	WorldData.Structure.LODGE: 0.15, WorldData.Structure.BREWHOUSE: 0.5, WorldData.Structure.BAKEHOUSE: 0.4,
@@ -271,6 +340,17 @@ const FLOOD_HARMS := {
 const REPAIR_SHARES := {
 	WorldData.Structure.HUT: 0.5, WorldData.Structure.HOUSE: 0.5,
 	WorldData.Structure.STONE_TIMBER_HOUSE: 0.4, WorldData.Structure.STONE_HOUSE: 0.3,
+	WorldData.Structure.ROW_HOUSES: 0.5, WorldData.Structure.STONE_ROW: 0.3, WorldData.Structure.TENEMENT: 0.4,
+}
+## The households (of PEOPLE_PER_TENT people) each dwelling shelters (docs/humans-plan.md,
+## "Towns that grow into cities", part 2): a hut or a timber house one; a house of two storeys,
+## of stone and timber or of stone, two, one to a floor; a row of houses sharing their walls,
+## of timber or of stone, three; and a tenement, three storeys of two, six. (A workshop
+## shelters its artisans' household, and a priests' house its priests': Towns._count_buildings.)
+const HOUSEHOLDS := {
+	WorldData.Structure.HUT: 1, WorldData.Structure.HOUSE: 1,
+	WorldData.Structure.STONE_TIMBER_HOUSE: 2, WorldData.Structure.STONE_HOUSE: 2,
+	WorldData.Structure.ROW_HOUSES: 3, WorldData.Structure.STONE_ROW: 3, WorldData.Structure.TENEMENT: 6,
 }
 const FLOOD_REPAIR := 0.6
 ## A town that knows masonry builds its houses all of stone where there's stone enough near its
@@ -494,7 +574,9 @@ const INN_ALE := 1.0
 ## people (a hearth: Towns.hearths), which burns HEARTH_WOOD logs a winter day, and COOKING
 ## of that the rest of the year, for cooking. Dwellings keep the warmth in: a hearth in a hut
 ## needs HUT_FUEL of what one in a tent does, in a house HOUSE_FUEL, in a house of stone and
-## timber STONE_TIMBER_HOUSE_FUEL, in a stone house STONE_HOUSE_FUEL (Towns.warmth). Not
+## timber STONE_TIMBER_HOUSE_FUEL, in a stone house STONE_HOUSE_FUEL, and less again behind the
+## shared walls of a row (ROW_HOUSES_FUEL, STONE_ROW_FUEL) or floors of a tenement
+## (TENEMENT_FUEL), for each household (Towns.warmth). Not
 ## every fire is wood: people burn brushwood and dung they pick up as they go about their
 ## work for BRUSH of their fuel, and a village straw from its fields too (VILLAGE_BRUSH);
 ## where trees are scarce, fewer tiles of them within reach than it has people, up to
@@ -506,6 +588,15 @@ const HUT_FUEL := 0.8
 const HOUSE_FUEL := 0.65
 const STONE_TIMBER_HOUSE_FUEL := 0.57
 const STONE_HOUSE_FUEL := 0.5
+const ROW_HOUSES_FUEL := 0.55
+const STONE_ROW_FUEL := 0.42
+const TENEMENT_FUEL := 0.45
+const DWELLING_FUEL := {
+	WorldData.Structure.HUT: HUT_FUEL, WorldData.Structure.HOUSE: HOUSE_FUEL,
+	WorldData.Structure.STONE_TIMBER_HOUSE: STONE_TIMBER_HOUSE_FUEL, WorldData.Structure.STONE_HOUSE: STONE_HOUSE_FUEL,
+	WorldData.Structure.ROW_HOUSES: ROW_HOUSES_FUEL, WorldData.Structure.STONE_ROW: STONE_ROW_FUEL,
+	WorldData.Structure.TENEMENT: TENEMENT_FUEL,
+}
 const BRUSH := 0.3
 const SCARCE_BRUSH := 0.4
 const VILLAGE_BRUSH := 0.5
@@ -568,9 +659,10 @@ const LIT_LEARNING := 1.2
 ## of FIRE_CHANCE for every FIRE_HEARTHS of them (at most FIRE_MOST), LIGHT_FIRES times as
 ## likely with all its lamps and candles burning (for some of them, that share more). The
 ## fire spreads to each dwelling beside a burning one with FIRE_SPREADS (a planned town's
-## firebreaks and wells keep it to PLANNED_SPREAD as often), and each dwelling burnt kills one
-## of its people with FIRE_DEATH. A dwelling catches, whether from a hearth or from next door,
-## by what it's built of (FIRE_CATCHES).
+## firebreaks and wells keep it to PLANNED_SPREAD as often; from a row of timber houses to
+## another, through their roofs and shared walls, ROW_SPREAD times as often), and for each
+## household of a dwelling burnt, one of its people dies with FIRE_DEATH. A dwelling catches,
+## whether from a hearth or from next door, by what it's built of (FIRE_CATCHES).
 ## The weather fans the fires: in a hard winter of strength s, the hearths are banked high, and
 ## set 1 + WINTER_FIRES * s times as many alight; in a drought of strength s, thatch and timber
 ## are tinder-dry, and catch 1 + DROUGHT_FIRE * s times as readily (at most always), and in
@@ -582,6 +674,7 @@ const FIRE_MOST := 0.25
 const LIGHT_FIRES := 1.5
 const FIRE_SPREADS := 0.25
 const PLANNED_SPREAD := 0.5
+const ROW_SPREAD := 2.0
 const FIRE_DEATH := 0.2
 const WINTER_FIRES := 0.75
 const DROUGHT_FIRE := 0.6

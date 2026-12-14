@@ -441,7 +441,15 @@ func _show_band() -> void:
 	var origin := "since the world began" if towns.founded[t] == 0 else "since " + Chronicle.when(towns.founded[t])
 	if parent >= 0 and parent < towns.culture.size() and towns.culture[parent] >= 0:
 		origin += ", when it split from " + towns.town_name[parent]
+	if towns.founded_for[t] != Towns.Founding.LAND:
+		origin += " · founded " + Towns.FOUNDING_TEXT[towns.founded_for[t]]
 	lines.append("Here " + origin)
+	var partners := towns.regular_partners(data, t, day)
+	if not partners.is_empty():
+		var names := PackedStringArray()
+		for o in partners:
+			names.append(towns.town_name[o])
+		lines.append("%s with %s" % ["A trading hub, trading" if towns.is_hub(t) else "Trades regularly", Towns._list(names)])
 	lines.append("%d grown, %d children, %d elders%s" % [grown, children, elders,
 			" · eldest: %s, %d" % [people.names[eldest], (day - people.born[eldest]) / WorldData.DAYS_PER_YEAR]
 			if eldest >= 0 else ""])

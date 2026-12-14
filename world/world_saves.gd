@@ -66,12 +66,18 @@ const EXTENSION := "save"
 ## and their houses keep the names they had, as "the house of Tamo", for good (Names). Towns in
 ## worlds saved before version 27 know none of the techs from Knowledge.WORD on (the Medieval
 ## mills and guilds), and what they were mending is told of as new once it's done. Their houses
-## (and those of the first version 27 saves) have no tombs, and no town owes one.
+## (and those of the first version 27 saves) have no tombs, and no town owes one. Version 28
+## added the homes a town packs tighter (WorldData.Structure ROW_HOUSES on), which older
+## versions can't draw; worlds saved before it load as they were, but their houses of stone
+## shelter two households as they load (Humans.HOUSEHOLDS). Version 29 added what each town was
+## founded for and its trading hubs (Towns.founded_for and hub): the towns of older worlds were
+## founded for their land, and their hubs are told of as they're next weighed, in each town's
+## first month of the year.
 ##
 ## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
 ## per trade, so a save from before some were added holds fewer: they're spread out to the
 ## current count as it loads (see _per_town).
-const FORMAT_VERSION := 27
+const FORMAT_VERSION := 29
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -171,6 +177,8 @@ const TOWN_LAYERS_22 := {"gold": TYPE_PACKED_FLOAT32_ARRAY, "silver": TYPE_PACKE
 		"found": TYPE_PACKED_BYTE_ARRAY}
 ## What each town knows and has forgotten of the techs from Knowledge.WORD on (version 27).
 const TOWN_LAYERS_27 := {"known_more": TYPE_PACKED_INT64_ARRAY, "forgotten_more": TYPE_PACKED_INT64_ARRAY}
+## What each town was founded for, and whether it's a trading hub (version 29).
+const TOWN_LAYERS_29 := {"founded_for": TYPE_PACKED_BYTE_ARRAY, "hub": TYPE_PACKED_BYTE_ARRAY}
 ## The sites' layer added in version 27: which mend what stood there.
 const SITE_LAYERS_27 := {"site_repair": TYPE_PACKED_BYTE_ARRAY}
 ## Rulers' tombs, also version 27 (but the first version 27 saves have none): the house each
@@ -537,6 +545,9 @@ static func load_world(id: String) -> WorldData:
 			world.towns.set(layer, society.towns[layer])
 		for layer: String in SITE_LAYERS_27:
 			world.towns.set(layer, society.sites[layer])
+	if version >= 29:
+		for layer: String in TOWN_LAYERS_29:
+			world.towns.set(layer, society.towns[layer])
 	world.cultures.seeds = society.cultures
 	if version >= 23:
 		world.cultures.drift = society.ways.drift
@@ -588,7 +599,8 @@ static func _society(world: WorldData) -> Dictionary:
 	for layer: String in TOWN_LAYERS.keys() + TOWN_LAYERS_8.keys() + TOWN_LAYERS_9.keys() + TOWN_LAYERS_10.keys() \
 			+ TOWN_LAYERS_12.keys() + TOWN_LAYERS_13.keys() + TOWN_LAYERS_14.keys() + TOWN_LAYERS_15.keys() \
 			+ TOWN_LAYERS_16.keys() + TOWN_LAYERS_17.keys() + TOWN_LAYERS_18.keys() + ARMS_LAYERS \
-			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys() + TOWN_LAYERS_22.keys() + TOWN_LAYERS_27.keys():
+			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys() + TOWN_LAYERS_22.keys() + TOWN_LAYERS_27.keys() \
+			+ TOWN_LAYERS_29.keys():
 		society.towns[layer] = world.towns.get(layer)
 	society.towns["metals"] = world.towns.metals
 	society.towns["metal_items"] = world.towns.metal_items
@@ -833,6 +845,13 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 				return false
 		if society.has("house_tomb") and not _valid_tombs(society, town_slots, tiles):
 			return false
+	if version >= 29:
+		for layer: String in TOWN_LAYERS_29:
+			if not _is_array(towns.get(layer), TOWN_LAYERS_29[layer], town_slots):
+				return false
+		for t in town_slots:
+			if towns.founded_for[t] >= Towns.Founding.size() or towns.hub[t] > 1:
+				return false
 	for t in town_slots:
 		if towns.culture[t] >= peoples or towns.culture[t] < -1 \
 				or (towns.culture[t] >= 0 and (towns.home[t] < 0 or towns.home[t] >= tiles)):

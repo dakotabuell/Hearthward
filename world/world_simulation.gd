@@ -97,6 +97,7 @@ const RUIN_LASTS := {
 	WorldData.Structure.STONE_HOUSE: 2.5, WorldData.Structure.STONE_TEMPLE: 2.5, WorldData.Structure.KEEP: 3.0,
 	WorldData.Structure.GREAT_TEMPLE: 3.0, WorldData.Structure.TEMPLE_TOWER: 3.0, WorldData.Structure.PRIESTS_HOUSE: 1.5,
 	WorldData.Structure.TOMB: 5.0, WorldData.Structure.ROYAL_TOMB: 8.0, WorldData.Structure.FOUNTAIN: 2.5,
+	WorldData.Structure.ROW_HOUSES: 0.8, WorldData.Structure.STONE_ROW: 2.5, WorldData.Structure.TENEMENT: 2.0,
 }
 ## Leaf litter and roots: soil under trees makes up FOREST_SOIL of the gap each year to
 ## FOREST_RICHNESS above its natural fertility (as far as 1), and under meadows MEADOW_SOIL

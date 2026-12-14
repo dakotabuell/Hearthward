@@ -83,6 +83,16 @@ const RULES: Array[float] = [
 ##   trades (an artisans' workshop: Artisans).
 ## - TAKE_UP_POTTERY to TAKE_UP_SMOKING: which trade a town takes up next (Artisans.weigh),
 ##   one for each Artisans.Trade, in its order.
+## - BUILD_DENSE: packing a town's homes tighter, in rows and tenements (TownPlans.dense_home),
+##   against new homes apart (BUILD_SHELTER): built new while there's room; and once there's
+##   none, in place of its homes, rather than building out over its fields, by a town that
+##   weighs it no less (TownPlans.leans_dense; one that can build out no further packs in
+##   anyway). Rulers who order their towns, those who live by the market and those who keep
+##   close pack in; the warlike keep within their walls; the open spread out.
+## - SETTLE_TRADE: how much a party that splits away weighs the ease of trading where it makes
+##   its new home (Towns._site_worth), against its food and what the land offers. The
+##   mercantile and the open settle among neighbours and on the roads; the close-knit keep to
+##   their land.
 enum Choice {
 	RAID, DEMAND, CAMPAIGN, WAR, ODDS, COVETS, KIN_WAR, RICHES, GRUDGE, PEACE, SUBMIT, SUBMIT_LIKING, REBEL, CLAIM,
 	SHARE, TRADE, HOLD, PULL, STRANGERS,
@@ -90,6 +100,7 @@ enum Choice {
 	BUILD_INDUSTRY, BUILD_PRESTIGE, BUILD_WORKSHOP,
 	TAKE_UP_POTTERY, TAKE_UP_SMITHING, TAKE_UP_CARPENTRY, TAKE_UP_WEAVING, TAKE_UP_DYEING, TAKE_UP_TANNING,
 	TAKE_UP_MASONRY, TAKE_UP_BREWING, TAKE_UP_BAKING, TAKE_UP_CANDLES, TAKE_UP_GOLDSMITHING, TAKE_UP_SMOKING,
+	BUILD_DENSE, SETTLE_TRADE,
 }
 ## How each choice weighs each leaning, a row for each Choice in Lean's order (warlike,
 ## mercantile, devout, open, close-knit, hierarchical).
@@ -135,6 +146,8 @@ const WEIGHTS: Array[float] = [
 	0.0, 0.0, 0.6, 0.0, 0.0, 0.0,  # TAKE_UP_CANDLES: candles for the temple
 	0.0, 0.4, 0.0, 0.0, 0.0, 0.8,  # TAKE_UP_GOLDSMITHING: the hierarchical adorn their rulers
 	0.0, -0.3, 0.0, -0.3, 0.3, 0.0,  # TAKE_UP_SMOKING: the self-sufficient put food by
+	0.2, 0.4, 0.0, -0.4, 0.3, 0.5,  # BUILD_DENSE: the ordered, the mercantile and the close-knit pack in
+	0.0, 1.0, 0.0, 0.4, -0.3, 0.0,  # SETTLE_TRADE: the mercantile and open settle where trade is easy
 ]
 
 # --- A people's ways ---------------------------------------------------------------------------

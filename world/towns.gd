@@ -47,6 +47,9 @@ const BUILDING_NAMES := {
 	WorldData.Structure.HOUSE: ["house", "houses"],
 	WorldData.Structure.STONE_TIMBER_HOUSE: ["stone-and-timber house", "stone-and-timber houses"],
 	WorldData.Structure.STONE_HOUSE: ["stone house", "stone houses"],
+	WorldData.Structure.ROW_HOUSES: ["row of houses", "rows of houses"],
+	WorldData.Structure.STONE_ROW: ["row of stone houses", "rows of stone houses"],
+	WorldData.Structure.TENEMENT: ["tenement", "tenements"],
 	WorldData.Structure.STONE_TEMPLE: ["stone temple", "stone temples"],
 	WorldData.Structure.PALISADE: ["palisade", "palisades"],
 	WorldData.Structure.STONE_WALLS: ["ring of stone walls", "rings of stone walls"],
@@ -100,6 +103,9 @@ const DAMAGED := {
 	WorldData.Structure.HOUSE: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.STONE_TIMBER_HOUSE: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.STONE_HOUSE: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.ROW_HOUSES: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.STONE_ROW: WorldData.Structure.DAMAGED_HUT,
+	WorldData.Structure.TENEMENT: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.POTTERY: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.SMITHY: WorldData.Structure.DAMAGED_HUT,
 	WorldData.Structure.CARPENTRY: WorldData.Structure.DAMAGED_HUT,
@@ -181,9 +187,13 @@ const CENTRAL_BUILDINGS: Array[int] = [WorldData.Structure.SHRINE, WorldData.Str
 ## temple.
 const TEMPLES: Array[int] = [WorldData.Structure.TEMPLE, WorldData.Structure.STONE_TEMPLE,
 		WorldData.Structure.GREAT_TEMPLE]
-## The dwellings, oldest first: each shelters as many people.
+## The dwellings, oldest first (and sheltering as many households as those before them, or
+## more: Humans.HOUSEHOLDS): huts, timber houses, houses of stone and timber, stone houses, and
+## the homes a town packs tighter (TownPlans.dense_home), rows of timber and of stone, and
+## tenements. A town rebuilds an older one as a newer in place (_outdated).
 const DWELLINGS: Array[int] = [WorldData.Structure.HUT, WorldData.Structure.HOUSE,
-		WorldData.Structure.STONE_TIMBER_HOUSE, WorldData.Structure.STONE_HOUSE]
+		WorldData.Structure.STONE_TIMBER_HOUSE, WorldData.Structure.STONE_HOUSE, WorldData.Structure.ROW_HOUSES,
+		WorldData.Structure.STONE_ROW, WorldData.Structure.TENEMENT]
 ## How much each kind of building matters to a town weighing what to build next
 ## (choose_building), before how short of it the town is (from 0 to 1) and its leanings
 ## (Leanings.Choice, BUILD_*): a dwelling as many of its people as are still in tents (at
@@ -234,6 +244,13 @@ const FOUND_GOLD := 1
 const FOUND_SILVER := 2
 ## What the chronicle says a town began to do with the first of each Species.Kind it kept.
 const KEEPING_TEXT: Array[String] = ["", "", "keep hens", "herd cattle", "keep horses", ""]
+## What a town's founders settled where they did for (_site_worth): the land's food, the best of
+## what it offers a village, the ease of trading, or an oasis. Saves store these as numbers:
+## only ever add new ones at the end.
+enum Founding { LAND, TIMBER, STONE, CLAY, SOIL, TRADE, OASIS }
+## How the chronicle and the town panel say it, after "settled there".
+const FOUNDING_TEXT: Array[String] = ["", "for its timber", "for its stone", "for its clay", "for its rich soil",
+		"where trade was easy", "at an oasis"]
 
 # One value per town slot. An empty slot has culture -1.
 var town_name := PackedStringArray()
@@ -241,6 +258,10 @@ var culture := PackedInt32Array()
 var home := PackedInt32Array()  # The tile of the camp's fire.
 var founded := PackedInt32Array()
 var parent := PackedInt32Array()  # The town it split from, or -1.
+## What each town's founders settled where they did for (a Founding: Humans.FOUNDING_SITES), and
+## whether it's a trading hub (1) or not (0: Humans.HUB_PARTNERS).
+var founded_for := PackedByteArray()
+var hub := PackedByteArray()
 var food := PackedFloat32Array()  # Days of food in store.
 var wood := PackedFloat32Array()  # Logs of wood, for fires and building.
 var stone := PackedFloat32Array()
@@ -362,9 +383,10 @@ var _fields: Array[PackedInt32Array] = []
 var _field_sites: Array[PackedInt32Array] = []
 ## The water within Humans.BOAT_FISH_RANGE of each town's camp, for its fishers in canoes.
 var _waters: Array[PackedInt32Array] = []
-## Each town's shelters (its dwellings, and its workshops, where its artisans live), storage
-## pits and wells, and its pen (a tile, or -1), counted each month and when one is built, and
-## the building it means to put up next once it has the materials (a WorldData.Structure).
+## Each town's shelters (the households its dwellings shelter, Humans.HOUSEHOLDS, and its
+## workshops' and priests' house's, where its artisans and priests live), storage pits and
+## wells, and its pen (a tile, or -1), counted each month and when one is built, and the
+## building it means to put up next once it has the materials (a WorldData.Structure).
 var _huts := PackedInt32Array()
 var _pits := PackedInt32Array()
 var _wells := PackedInt32Array()
@@ -469,6 +491,8 @@ var _shop_day := PackedInt32Array()
 var _shop_today := PackedInt32Array()
 ## Places someone has been sent to (tile: the day they're free again).
 var _claims := {}
+## What the party leaving a town chose the place _find_site last found it for (a Founding).
+var _founding_why: int = Founding.LAND
 ## The native core (see Native), which looks for food for those asking for work (see
 ## _look_for_food), or null where it isn't built.
 var _core: Object
@@ -514,6 +538,13 @@ func prepare(world: WorldData) -> void:
 	if tomb_owed.size() != n:
 		tomb_owed.resize(n)  # Saves from before tombs owe none.
 		tomb_owed.fill(-1)
+	if founded_for.size() != n:
+		# Saves from before trading hubs: towns founded for their land, and no hubs until
+		# they're next weighed (_weigh_hub).
+		founded_for.resize(n)
+		founded_for.fill(Founding.LAND)
+		hub.resize(n)
+		hub.fill(0)
 	if disease.size() != n:
 		# Saves from before sickness: none going round.
 		disease.resize(n)
@@ -897,6 +928,12 @@ func knows(t: int, tech: Knowledge.Tech) -> bool:
 	return known_more[t] & (1 << (tech - Knowledge.WORD)) != 0
 
 
+## Whether town `t`'s people know enough to settle down: to build huts, and to keep food
+## through the lean months (drying it, or storing it).
+func can_settle(t: int) -> bool:
+	return knows(t, Knowledge.Tech.HUTS) and (knows(t, Knowledge.Tech.DRYING) or knows(t, Knowledge.Tech.STORAGE))
+
+
 ## The share of a town's food that spoils each day: less once it dries and smokes food,
 ## less again for as many of its people as its storage pits hold, and less again for the
 ## share of its food its pots hold.
@@ -1114,8 +1151,9 @@ static func catches(world: WorldData, i: int) -> float:
 
 ## A fire in a town's dwelling at `first`, spreading to each dwelling or workshop beside a
 ## burning one with Humans.FIRE_SPREADS (as readily as each catches, and less in a planned
-## town, and less again under roofs of tile: Industry.TILED_SPREAD). Each burnt is left
-## damaged, and may take one of its people with it (Humans.FIRE_DEATH). The chronicle tells of
+## town, and less again under roofs of tile: Industry.TILED_SPREAD; more from one row of timber
+## houses to the next, Humans.ROW_SPREAD). Each burnt is left damaged, and for each household
+## it sheltered may take one of its people with it (Humans.FIRE_DEATH). The chronicle tells of
 ## it, on a `winter` night or a dry summer's day.
 func _burn(world: WorldData, t: int, first: int, day: int, winter := true) -> void:
 	var spread := Humans.FIRE_SPREADS * (Humans.PLANNED_SPREAD if knows(t, Knowledge.Tech.TOWN_PLANNING) else 1.0) \
@@ -1137,14 +1175,20 @@ func _burn(world: WorldData, t: int, first: int, day: int, winter := true) -> vo
 			burnt += 1
 		else:
 			workshops.append(BuildingStyles._a(BUILDING_NAMES[built][0]))
-		if _roll(world, tile, day, 73) < Humans.FIRE_DEATH:
-			var members := world.people.members(t)
-			if not members.is_empty():
-				world.people.remove(world, members[int(_roll(world, tile, day, 74) * members.size()) % members.size()],
-						People.Death.FIRE)
-				dead += 1
+		var households: int = Humans.HOUSEHOLDS.get(built, 1)  # (A workshop's, one.)
+		for household in households:
+			var salt := 73 if household == 0 else 90 + 2 * household
+			if _roll(world, tile, day, salt) < Humans.FIRE_DEATH:
+				var members := world.people.members(t)
+				if not members.is_empty():
+					world.people.remove(world, members[int(_roll(world, tile, day, salt + 1) * members.size())
+							% members.size()], People.Death.FIRE)
+					dead += 1
 		for next in world.neighbours(tile):
-			if Humans.FIRE_CATCHES.has(world.structure[next]) and _roll(world, next, day, 75) < spread * catches(world, next):
+			var along := Humans.ROW_SPREAD if built == WorldData.Structure.ROW_HOUSES \
+					and world.structure[next] == WorldData.Structure.ROW_HOUSES else 1.0
+			if Humans.FIRE_CATCHES.has(world.structure[next]) \
+					and _roll(world, next, day, 75) < spread * along * catches(world, next):
 				burning.append(next)
 	_count_buildings(world, t)
 	var burned := PackedStringArray()
@@ -1308,8 +1352,15 @@ func _open_water_beside(world: WorldData, i: int, nth := 0) -> int:
 
 
 static func _is_dwelling(built: int) -> bool:
-	return built == WorldData.Structure.HUT or built == WorldData.Structure.HOUSE \
-			or built == WorldData.Structure.STONE_TIMBER_HOUSE or built == WorldData.Structure.STONE_HOUSE
+	return DWELLINGS.has(built)
+
+
+## Whether `built` is a home of its own (a hut or a house, of timber or stone): a dwelling, but
+## not a row of homes or a tenement (TownPlans.dense_home), whose households all lose their home
+## if it's taken for something else.
+static func single_home(built: int) -> bool:
+	var age := DWELLINGS.find(built)
+	return age >= 0 and age < DWELLINGS.find(WorldData.Structure.ROW_HOUSES)
 
 
 ## Whether a town has run out of fuel: no firewood, and no charcoal either.
@@ -2853,6 +2904,7 @@ func _monthly(world: WorldData, t: int, day: int, animals: Variant = null) -> vo
 	_learn_from_neighbours(world, t, day)
 	if world.month() == 0:
 		_forget(world, t, day)
+		_weigh_hub(world, t, day)
 	Diplomacy.monthly(world, t, day)
 	if culture[t] < 0:
 		return  # Taken in by another town.
@@ -2885,8 +2937,7 @@ func _monthly(world: WorldData, t: int, day: int, animals: Variant = null) -> vo
 		TownPlans.grow(world, t, day)
 		_plan_building(world, t, day)
 		Roads.monthly(world, t, day)
-	elif knows(t, Knowledge.Tech.HUTS) and (knows(t, Knowledge.Tech.DRYING) or knows(t, Knowledge.Tech.STORAGE)) \
-			and size[t] >= Humans.BAND_MIN and _food_around(world, home[t], day) >= Humans.SETTLE_FOOD * size[t] \
+	elif can_settle(t) and size[t] >= Humans.BAND_MIN and _food_around(world, home[t], day) >= Humans.SETTLE_FOOD * size[t] \
 			and _wood_around(world, t) >= Humans.SETTLE_WOOD * size[t]:
 		settled[t] = 1
 		world.chronicle.add(day, Chronicle.Kind.SETTLED, "%s of the %s settled down %s, and began to build huts." % [
@@ -2922,7 +2973,7 @@ func _meet_neighbours(world: WorldData, t: int, day: int) -> void:
 		if world.relations.meet(t, o, day) and culture[o] != culture[t]:
 			world.chronicle.add(day, Chronicle.Kind.CONTACT, "%s of the %s met %s of the %s." % [town_name[t],
 					world.cultures.people_name(culture[t]), town_name[o], world.cultures.people_name(culture[o])], t)
-		if distance <= 2 * Humans.FORAGE_RANGE + 2:
+		if distance <= Humans.RIVAL_RANGE:
 			world.relations.adjust(t, o, Relations.Reason.RIVALS, Relations.RIVALRY, Relations.MOST_RIVALRY, 0.0, day)
 
 
@@ -2948,6 +2999,7 @@ func _consider_moving(world: WorldData, t: int, day: int) -> void:
 	if thirsty or there > here * Humans.MOVE_GAIN or (hungry and there > here * 1.1):
 		if settled[t]:
 			settled[t] = 0
+			hub[t] = 0
 			world.chronicle.add(day, Chronicle.Kind.MOVED, "Starving, %s of the %s left their homestead." % [
 					town_name[t], world.cultures.people_name(culture[t])], t)
 		var regions := world.ensure_regions()
@@ -3041,17 +3093,23 @@ func _ask_kin(world: WorldData, t: int, day: int, allies := false) -> void:
 
 
 ## A band too big for its land splits: about SPLIT_SHARE of it leaves, men and women among
-## them, to make camp between SPLIT_DISTANCE tiles away under a new name. A hungry band
-## splits in a quarrel (as does one that falls out over who should lead, `quarrel`), which
-## the two remember, and which may break their faith in two. The new band takes the old one's
-## knowledge and faith. People away on a party stay with the band.
+## them, to make camp between SPLIT_DISTANCE tiles away under a new name, where they find
+## enough food, and the most of what a village needs and the ease of trading their ways look
+## for (_site_worth). A hungry band splits in a quarrel (as does one that falls out over who
+## should lead, `quarrel`), which the two remember, and which may break their faith in two.
+## The new band takes the old one's knowledge and faith. People away on a party stay with the
+## band.
 func _split(world: WorldData, t: int, day: int, quarrel := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([world.world_seed, "split", t, day])
+	# A party that could settle down chooses its ground; foragers follow the food.
+	var party := maxi(roundi(size[t] * Humans.SPLIT_SHARE), 4)
 	var site := _find_site(world, rng, home[t], Humans.SPLIT_DISTANCE[0], Humans.SPLIT_DISTANCE[1], _camps(-1),
-			Humans.CAMP_SPACING, day, _water_reach(t), best_boat(t) != Items.NONE)
+			Humans.CAMP_SPACING, day, _water_reach(t), best_boat(t) != Items.NONE,
+			t if can_settle(t) and party >= Humans.BAND_MIN else -1, party)
 	if site < 0:
 		return
+	var why := _founding_why
 	var regions := world.ensure_regions()
 	var crossing := regions[site] != regions[home[t]]
 	var people := world.people
@@ -3077,6 +3135,7 @@ func _split(world: WorldData, t: int, day: int, quarrel := false) -> void:
 	var share := leaving.size() / float(size[t])
 	quarrel = quarrel or ration[t] < 0.85 or food[t] < 5.0 * size[t]
 	var new := _new_town(world, culture[t], site, day, t, rng.randi())
+	founded_for[new] = why
 	known[new] = known[t]  # They take what they know with them, what they've forgotten,
 	known_more[new] = known_more[t]
 	forgotten[new] = forgotten[t]
@@ -3137,9 +3196,13 @@ func _split(world: WorldData, t: int, day: int, quarrel := false) -> void:
 		Leanings.feel(world, t, Leanings.Felt.QUARREL)
 	_pitch_camp(world, t)
 	_pitch_camp(world, new)
+	var place := "across the water" if crossing else describe_place(world, site)
+	if why == Founding.OASIS:
+		place = FOUNDING_TEXT[why] + (" across the water" if crossing else "")
+	elif why != Founding.LAND:
+		place += ", " + FOUNDING_TEXT[why]
 	world.chronicle.add(day, Chronicle.Kind.SPLIT, "%s%d of %s left to make camp %s, and called themselves %s." % [
-			"Quarrelling over food, " if quarrel else "", leaving.size(), town_name[t],
-			"across the water" if crossing else describe_place(world, site), town_name[new]], new)
+			"Quarrelling over food, " if quarrel else "", leaving.size(), town_name[t], place, town_name[new]], new)
 
 
 ## A dwindled band joins the nearest band of its own people within 50 tiles, if there is one.
@@ -3468,21 +3531,29 @@ func choose_building(world: WorldData, t: int) -> Vector2i:
 
 ## The buildings town `t` wants (minus its new kind for an old dwelling, temple or workshop to
 ## rebuild), appended to `kinds`, with what each scores (see choose_building) in `scores`,
-## listed in the order ties go: its dwellings, walls, inns, barns, mills (a watermill, then a
-## windmill or a horse mill, as Industry.prefers_horse_mill has it), docks and ships, sacred
-## buildings and its temple's modules (Modules.wanted), its ruling house's tomb (Tombs.wanted:
-## one it owes, or rebuilt as a royal tomb), what it puts up in its square (Decorations.wanted),
-## a workshop, its manufacturing
-## (Industry.wanted: a brickworks, an oil press, its trades' mills and a works), storage pits,
-## a drying rack, a pen, a smelter, rebuilding (its temple in stone, and in a town of
-## Humans.GREAT_TEMPLE_SIZE as a great temple), and a village's ditches.
+## listed in the order ties go: its dwellings (and, as it packs them tighter, the homes it packs
+## them in: TownPlans.dense_home, new, and in place of its homes as its ways lean,
+## TownPlans.leans_dense), walls, inns, barns, mills (a watermill, then a windmill or a horse
+## mill, as Industry.prefers_horse_mill has it), docks and ships, sacred buildings and its
+## temple's modules (Modules.wanted), its ruling house's tomb (Tombs.wanted: one it owes, or
+## rebuilt as a royal tomb), what it puts up in its square (Decorations.wanted), a workshop,
+## its manufacturing (Industry.wanted: a brickworks, an oil press, its trades' mills and a
+## works), storage pits, a drying rack, a pen, a smelter, rebuilding (its temple in stone, and
+## in a town of Humans.GREAT_TEMPLE_SIZE as a great temple), and a village's ditches.
 func wanted_buildings(world: WorldData, t: int, kinds: Array[int], scores: Array[float]) -> void:
 	var lean := Leanings.vector(world, t)
 	var needed := _shelters_needed(t)
 	var dwelling := _dwelling(t)
 	if knows(t, Knowledge.Tech.HUTS) and _huts[t] < needed:
-		_want(kinds, scores, lean, dwelling, PRIORITY_SHELTER * maxf((needed - _huts[t]) / float(needed), SHELTER_LEAST),
-				Leanings.Choice.BUILD_SHELTER)
+		var shelter := PRIORITY_SHELTER * maxf((needed - _huts[t]) / float(needed), SHELTER_LEAST)
+		_want(kinds, scores, lean, dwelling, shelter, Leanings.Choice.BUILD_SHELTER)
+		var dense := TownPlans.dense_home(self, t)
+		if dense != WorldData.Structure.NONE:
+			# Homes packed tighter (TownPlans): new, on open ground; or in place of a home, by a
+			# town that would rather pack in than build out, or can build out no further.
+			_want(kinds, scores, lean, dense, shelter, Leanings.Choice.BUILD_DENSE)
+			if TownPlans.leans_dense(lean) or not TownPlans.can_grow(self, t):
+				_want(kinds, scores, lean, -dense, shelter, Leanings.Choice.BUILD_DENSE)
 	var walls := _walls_wanted(world, t)
 	if walls != WorldData.Structure.NONE:
 		_want(kinds, scores, lean, walls, PRIORITY_WALLS * (1.0 if at_war[t] else WALLS_CALM),
@@ -3633,10 +3704,13 @@ static func repair_share(world: WorldData, i: int, kind: int) -> float:
 
 ## A building of the town's that's older than `kind` (an older dwelling, for a newer one; its
 ## temple as it was, for one grown bigger (TEMPLES); its trade's workshop, for a works), to
-## rebuild as one; nearest the fire first. -1 if none.
+## rebuild as one; nearest the fire first. For a home it packs tighter (a row or a tenement), a
+## home sheltering fewer households (TownPlans.to_pack). -1 if none.
 func _outdated(world: WorldData, t: int, kind: int) -> int:
 	if kind == WorldData.Structure.ROYAL_TOMB:
 		return Tombs.outdated(world, t)
+	if DWELLINGS.find(kind) >= DWELLINGS.find(WorldData.Structure.ROW_HOUSES):
+		return TownPlans.to_pack(world, t, kind)
 	if Artisans.is_works(kind):
 		var shop := workshop(t, Artisans.trade_of(kind))
 		return shop if shop >= 0 and not Artisans.is_works(world.structure[shop]) else -1
@@ -3745,14 +3819,14 @@ func _building_spot(world: WorldData, t: int, kind: int) -> int:
 	# A solid building is never put on its lanes (lanes_of), the way through the camp.
 	var lanes := lanes_of(world, t) if WorldData.SOLID[kind] == 1 else PackedInt32Array()
 	if kind == WorldData.Structure.KEEP:
-		# By the fire, in place of a tent or else a hut if it must.
+		# By the fire, in place of a tent or else a home of its own (single_home) if it must.
 		var hut := -1
 		for i in _tiles_within(world, at, radius[t]):
 			if i == at or lanes.has(i):
 				continue
 			if _open(world, i):
 				return i
-			if hut < 0 and DWELLINGS.has(world.structure[i]):
+			if hut < 0 and single_home(world.structure[i]):
 				hut = i
 		return hut
 	if kind == WorldData.Structure.STONES:
@@ -3835,8 +3909,8 @@ func _clear_lanes(world: WorldData, t: int) -> void:
 ## Where an inn (or a workshop) goes: on open ground beside a street or road, as far out from
 ## the fire as it can within the rings the town builds in, where travellers come in; or else
 ## anywhere open between the square and the edge, or in place of what the town can move out
-## to its yards (TownPlans.movable); or, in a town with no room left, in place of a dwelling
-## beside a street.
+## to its yards (TownPlans.movable); or, in a town with no room left, in place of a home of
+## its own (single_home) beside a street.
 func _roadside(world: WorldData, t: int, lanes := PackedInt32Array()) -> int:
 	var at := home[t]
 	var tiles := _tiles_within(world, at, radius[t])
@@ -3855,7 +3929,7 @@ func _roadside(world: WorldData, t: int, lanes := PackedInt32Array()) -> int:
 		return open
 	for ring in range(radius[t], 1, -1):
 		for i in tiles:
-			if PathFinder.distance(world, at, i) != ring or not DWELLINGS.has(world.structure[i]) or lanes.has(i):
+			if PathFinder.distance(world, at, i) != ring or not single_home(world.structure[i]) or lanes.has(i):
 				continue
 			for next in _around(world, i):
 				if world.roads[next] & Roads.KIND:
@@ -3863,14 +3937,15 @@ func _roadside(world: WorldData, t: int, lanes := PackedInt32Array()) -> int:
 	return -1
 
 
-## The dwelling of town `t` whose household takes up a trade at home when the town has no
-## room left and none by a street: the furthest out from its fire (off its lanes), or -1.
+## The home of town `t` (one of its own: single_home) whose household takes up a trade there
+## when the town has no room left and none by a street: the furthest out from its fire (off its
+## lanes), or -1.
 func _outer_dwelling(world: WorldData, t: int, lanes: PackedInt32Array) -> int:
 	var at := home[t]
 	var tiles := _tiles_within(world, at, radius[t])
 	for ring in range(radius[t], 0, -1):
 		for i in tiles:
-			if PathFinder.distance(world, at, i) == ring and DWELLINGS.has(world.structure[i]) and not lanes.has(i):
+			if PathFinder.distance(world, at, i) == ring and single_home(world.structure[i]) and not lanes.has(i):
 				return i
 	return -1
 
@@ -3918,11 +3993,13 @@ func woods_text(t: int) -> String:
 
 
 ## How many inns a town wants: none before it knows inns and is a village of Humans.INN_SIZE
-## people, then one, and another for every Humans.INN_SERVES people more.
+## people (a trading hub of HUB_INN_SIZE), then one, and another for every Humans.INN_SERVES
+## people more.
 func inns_wanted(t: int) -> int:
-	if not knows(t, Knowledge.Tech.INNS) or settled[t] < 2 or size[t] < Humans.INN_SIZE:
+	var least := Humans.HUB_INN_SIZE if is_hub(t) else Humans.INN_SIZE  # Travellers to lodge.
+	if not knows(t, Knowledge.Tech.INNS) or settled[t] < 2 or size[t] < least:
 		return 0
-	return 1 + floori((size[t] - Humans.INN_SIZE) / Humans.INN_SERVES)
+	return 1 + floori((size[t] - least) / Humans.INN_SERVES)
 
 
 ## How many inns a town has.
@@ -4189,19 +4266,13 @@ func _count_buildings(world: WorldData, t: int) -> void:
 				if _smelters[t] < 0:
 					_smelters[t] = i
 	for i in _tiles_within(world, home[t], radius[t]):
-		match world.structure[i]:
-			WorldData.Structure.HUT:
-				_huts[t] += 1
-				_dwelling_fuel[t] += Humans.HUT_FUEL
-			WorldData.Structure.HOUSE:
-				_huts[t] += 1
-				_dwelling_fuel[t] += Humans.HOUSE_FUEL
-			WorldData.Structure.STONE_TIMBER_HOUSE:
-				_huts[t] += 1
-				_dwelling_fuel[t] += Humans.STONE_TIMBER_HOUSE_FUEL
-			WorldData.Structure.STONE_HOUSE:
-				_huts[t] += 1
-				_dwelling_fuel[t] += Humans.STONE_HOUSE_FUEL
+		var built := world.structure[i]
+		if Humans.HOUSEHOLDS.has(built):  # A dwelling, sheltering its households.
+			var households: int = Humans.HOUSEHOLDS[built]
+			_huts[t] += households
+			_dwelling_fuel[t] += households * float(Humans.DWELLING_FUEL[built])
+			continue
+		match built:
 			WorldData.Structure.KEEP:
 				_keep[t] = 1
 			WorldData.Structure.SHRINE:
@@ -4362,14 +4433,23 @@ func _strike_camp(world: WorldData, t: int) -> void:
 
 ## A good place for a camp near `near` (between `closest` and `furthest` tiles from it), or
 ## anywhere when `near` is -1, at least `spacing` tiles from `camps`. Of the first few good
-## places found it picks the one with the most food around. Without `boats`, it must be on
-## the same stretch of land as `near`. -1 if there's none.
+## places found it picks the one with the most food around; or, for a party of `party` people
+## leaving town `founding` to make a home of their own, of the first Humans.FOUNDING_SITES the
+## one worth most to them (_site_worth), and what they chose it for goes in _founding_why
+## (Founding.LAND for any other camp). Without `boats`, it must be on the same stretch of land as `near`. -1 if there's none.
 func _find_site(world: WorldData, rng: RandomNumberGenerator, near: int, closest: int, furthest: int,
-		camps: PackedInt32Array, spacing: int, day: int, water := Humans.WATER_RANGE, boats := false) -> int:
+		camps: PackedInt32Array, spacing: int, day: int, water := Humans.WATER_RANGE, boats := false,
+		founding := -1, party := 0) -> int:
 	var regions := world.ensure_regions()
 	var best := -1
-	var best_food := -1.0
+	var best_worth := -1.0
 	var found := 0
+	var sites := 6
+	var friends := PackedInt32Array()
+	_founding_why = Founding.LAND
+	if founding >= 0:
+		sites = Humans.FOUNDING_SITES
+		friends = _trading_homes(world, founding, day)
 	var origin := HexGrid.center(world.cell_of(near)) if near >= 0 else Vector2.ZERO
 	for attempt in 300:
 		var spot: int
@@ -4385,14 +4465,188 @@ func _find_site(world: WorldData, rng: RandomNumberGenerator, near: int, closest
 			continue
 		if near >= 0 and not boats and regions[spot] != regions[near]:
 			continue  # Across the water, and no boats to get there.
-		var around := _food_around(world, spot, day)
-		if around > best_food:
-			best_food = around
-			best = spot
+		if founding >= 0:
+			var worth := _site_worth(world, founding, spot, day, party, friends)
+			if worth[0] > best_worth:
+				best_worth = worth[0]
+				best = spot
+				_founding_why = int(worth[1])
+		else:
+			var around := _food_around(world, spot, day)
+			if around > best_worth:
+				best_worth = around
+				best = spot
 		found += 1
-		if found >= 6:
+		if found >= sites:
 			break
 	return best
+
+
+## What a place is worth to a party of `party` people leaving town `t` to make a home there
+## (Humans.FOUNDING_SITES): its food first, and only with food enough what its land offers and
+## the ease of trading there, with `friends` the camps of the towns they could trade with
+## (_trading_homes). Returns [its worth, the Founding they'd settle there for, its food (a
+## share of what the party needs), what its land offers (the sum of the four shares at the
+## end), the ease of trading there (as their ways weigh it), whether it's an oasis (1) or not
+## (0), and its shares of timber, stone, clay and soil]. What it's chosen for is the best of
+## timber, stone, clay, soil and trade, if one is at least Humans.FOUNDING_STANDS_OUT.
+@warning_ignore("integer_division")
+func _site_worth(world: WorldData, t: int, at: int, day: int, party: int, friends: PackedInt32Array) -> PackedFloat64Array:
+	var food_share := minf(_food_around(world, at, day) / maxf(Humans.SETTLE_FOOD * party, 1.0), Humans.FOOD_ENOUGH)
+	# What the land offers a village, and the water about, straight from the table of tiles
+	# around a tile (_disks), nearest first.
+	var regions := world.ensure_regions()
+	var region := regions[at]
+	var w := world.size.x
+	var h := world.size.y
+	var cy := at / w
+	var cx := at - cy * w
+	var disk := _disks[cy & 1]
+	var reach := maxi(Humans.WOOD_RANGE, Humans.OASIS_REACH)
+	var trees := 0
+	var stones := 0
+	var clays := 0
+	var soil := 0.0
+	var water := 0
+	var road := false
+	for k in range(0, disk.size(), 3):
+		var steps := disk[k + 2]
+		if steps > reach:
+			break
+		var x := cx + disk[k]
+		var y := cy + disk[k + 1]
+		if x < 0 or y < 0 or x >= w or y >= h:
+			continue
+		var i := y * w + x
+		var ground := world.terrain[i]
+		if ground == WorldData.Terrain.SHALLOW_WATER or ground == WorldData.Terrain.DEEP_WATER:
+			if steps <= Humans.OASIS_REACH:
+				water += 1
+			continue
+		if steps > Humans.WOOD_RANGE or regions[i] != region:
+			continue  # Out of reach, or across the water.
+		if Plants.IS_TREE[world.vegetation[i]] == 1:
+			trees += 1
+		if ground == WorldData.Terrain.HILLS or ground == WorldData.Terrain.MOUNTAIN or ground == WorldData.Terrain.GRAVEL:
+			stones += 1
+		if steps <= Humans.ROAD_NEAR and world.roads[i] != 0:
+			road = true
+		if steps > Humans.FORAGE_RANGE:
+			continue
+		if world.wildlife.water_distance[i] == 1 and (ground == WorldData.Terrain.DIRT or ground == WorldData.Terrain.GRASS):
+			clays += 1
+		if sowable(world, i):
+			soil += world.fertility[i]
+	var shares := PackedFloat64Array([minf(trees / float(Humans.TIMBER_WANTED), 1.0),
+			minf(stones / float(Humans.STONE_PLENTY), 1.0), minf(clays / float(Humans.CLAY_WANTED), 1.0),
+			minf(soil / Humans.SOIL_WANTED, 1.0)])
+	var land := shares[0] + shares[1] + shares[2] + shares[3]
+	# The ease of trading: the towns within reach, but not so near they'd be rivals for its land
+	# (Humans.RIVAL_RANGE), the nearer counting more (as traders choose: Diplomacy._trade); a
+	# road going by; and an oasis on the way between towns.
+	var partners := 0.0
+	var in_range := 0
+	for camp in friends:
+		var distance := PathFinder.distance(world, at, camp)
+		if distance > Humans.RIVAL_RANGE and distance <= Diplomacy.TRADE_RANGE:
+			partners += 1.0 / (1.0 + distance / 20.0)
+			in_range += 1
+	var oasis := in_range >= 2 and water <= Humans.OASIS_WATER
+	var trade := (minf(partners / Humans.PARTNERS_FULL, 1.0) + (Humans.ROAD_SITE if road else 0.0)
+			+ (Humans.OASIS_SITE if oasis else 0.0)) * Leanings.ready(world, t, Leanings.Choice.SETTLE_TRADE)
+	# Food first: only a place with food enough is weighed for the rest, and one without is
+	# worth less than any that has it, the less the less food.
+	var worth := food_share
+	if food_share >= Humans.FOOD_ENOUGH:
+		worth = Humans.FOOD_ENOUGH * (1.0 + Humans.RESOURCES * land + Humans.TRADE_SITE * trade)
+	var why: int = Founding.LAND
+	var best := Humans.FOUNDING_STANDS_OUT
+	if trade >= best:
+		why = Founding.OASIS if oasis else Founding.TRADE
+		best = trade
+	for k in shares.size():
+		if shares[k] > best:
+			why = Founding.TIMBER + k
+			best = shares[k]
+	return PackedFloat64Array([worth, why, food_share, land, trade, 1.0 if oasis else 0.0]) + shares
+
+
+## The camps of the towns `t` could trade with (Diplomacy._trade): its own, and those of the
+## towns it knows and isn't at war with, that it and they each like well enough.
+func _trading_homes(world: WorldData, t: int, day: int) -> PackedInt32Array:
+	var relations := world.relations
+	var homes := PackedInt32Array([home[t]])
+	for o in relations.acquaintances(t):
+		if culture[o] >= 0 and not relations.at_war(t, o) \
+				and relations.affinity(world, t, o, day) >= Diplomacy.TRADE_AFFINITY \
+				and relations.affinity(world, o, t, day) >= Diplomacy.TRADE_AFFINITY:
+			homes.append(home[o])
+	return homes
+
+
+## Whether a camp at `at` is at an oasis: its water the only water for a day's walk, no more
+## than Humans.OASIS_WATER tiles of it within OASIS_REACH.
+static func is_oasis(world: WorldData, at: int) -> bool:
+	var water := 0
+	for i in _tiles_within(world, at, Humans.OASIS_REACH):
+		var ground := world.terrain[i]
+		if ground == WorldData.Terrain.SHALLOW_WATER or ground == WorldData.Terrain.DEEP_WATER:
+			water += 1
+			if water > Humans.OASIS_WATER:
+				return false
+	return true
+
+
+## The towns `t` trades with regularly (a Relations.Reason.TRADED tie of Humans.HUB_TIE or
+## more), the closest ties first.
+func regular_partners(world: WorldData, t: int, day: int) -> PackedInt32Array:
+	var relations := world.relations
+	var ties := []
+	for o in relations.acquaintances(t):
+		if culture[o] >= 0:
+			var tie := relations.value(t, o, Relations.Reason.TRADED, day)
+			if tie >= Humans.HUB_TIE:
+				ties.append([tie, o])
+	ties.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var partners := PackedInt32Array()
+	for entry: Array in ties:
+		partners.append(entry[1])
+	return partners
+
+
+## Whether a town is a trading hub (Humans.HUB_PARTNERS).
+func is_hub(t: int) -> bool:
+	return hub[t] == 1
+
+
+## Once a year a settled town that trades regularly with Humans.HUB_PARTNERS towns or more, and
+## with as many as any of them does (the busiest market among them), becomes a trading hub, and
+## the chronicle tells of it; at an oasis, OASIS_PARTNERS are enough, whoever else they trade
+## with. One stays a hub until it has HUB_KEEP fewer partners than it needed, or one of them
+## trades with HUB_KEEP more towns than it does.
+func _weigh_hub(world: WorldData, t: int, day: int) -> void:
+	if not settled[t]:
+		hub[t] = 0
+		return
+	var partners := regular_partners(world, t, day)
+	var oasis := is_oasis(world, home[t])
+	var needed := Humans.OASIS_PARTNERS if oasis else Humans.HUB_PARTNERS
+	var busiest := 0  # The most towns any of its partners trades with regularly.
+	if not oasis and partners.size() >= needed - Humans.HUB_KEEP:
+		for o in partners:
+			busiest = maxi(busiest, regular_partners(world, o, day).size())
+	if hub[t] == 1:
+		if partners.size() < needed - Humans.HUB_KEEP or busiest >= partners.size() + Humans.HUB_KEEP:
+			hub[t] = 0
+		return
+	if partners.size() < needed or busiest > partners.size():
+		return
+	hub[t] = 1
+	var names := PackedStringArray()
+	for o in partners:
+		names.append(town_name[o])
+	world.chronicle.add(day, Chronicle.Kind.TRADE, "%s became a trading hub, trading with %s." % [
+			("The oasis of " + town_name[t]) if oasis else town_name[t], _list(names)], t)
 
 
 ## The tiles of the land (WorldData.regions) that tile `i` is on, or of all the land for -1.
@@ -4625,6 +4879,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		home.append(at)
 		founded.append(day)
 		parent.append(from)
+		founded_for.append(Founding.LAND)
+		hub.append(0)
 		food.append(0.0)
 		wood.append(0.0)
 		ration.append(1.0)
@@ -4738,6 +4994,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		home[t] = at
 		founded[t] = day
 		parent[t] = from
+		founded_for[t] = Founding.LAND
+		hub[t] = 0
 		food[t] = 0.0
 		wood[t] = 0.0
 		ration[t] = 1.0

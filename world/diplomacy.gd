@@ -161,7 +161,8 @@ const SHARED_ENEMY := -20.0
 ## With TRADE_CHANCE a month (about once a season), more or less with its leanings
 ## (Leanings.Choice.TRADE), a town with something to spare sends traders to a neighbour
 ## within TRADE_RANGE tiles that each feels TRADE_AFFINITY about the other. They take OFFER_SHARE
-## of what it can spare (beyond SPARE times what it needs) and bring back as much worth.
+## of what it can spare (beyond SPARE times what it needs) and bring back as much worth, less a
+## trading hub's dues (Humans.HUB_DUES).
 const TRADE_CHANCE := 1.0 / 3.0
 const TRADE_RANGE := 40
 const TRADE_AFFINITY := 0.0
@@ -993,10 +994,9 @@ static func _alliances(world: WorldData, t: int, day: int) -> void:
 # --- Trade -------------------------------------------------------------------------------------
 
 ## Now and then (TRADE_CHANCE), a town with something to spare sends traders with some of it
-## to the friendly neighbour that lacks it most, or has most to give back.
+## to a friendly neighbour (trade_partner).
 static func _trade(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
-	var relations := world.relations
 	if world.parties.is_out(t, Parties.Kind.TRADE) \
 			or _chance(world, t, day, _Roll.TRADE) >= TRADE_CHANCE * Leanings.ready(world, t, Leanings.Choice.TRADE):
 		return
@@ -1009,6 +1009,24 @@ static func _trade(world: WorldData, t: int, day: int) -> void:
 			offer = g
 	if offer < 0:
 		return
+	var partner := trade_partner(world, t, offer, day)
+	if partner < 0:
+		return
+	var traders := _free_people(world, t, false, mini(2, towns.free_boats(t)) if Towns.across_water(world, t, partner)
+			else 2)
+	if traders.is_empty():
+		return
+	var amount := minf(spare(world, t, offer) * OFFER_SHARE, traders.size() * CARRY[offer])
+	_add_goods(towns, t, offer, -amount)
+	world.parties.launch(world, t, partner, Parties.Kind.TRADE, traders, offer, amount, day)
+
+
+## The friendly neighbour town `t` would send traders with `offer` to: the one within reach
+## that lacks it most, or has most to give back, the nearer the better; a trading hub more
+## readily (Humans.HUB_DRAW). -1 if there's none.
+static func trade_partner(world: WorldData, t: int, offer: int, day: int) -> int:
+	var towns := world.towns
+	var relations := world.relations
 	var partner := -1
 	var best := 0.0
 	for p in relations.acquaintances(t):
@@ -1024,22 +1042,18 @@ static func _trade(world: WorldData, t: int, day: int) -> void:
 			if g != offer:
 				gives = maxf(gives, spare(world, p, g) * WORTH[g])
 		var score := (2.0 * wants + minf(gives / 100.0, 1.0)) / (1.0 + distance / 20.0)
+		if towns.is_hub(p):
+			score *= Humans.HUB_DRAW
 		if score > best:
 			best = score
 			partner = p
-	if partner < 0:
-		return
-	var traders := _free_people(world, t, false, mini(2, towns.free_boats(t)) if Towns.across_water(world, t, partner)
-			else 2)
-	if traders.is_empty():
-		return
-	var amount := minf(spare(world, t, offer) * OFFER_SHARE, traders.size() * CARRY[offer])
-	_add_goods(towns, t, offer, -amount)
-	world.parties.launch(world, t, partner, Parties.Kind.TRADE, traders, offer, amount, day)
+	return partner
 
 
 ## Traders from town `a` reach town `p` with `amount` of `goods`, and take back as much
-## worth of what `a` lacks and `p` can spare, or else of what `p` has most to spare.
+## worth of what `a` lacks and `p` can spare, or else of what `p` has most to spare. At a
+## trading hub, its market keeps Humans.HUB_DUES of what they bring, and they take back worth
+## for the rest.
 static func exchange(world: WorldData, a: int, p: int, goods: int, amount: float, day: int) -> void:
 	var towns := world.towns
 	var relations := world.relations
@@ -1055,7 +1069,8 @@ static func exchange(world: WorldData, a: int, p: int, goods: int, amount: float
 			back = g
 	var got := 0.0
 	if back >= 0:
-		got = minf(amount * WORTH[goods] / WORTH[back], spare(world, p, back))
+		var dues := Humans.HUB_DUES if towns.is_hub(p) else 0.0
+		got = minf(amount * (1.0 - dues) * WORTH[goods] / WORTH[back], spare(world, p, back))
 		_add_goods(towns, p, back, -got)
 		_add_goods(towns, a, back, got)
 	var first := not relations.has(a, p, Relations.Reason.TRADED)
