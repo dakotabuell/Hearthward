@@ -17,6 +17,8 @@ extends RefCounted
 ## - A hand sent to crew a ship (Towns.Job.SAIL) walks to the dock and goes aboard
 ##   (Task.ABOARD): from then on the ship takes them where it goes (Ships), until it puts
 ##   them ashore again, with their share of its catch to carry home.
+## - A reaper laden near a barn of their town, nearer than its fire, takes the harvest there
+##   (Task.STORE) and goes back to reaping, until their trip is done (_store).
 ## People take a turn every Humans.TURN_DAYS days, staggered so that each day a share of
 ## them do, and walk and work that many days' worth each turn.
 ## - Back at camp they put what they carried into the town's stores and rest a day.
@@ -26,7 +28,9 @@ extends RefCounted
 ## Everything random comes from the world seed and the date, so a world's people always
 ## live the same lives.
 
-enum Task { REST, GO, WORK, RETURN, HUNT, MOVE, ABOARD }
+## What a person is doing. Saves store these numbers: only ever add new ones at the end.
+## (The native core walks REST, GO, RETURN and MOVE, and leaves the rest to the GDScript.)
+enum Task { REST, GO, WORK, RETURN, HUNT, MOVE, ABOARD, STORE }
 ## What a person is doing, for drawing them (the columns of art/people.png follow it).
 enum Pose { STAND, WALK, WORK, SIT }
 enum Death { OLD_AGE, ILLNESS, HUNGER, KILLED, THIRST, FIRE, CHILDBIRTH, PLAGUE }
@@ -46,9 +50,10 @@ const KIT_ORE_BITS := 7
 ## north-east) changes a tile's axial coordinates (see _closer).
 const STEPS_Q: Array[int] = [1, 0, -1, -1, 0, 1]
 const STEPS_R: Array[int] = [0, 1, 1, 0, -1, -1]
-## Turns a worker stays at work before heading home with whatever they have, a hunter
-## keeps after game before giving up, and someone on a party waits at the other camp for
-## the rest of it (see Parties).
+## Turns a worker stays at work before heading home with whatever they have (a reaper's
+## walks to a barn and back between them don't count: _store), a hunter keeps after game
+## before giving up, and someone on a party waits at the other camp for the rest of it (see
+## Parties).
 const LONGEST_TRIP := 4
 const LONGEST_HUNT := 6
 const LONGEST_WAIT := 8
@@ -457,6 +462,8 @@ func describe(world: WorldData, i: int, day: int) -> String:
 			doing = "making for camp"
 		Task.ABOARD:
 			doing = world.ships.describe(i)
+		Task.STORE:
+			doing = "taking the harvest to the barn" if carried[i] > 0.0 else "going back to the harvest"
 	var boat := boat_of(world, i)
 	if boat != Items.NONE and is_on_water(world, i):
 		doing += " in a canoe" if boat == Items.Kind.CANOE else " on a raft"
@@ -636,6 +643,8 @@ func _turn(world: WorldData, i: int, t: int, day: int) -> void:
 				_move(world, i, day)
 		Task.ABOARD:
 			pass  # The ship takes them where it goes (Ships), and puts them ashore.
+		Task.STORE:
+			_store(world, i, t, day)
 
 
 ## Someone going aboard a ship (Ships), or aboard one as it sails on: they're where it is,
@@ -1171,16 +1180,16 @@ func _take_tool(world: WorldData, i: int, t: int) -> void:
 
 
 ## A turn of farm work. On a ripe crop: reaping it (faster with a sickle), carrying the
-## harvest home once laden or the field is bare (moving on to a ripe field beside it
-## first). Otherwise sowing the field, and with a digging stick, a hoe or a plough the
-## fields or new ground beside it too.
+## harvest off once laden or the field is bare (moving on to a ripe field beside it
+## first): to a barn, if there's one nearer than the fire (_carry_harvest), else home.
+## Otherwise sowing the field, and with a digging stick, a hoe or a plough the fields or new
+## ground beside it too.
 func _farm(world: WorldData, i: int, t: int, day: int) -> void:
 	var here := tile[i]
 	var towns := world.towns
 	busy[i] += 1
 	_set_pose(i, Pose.WORK)
-	if world.terrain[here] == WorldData.Terrain.FARMLAND and Plants.IS_FOOD[world.vegetation[here]] == 1 \
-			and world.food[here] >= WorldSimulation.TRACE:
+	if Towns.has_ripe_crop(world, here):
 		var load := _load(world, i)
 		var want := minf(load - carried[i], Humans.REAP_PER_TURN * (Knowledge.SICKLE_REAPS * _metal_bonus(world, i)
 				if _has(i, Items.Kind.SICKLE) else 1.0))
@@ -1189,15 +1198,14 @@ func _farm(world: WorldData, i: int, t: int, day: int) -> void:
 		carried[i] += units * Humans.HARVEST_FOOD_DAYS * (1.0 if crop == WorldData.Vegetation.VEGETABLES
 				else towns.grinding(t)) * (Faiths.BLESSED if Faiths.holds(world, t, Faiths.Tenet.HARVEST) else 1.0)
 		if carried[i] >= load - 0.5 or busy[i] >= LONGEST_TRIP:
-			_head_home(world, i)
+			_carry_harvest(world, i, t)
 		elif world.food[here] < WorldSimulation.TRACE:
 			for k in range(here * 6, here * 6 + 6):
 				var next := world.neighbour_table[k]
-				if next >= 0 and world.terrain[next] == WorldData.Terrain.FARMLAND \
-						and Plants.IS_FOOD[world.vegetation[next]] == 1 and world.food[next] >= WorldSimulation.TRACE:
+				if next >= 0 and Towns.has_ripe_crop(world, next):
 					_walk(world, i, next, day)
 					return
-			_head_home(world, i)
+			_carry_harvest(world, i, t)
 		return
 	# Sowing.
 	var sows := 1
@@ -1221,6 +1229,58 @@ func _farm(world: WorldData, i: int, t: int, day: int) -> void:
 			if (fallow or (towns.wants_new_fields(t) and Towns.sowable(world, next))) and towns.sow(world, t, next):
 				sown += 1
 	_head_home(world, i)
+
+
+## A reaper with a harvest takes it to the nearest barn of their town, if there's one nearer
+## than its fire that they can get to (Towns.barn_near), and goes back to reaping from there
+## (_store); otherwise they take it home.
+func _carry_harvest(world: WorldData, i: int, t: int) -> void:
+	var barn := world.towns.barn_near(world, t, tile[i]) if carried[i] > 0.0 else -1
+	if barn < 0:
+		_head_home(world, i)
+		return
+	task[i] = Task.STORE
+	target[i] = barn
+
+
+## Someone taking a harvest to a barn (Task.STORE, their `target` the barn) puts it in their
+## town's stores there (the oil press taking its share, as at home: Towns.render), and goes
+## back to the nearest field with a ripe crop still in it, no more than Humans.BARN_BACK
+## tiles from the barn (Towns.ripe_field_near), to reap it, until they've worked
+## LONGEST_TRIP turns; then they head home. On their way back (carrying nothing, their
+## `target` the field), they take up their work again once they're there, or make for
+## another ripe field if theirs has been reaped meanwhile. If the barn is gone, they take the
+## harvest home.
+func _store(world: WorldData, i: int, t: int, day: int) -> void:
+	var towns := world.towns
+	var goal := target[i]
+	if carried[i] > 0.0:
+		if world.structure[goal] != WorldData.Structure.BARN:
+			_head_home(world, i)
+		elif PathFinder.distance(world, tile[i], goal) > 1:
+			if not _step_to(world, i, goal, Roads.walk(world, tile[i]), day):
+				_head_home(world, i)
+		else:
+			towns.food[t] += carried[i]
+			towns.render(t, job[i], carried[i])  # As at home: the oil press takes its share.
+			carried[i] = 0.0
+			_set_pose(i, Pose.WORK)
+			var field := towns.ripe_field_near(world, t, goal, Humans.BARN_BACK) if busy[i] < LONGEST_TRIP else -1
+			if field < 0:
+				_head_home(world, i)
+			else:
+				target[i] = field
+		return
+	if not Towns.has_ripe_crop(world, goal):
+		goal = towns.ripe_field_near(world, t, tile[i], Humans.BARN_BACK)
+		if goal < 0:
+			_head_home(world, i)
+			return
+		target[i] = goal
+	if not _step_to(world, i, goal, Roads.walk(world, tile[i]), day):
+		_head_home(world, i)
+	elif tile[i] == goal:
+		task[i] = Task.WORK  # Their trip goes on: `busy` counts on from where it was.
 
 
 ## The tile next to `here` with the most of what the person's job takes, if it has more

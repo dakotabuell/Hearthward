@@ -93,6 +93,19 @@ const RULES: Array[float] = [
 ##   its new home (Towns._site_worth), against its food and what the land offers. The
 ##   mercantile and the open settle among neighbours and on the roads; the close-knit keep to
 ##   their land.
+## - PLAN_GRAND, PLAN_MARKET, PLAN_PRECINCT: how soon a planned town (TownPlans.plan_of) lays
+##   out a square round its fire and a grand avenue; a market square on its main street; and a
+##   paved precinct round its temple: each once it has as many people as the plan needs over
+##   how readily it makes it (TownPlans.bent). Peoples who order their towns lay grand streets
+##   and a planned centre; those who live by the market, market squares; the devout, temple
+##   precincts.
+## - PLAN_CITADEL: whether a planned town raises its keep as a citadel, on a hill at its edge,
+##   rather than in its centre (TownPlans.builds_citadel): the warlike do; those who order
+##   their towns, and the open, keep their ruler's hall by the fire.
+## - GROW_NOT_SPLIT: how big a village grows before a party splits away to found another
+##   (TownPlans.split_size): the close-knit would rather grow; the open split sooner.
+## A town's plan goes by its people's ways alone (TownPlans.ready), not its ruler's
+## temperament, faith or rule: it's laid out for generations.
 enum Choice {
 	RAID, DEMAND, CAMPAIGN, WAR, ODDS, COVETS, KIN_WAR, RICHES, GRUDGE, PEACE, SUBMIT, SUBMIT_LIKING, REBEL, CLAIM,
 	SHARE, TRADE, HOLD, PULL, STRANGERS,
@@ -100,7 +113,7 @@ enum Choice {
 	BUILD_INDUSTRY, BUILD_PRESTIGE, BUILD_WORKSHOP,
 	TAKE_UP_POTTERY, TAKE_UP_SMITHING, TAKE_UP_CARPENTRY, TAKE_UP_WEAVING, TAKE_UP_DYEING, TAKE_UP_TANNING,
 	TAKE_UP_MASONRY, TAKE_UP_BREWING, TAKE_UP_BAKING, TAKE_UP_CANDLES, TAKE_UP_GOLDSMITHING, TAKE_UP_SMOKING,
-	BUILD_DENSE, SETTLE_TRADE,
+	BUILD_DENSE, SETTLE_TRADE, PLAN_GRAND, PLAN_MARKET, PLAN_PRECINCT, PLAN_CITADEL, GROW_NOT_SPLIT,
 }
 ## How each choice weighs each leaning, a row for each Choice in Lean's order (warlike,
 ## mercantile, devout, open, close-knit, hierarchical).
@@ -148,6 +161,11 @@ const WEIGHTS: Array[float] = [
 	0.0, -0.3, 0.0, -0.3, 0.3, 0.0,  # TAKE_UP_SMOKING: the self-sufficient put food by
 	0.2, 0.4, 0.0, -0.4, 0.3, 0.5,  # BUILD_DENSE: the ordered, the mercantile and the close-knit pack in
 	0.0, 1.0, 0.0, 0.4, -0.3, 0.0,  # SETTLE_TRADE: the mercantile and open settle where trade is easy
+	0.0, 0.0, 0.0, 0.0, 0.0, 1.0,  # PLAN_GRAND: the hierarchical lay grand streets and a planned centre
+	0.0, 1.0, 0.0, 0.3, 0.0, 0.0,  # PLAN_MARKET: the mercantile lay out market squares
+	0.0, 0.0, 1.0, 0.0, 0.0, 0.0,  # PLAN_PRECINCT: the devout pave temple precincts
+	1.0, 0.0, 0.0, -0.3, 0.0, -0.5,  # PLAN_CITADEL: the warlike raise citadels; the ordered keep the centre
+	0.0, 0.0, 0.0, -0.4, 0.6, 0.0,  # GROW_NOT_SPLIT: the close-knit grow rather than split; the open split
 ]
 
 # --- A people's ways ---------------------------------------------------------------------------

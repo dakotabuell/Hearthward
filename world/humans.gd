@@ -454,8 +454,8 @@ const HARVEST_LOAD := 80.0
 const FARMERS := 0.6
 const TOOLMAKERS := 0.1
 ## A homestead with VILLAGE_FIELDS fields is a village: it splits only past VILLAGE_SPLIT
-## people, and wants a shelter for every PEOPLE_PER_TENT of them (TownPlans grows its rings
-## to make room).
+## people (more if its ways are close-knit, fewer if open: TownPlans.split_size), and wants a
+## shelter for every PEOPLE_PER_TENT of them (TownPlans grows its rings to make room).
 const VILLAGE_FIELDS := 4
 const VILLAGE_SPLIT := 90
 
@@ -471,6 +471,10 @@ const BARN_FIELDS_EACH := 15
 const BARN_HOLDS := 2000.0
 const BARN_DRY := 0.5
 const BARN_PRODUCE := 1.25
+## A reaper laden nearer a barn of their town than its fire takes the harvest there, and
+## goes back to the nearest field with a ripe crop still in it, no more than BARN_BACK tiles
+## from the barn, to reap again until their trip is done (People._store).
+const BARN_BACK := 4
 ## A village that knows watermills builds a mill for every MILL_FIELDS of its fields (none
 ## until it has that many), among them: a watermill beside running water, or (once it knows
 ## windmills) a windmill on open ground, on a rise if it can. A mill grinds the grain and

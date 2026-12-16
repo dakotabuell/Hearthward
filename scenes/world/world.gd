@@ -517,6 +517,9 @@ func _show_band() -> void:
 	if towns.settled[t] > 0:
 		buildings += " · builds %s" % BuildingStyles.describe(
 				BuildingStyles.region_at(data, towns.home[t]) * Cultures.STYLES + data.cultures.style(towns.culture[t]))
+		var plan := TownPlans.plan_text(data, t)
+		if not plan.is_empty():
+			buildings += " · " + plan
 	if building[0] >= 0:
 		buildings += "; building %s (%d%%)" % [BuildingStyles._a(Towns.BUILDING_NAMES[building[0]][0]),
 				roundi(building[1] * 100.0)]

@@ -4182,7 +4182,9 @@ func _check_roads() -> void:
 			gates.size()])
 
 	# A town that knows town planning (and masonry) paves its streets and a square round its
-	# fire, puts its temple by the square and its smelter at its edge.
+	# fire (its people's ways leaning neither way), puts its temple by the square and its
+	# smelter at its edge.
+	_set_ways(world, v, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	towns.known[v] |= 1 << Knowledge.Tech.MASONRY | 1 << Knowledge.Tech.KINGSHIP | 1 << Knowledge.Tech.TOWN_PLANNING
 	Roads._plan_streets(world, v)
 	_lay_roads(world, v)
@@ -7461,6 +7463,10 @@ func _check_growth() -> void:
 	_check_street_plans()
 	_check_dense_homes()
 	_check_trading_hubs()
+	_check_town_plans()
+	_check_home_in_woods()
+	_check_walled_in()
+	_check_harvest_to_barn()
 
 
 ## Part 1's streets: in proportion, kept to their lines, and waiting for homes.
@@ -7530,13 +7536,15 @@ func _check_street_plans() -> void:
 	_check(turned and stayed and arms == 3,
 			"a town of three rings lays three streets, one along its lane, and keeps them on their lines when it turns to face another way (%d ways out)" % arms)
 
-	# A planned town of three rings paves a square round its fire only once it's a town.
+	# A planned town of three rings paves a square round its fire only once it's a town (with
+	# ways that lean neither way: see _check_town_plans).
 	towns.overlord[t] = -1
+	_set_ways(world, t, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	_teach(towns, t, Knowledge.Tech.TOWN_PLANNING)
 	_set_size(world, t, 70)
 	Roads._plan_streets(world, t)
 	var ring := Walls.ring(world, home, 1)
-	var spokes := 0  # (Its streets paved in stone, where they leave the fire.)
+	var spokes := 0  # (Its streets paved in stone, where they leave the fire: four at most.)
 	for i in _street_tiles(works, t):
 		spokes += 1 if ring.has(i) else 0
 	works.drop_town(t)
@@ -7545,7 +7553,7 @@ func _check_street_plans() -> void:
 	var squared := 0
 	for i in _street_tiles(works, t):
 		squared += 1 if ring.has(i) else 0
-	_check(spokes <= 3 and squared >= 5,
+	_check(spokes <= 4 and squared >= 5,
 			"a planned village of 70 lays no square; once it's a town of 100 it paves one round its fire (%d of its six tiles)" % squared)
 	works.drop_town(t)
 
@@ -8103,6 +8111,525 @@ func _check_trading_hubs() -> void:
 		WorldSaves.delete(world.save_id)
 	_check(problems.is_empty() and back != null and back.towns.founded_for == towns.founded_for and back.towns.hub == towns.hub
 			and older_ok, "what towns were founded for, and which are trading hubs, load back; older saves' towns were founded for their land")
+
+
+## Part 3's plans (TownPlans.Plan): until a village knows town planning it grows as it will;
+## then its people's style lays it out, each its own way, and its ways bend the plan.
+## A village that settled in the woods, with no open ground left in its rings, fells a grove
+## there for a home: the nearest woods past its square, off its lanes. It fells nothing for
+## what isn't a home (a temple).
+func _check_home_in_woods() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	var home := towns.home[t]
+	_plain_ways(world, t)
+	_open_ground(world, home, 7)
+	towns.settled[t] = 2
+	_teach(towns, t, Knowledge.Tech.HUTS)
+	var lanes := towns.lanes_of(world, t)
+	for i in Towns._tiles_within(world, home, towns.radius[t]):
+		if i != home and not lanes.has(i):
+			world.vegetation[i] = WorldData.Vegetation.TREES
+			world.wood[i] = 40.0
+	towns._find_places(world, t)
+	towns._count_buildings(world, t)
+	var temple := towns._building_spot(world, t, WorldData.Structure.TEMPLE)
+	var spot := towns._building_spot(world, t, WorldData.Structure.HUT)
+	var nearest := spot >= 0 and PathFinder.distance(world, home, spot) == 2 and not lanes.has(spot) \
+			and world.vegetation[spot] == WorldData.Vegetation.TREES
+	if spot >= 0:
+		towns._begin_site(world, t, WorldData.Structure.HUT, spot, 1.0)
+	var felled := spot >= 0 and world.vegetation[spot] == WorldData.Vegetation.GRASS and world.wood[spot] == 0.0 \
+			and world.structure[spot] == WorldData.Structure.SITE and not towns._trees[t].has(spot)
+	_check(WorldData.SOLID[WorldData.Structure.TEMPLE] == 1 and temple < 0 and nearest and felled,
+			"a village with no open ground left in its rings fells the nearest woods past its square for a home, and none for a temple")
+
+
+## A site only where its builders can get to it (they build standing on it): in a town full
+## of huts, a tile they wall in isn't built on, nor counted as room to grow by (TownPlans.grow
+## asks _building_spot), even beside a stretch of old road they wall in too; a tile beside a
+## lane is; and a site walled in before towns looked (an old save's) is given up, its ground
+## left bare.
+func _check_walled_in() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var t := _live_bands(world)[0]
+	var home := towns.home[t]
+	_plain_ways(world, t)
+	_open_ground(world, home, 8)
+	towns.settled[t] = 2
+	towns.radius[t] = 4
+	_teach(towns, t, Knowledge.Tech.HUTS)
+	var lanes := towns.lanes_of(world, t)
+	# Its rings full of huts but for its lanes, a tile in its second ring away from them, and a
+	# stretch of old road beside that one in its third.
+	var walled := -1
+	var stub := -1
+	for i in Towns._tiles_within(world, home, 2):
+		if walled >= 0 or PathFinder.distance(world, home, i) != 2 or not _clear_of(world, i, lanes):
+			continue
+		for next in Towns._around(world, i):
+			if stub < 0 and PathFinder.distance(world, home, next) == 3 and _clear_of(world, next, lanes):
+				stub = next
+		if stub >= 0:
+			walled = i
+	var by_lane := -1  # A tile past the first ring beside a lane, away from those two.
+	var edge := -1  # One at its edge, open to its fields.
+	for i in Towns._tiles_within(world, home, 4):
+		if i == home or i == walled or lanes.has(i):
+			continue
+		world.structure[i] = WorldData.Structure.HUT
+		var ring := PathFinder.distance(world, home, i)
+		if edge < 0 and ring == 4:
+			edge = i
+		if by_lane < 0 and ring >= 2 and walled >= 0 and i != stub and _clear_of(world, i, PackedInt32Array([walled, stub])):
+			for next in Towns._around(world, i):
+				if lanes.has(next):
+					by_lane = i
+	if stub >= 0:
+		world.structure[stub] = WorldData.Structure.NONE
+		world.roads[stub] = Roads.Kind.STONE
+	towns._count_buildings(world, t)
+	var shut := walled >= 0 and by_lane >= 0 and not towns.reachable(world, t, walled) \
+			and towns.reachable(world, t, edge)
+	var no_room := towns._building_spot(world, t, WorldData.Structure.HUT) < 0
+
+	# A site there from before is given up as the town plans its next building.
+	world.structure[walled] = WorldData.Structure.SITE
+	towns.site_tile.append(walled)
+	towns.site_town.append(t)
+	towns.site_kind.append(WorldData.Structure.HUT)
+	towns.site_work.append(0.0)
+	towns.site_repair.append(0)
+	towns._plan_building(world, t, world.day)
+	var given_up := world.structure[walled] == WorldData.Structure.NONE and not towns.site_tile.has(walled)
+
+	# Room beside a lane, open to the fire, is built on.
+	world.structure[by_lane] = WorldData.Structure.NONE
+	var spot := towns._building_spot(world, t, WorldData.Structure.HUT)
+	_check(shut and no_room and given_up and spot == by_lane,
+			"a town builds only where its builders can get to: not on a tile its huts wall in, even beside old road (nor counting it room), and a site walled in from before is given up (%s, %s, %s, %d of %d)" % [
+			shut, no_room, given_up, spot, by_lane])
+
+
+## Harvests to the barns: a reaper laden nearer a barn of their town than its fire takes the
+## harvest there (the oil press taking its share, as at home) and goes back to reaping, their
+## trip going on, until it's done; with no barn nearer, or none they can get to, or the barn
+## gone on the way, they take it home.
+func _check_harvest_to_barn() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var t := _live_bands(world)[0]
+	var home := towns.home[t]
+	_open_ground(world, home, 9)
+	towns.settled[t] = 2
+	towns.radius[t] = 2
+	# Straight out from the fire: a barn at the edge of its yards, four out, and two ripe
+	# fields past it, six and seven out.
+	var line := PackedInt32Array([home])
+	for k in 7:
+		line.append(world.neighbour_table[line[k] * 6])
+	var barn := line[4]
+	var fields := PackedInt32Array([line[6], line[7]])
+	world.structure[barn] = WorldData.Structure.BARN
+	for f in fields:
+		world.terrain[f] = WorldData.Terrain.FARMLAND
+		world.vegetation[f] = WorldData.Vegetation.WHEAT
+		world.food[f] = 10.0
+		world.plant_age[f] = WorldSimulation.FoodStage.RIPE
+	towns._fields[t] = fields
+	towns._count_buildings(world, t)
+	towns._press[t] = 1  # An oil press, which takes its share of the harvest at the barn too.
+	towns.oil[t] = 0.0
+	var farmer := people.members(t)[0]
+	people.job[farmer] = Towns.Job.FARM
+	people.tool[farmer] = 0
+	people.task[farmer] = People.Task.WORK
+	people.target[farmer] = fields[0]
+	people._place(world, farmer, fields[0])
+	people.carried[farmer] = 0.0
+	people.busy[farmer] = 0
+
+	# Laden after two turns' reaping, they make for the barn.
+	people._farm(world, farmer, t, day)
+	people._farm(world, farmer, t, day)
+	var to_barn := people.task[farmer] == People.Task.STORE and people.target[farmer] == barn \
+			and people.describe(world, farmer, day).contains("taking the harvest to the barn")
+	# There, they put it in the town's stores, and go back to the field nearest the barn.
+	var load := people.carried[farmer]
+	var stores := towns.food[t]
+	for turn in 6:
+		if people.carried[farmer] <= 0.0:
+			break
+		people._turn(world, farmer, t, day)
+	var stored := load > 0.0 and people.carried[farmer] == 0.0 and is_equal_approx(towns.food[t], stores + load) \
+			and is_equal_approx(towns.oil[t], load * Industry.PRESS_OIL) \
+			and people.task[farmer] == People.Task.STORE and people.target[farmer] == fields[0]
+	for turn in 6:
+		if people.task[farmer] != People.Task.STORE:
+			break
+		people._turn(world, farmer, t, day)
+	var back := people.task[farmer] == People.Task.WORK and people.tile[farmer] == fields[0] and people.busy[farmer] == 2
+	# Their trip done (LONGEST_TRIP turns at work), they take the last load to the barn, and
+	# head home from there.
+	people._farm(world, farmer, t, day)
+	people._farm(world, farmer, t, day)
+	var last := people.task[farmer] == People.Task.STORE
+	stores = towns.food[t]
+	for turn in 6:
+		if people.carried[farmer] <= 0.0:
+			break
+		people._turn(world, farmer, t, day)
+	var done := last and towns.food[t] > stores and people.task[farmer] == People.Task.RETURN \
+			and people.target[farmer] == home
+
+	# With no barn nearer than the fire, a laden reaper takes the harvest home.
+	world.structure[barn] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	people.task[farmer] = People.Task.WORK
+	people._place(world, farmer, fields[1])
+	people.carried[farmer] = Humans.HARVEST_LOAD - 1.0
+	people.busy[farmer] = 0
+	people._farm(world, farmer, t, day)
+	var no_barn := people.task[farmer] == People.Task.RETURN
+	# Nor to a barn they can't get to, walled in by pens.
+	world.structure[barn] = WorldData.Structure.BARN
+	for next in Towns._around(world, barn):
+		world.structure[next] = WorldData.Structure.PEN
+	towns._count_buildings(world, t)
+	var shut_in := towns.barn_near(world, t, fields[1]) < 0
+	# And one on the way to a barn that burns takes the harvest home.
+	for next in Towns._around(world, barn):
+		world.structure[next] = WorldData.Structure.NONE
+	people.task[farmer] = People.Task.STORE
+	people.target[farmer] = barn
+	people.carried[farmer] = 40.0
+	world.structure[barn] = WorldData.Structure.RUIN
+	people._turn(world, farmer, t, day)
+	var burned := people.task[farmer] == People.Task.RETURN and people.carried[farmer] == 40.0
+	_check(to_barn and stored and back and done and no_barn and shut_in and burned,
+			"a reaper laden nearer a barn than the fire takes the harvest there, the oil press taking its share, and goes back to reaping, their trip going on, until it's done; with no barn nearer, none they can get to, or the barn gone, they take it home (%s)" % [
+			[to_barn, stored, back, done, no_barn, shut_in, burned]])
+
+
+## Whether tile `i` and the tiles round it are all off `tiles`.
+func _clear_of(world: WorldData, i: int, tiles: PackedInt32Array) -> bool:
+	if tiles.has(i):
+		return false
+	for next in Towns._around(world, i):
+		if tiles.has(next):
+			return false
+	return true
+
+
+func _check_town_plans() -> void:
+	var tables := Leanings.WEIGHTS.size() == Leanings.Choice.size() * Leanings.COUNT \
+			and TownPlans.Plan.size() == 1 + Cultures.STYLES and TownPlans.RING_ROAD < Roads.MOST_RADIUS \
+			and TownPlans.ROW_STREETS < Roads.MOST_RADIUS and TownPlans.MARKET_OUT < Towns.BASE_RADIUS + 1 \
+			and Humans.SPLIT_SIZE < Humans.VILLAGE_SPLIT and TownPlans.FARMSTEAD_YARD > 8
+	for trade: int in TownPlans.NOXIOUS:
+		tables = tables and trade >= 0 and trade < Artisans.Trade.size()
+	_check(tables, "the plans, one for each style, and what they need are all in order")
+
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var works := world.road_works
+	var t := _live_bands(world)[0]
+	var p := towns.culture[t]
+	var home := towns.home[t]
+	_open_ground(world, home, 8)
+	var plain := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	_set_ways(world, t, plain)
+	var proud := _lead_with(world, t, Leaders.Temper.PROUD)  # (Its people's ways alone bend its plan.)
+	towns.settled[t] = 2
+	_teach(towns, t, Knowledge.Tech.ROADS)
+	_unteach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	towns.radius[t] = Roads.MOST_RADIUS
+	towns._count_buildings(world, t)
+
+	# Until it knows town planning a town grows as it will: three streets out from its fire,
+	# every other way round, and its homes by the fire first. Once it knows town planning, its
+	# people's style lays it out; a homestead not yet a village still grows as it will.
+	_set_size(world, t, 120)
+	var grown := TownPlans.plan_of(world, t) == TownPlans.Plan.GROWN and _plan_shape(world, t) == "3 ways" \
+			and PathFinder.distance(world, home, towns._building_spot(world, t, WorldData.Structure.HUT)) == 1
+	_teach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	var styled := true
+	for style in Cultures.STYLES:
+		_set_style(world, p, style)
+		styled = styled and TownPlans.plan_of(world, t) == TownPlans.Plan.RINGS + style
+	towns.settled[t] = 1
+	styled = styled and TownPlans.plan_of(world, t) == TownPlans.Plan.GROWN
+	towns.settled[t] = 2
+	var told: Array[String] = []
+	for style in Cultures.STYLES:
+		_set_style(world, p, style)
+		told.append(TownPlans.plan_text(world, t))
+	_unteach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	var untold := TownPlans.plan_text(world, t).is_empty()
+	_teach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	_check(grown and styled and untold and told[0] == "laid out in rings round its fire, with a square"
+			and told[3] == "laid out in rows along straight streets, with a square",
+			"a village grows as it will until it knows town planning, and then lays itself out in its people's style, as its panel tells (%s)" % "; ".join(told))
+
+	# Each style lays its streets along its lane, in proportion: as a village of two rings, its
+	# one street; as a town of four rings, its one street (roundhouses and longhouses), two
+	# crossing at its fire (courtyard houses), or two more beside its main street (tall houses);
+	# and as a city more, with its grand street, a ring road round its third ring (roundhouses)
+	# or an avenue, and a market square (see below).
+	var shapes: Array[String] = []
+	for style in Cultures.STYLES:
+		_set_style(world, p, style)
+		towns.radius[t] = Towns.BASE_RADIUS
+		_set_size(world, t, 30)
+		var village := _plan_shape(world, t)
+		towns.radius[t] = Roads.MOST_RADIUS
+		_set_size(world, t, 99)
+		var town := _plan_shape(world, t)
+		_set_size(world, t, 250)
+		shapes.append("%s, %s, %s" % [village, town, _plan_shape(world, t)])
+	var drawn := "; ".join(shapes)
+	_check(drawn == "2 ways, 2 ways, 2 ways and 18+6; 2 ways, 2 ways, 4 ways and 8+6; 2 ways, 4 ways, 6 ways and 8+6; 2 ways, 2 ways and 6+6, 4 ways and 6+6+8+6",
+			"each style lays out its streets its own way, in proportion as it grows (%s)" % drawn)
+
+	# A street beside the main one goes round a home whose household has nowhere to build
+	# again, and lays the rest.
+	_set_style(world, p, TownPlans.Plan.ROWS - TownPlans.Plan.RINGS)
+	_set_size(world, t, 99)
+	var beside: PackedInt32Array = TownPlans.streets(world, t)[2][0]
+	var lanes := towns.lanes_of(world, t)
+	var planned_streets := TownPlans.street_tiles(world, t)
+	for i in Towns._tiles_within(world, home, towns.radius[t]):
+		if i != home and not lanes.has(i) and not planned_streets.has(i):
+			world.structure[i] = WorldData.Structure.WELL  # No room left.
+	world.structure[beside[1]] = WorldData.Structure.HUT
+	towns._count_buildings(world, t)
+	Roads._plan_streets(world, t)
+	var laid := _street_tiles(works, t)
+	var rounded := beside.size() == 6 and laid.has(beside[0]) and not laid.has(beside[1]) and laid.has(beside[2])
+	works.drop_town(t)
+	for i in Towns._tiles_within(world, home, towns.radius[t]):
+		if i != home:
+			world.structure[i] = WorldData.Structure.NONE
+	towns._count_buildings(world, t)
+	_check(rounded, "a street beside the main one goes round a home with nowhere to build again, and lays the rest")
+
+	# Its homes go past its square, never where its streets will go: nearest the fire first
+	# (roundhouses); out at its edge, apart (longhouses); beside one another (courtyard
+	# houses); by a street (tall houses, once its streets are laid).
+	var homes_seen: Array[String] = []
+	for style in Cultures.STYLES:
+		_set_style(world, p, style)
+		if style == TownPlans.Plan.ROWS - TownPlans.Plan.RINGS:
+			Roads._plan_streets(world, t)
+			_lay_roads(world, t)
+		var streets := TownPlans.street_tiles(world, t)
+		var first := towns._building_spot(world, t, WorldData.Structure.HUT)
+		world.structure[first] = WorldData.Structure.HUT
+		var second := towns._building_spot(world, t, WorldData.Structure.HUT)
+		world.structure[first] = WorldData.Structure.NONE
+		var together := Towns._around(world, first).has(second)
+		homes_seen.append("%d %d%s%s%s" % [PathFinder.distance(world, home, first), PathFinder.distance(world, home, second),
+				" beside" if together else " apart", " by a street" if TownPlans._by_street(world, first) else "",
+				" on a street" if streets.has(first) or streets.has(second) else ""])
+	var homes_drawn := "; ".join(homes_seen)
+	_check(homes_seen[0].begins_with("2 2") and homes_seen[1] == "4 4 apart" and homes_seen[2].begins_with("2 ")
+			and homes_seen[2].contains("beside") and homes_seen[3].ends_with("by a street")
+			and not homes_drawn.contains("on a street"),
+			"homes go nearest the fire, out at the edge apart, beside one another, or by a street, by style (%s)" % homes_drawn)
+
+	# A longhouse town puts what goes in its yards beside its homes, so each is a farmstead;
+	# a roundhouse town nearest its rings, as it always did.
+	_set_style(world, p, 0)
+	var yard := TownPlans.yard_spot(world, t)
+	var farmstead := -1
+	for i in Walls.ring(world, home, towns.radius[t]):
+		if Towns._open(world, i) and not towns.lanes_of(world, t).has(i) and not TownPlans.street_tiles(world, t).has(i) \
+				and (farmstead < 0 or PathFinder.distance(world, yard, i) > PathFinder.distance(world, yard, farmstead)):
+			farmstead = i
+	world.structure[farmstead] = WorldData.Structure.HUT
+	var unmoved := TownPlans.yard_spot(world, t) == yard
+	_set_style(world, p, 1)
+	var barn := TownPlans.yard_spot(world, t)
+	world.structure[farmstead] = WorldData.Structure.NONE
+	_check(unmoved and barn >= 0 and Towns._around(world, barn).has(farmstead),
+			"a longhouse town builds its barns and pens beside its homes, as farmsteads")
+
+	# Its ways bend the plan: the hierarchical lay their square sooner, and their grand street,
+	# a roundhouse town's ring road or others' avenue beside the main street; the egalitarian
+	# later. The mercantile lay a market square on
+	# the main street; the devout a precinct round their temple, leaving room for its modules.
+	_set_style(world, p, 0)
+	var squares: Array[int] = []
+	for order in [0.0, 0.7, -0.7]:
+		_set_ways(world, t, [0.0, 0.0, 0.0, 0.0, 0.0, order])
+		squares.append(_least_size(world, t, func(w: WorldData, town: int) -> bool: return TownPlans.lays_square(w, town)))
+	_set_ways(world, t, [0.0, 0.0, 0.0, 0.0, 0.0, 0.7])
+	_set_size(world, t, 125)
+	var avenue := _plan_shape(world, t)
+	_set_style(world, p, 1)
+	avenue += "; " + _plan_shape(world, t)
+	_set_style(world, p, 0)
+	_set_ways(world, t, plain)
+	var no_avenue := _plan_shape(world, t)
+	_set_size(world, t, 75)
+	var no_market := TownPlans.market_at(world, t) < 0
+	_set_ways(world, t, [0.0, 0.7, 0.0, 0.0, 0.0, 0.0])
+	var market := TownPlans.market_at(world, t)
+	var on_main := PathFinder.distance(world, home, market) == TownPlans.MARKET_OUT \
+			and towns.lanes_of(world, t).has(market) and _plan_shape(world, t) == "2 ways and 6"
+	_set_size(world, t, 74)
+	no_market = no_market and TownPlans.market_at(world, t) < 0
+	_check(proud and str(squares) == "[100, 50, 202]" and avenue == "2 ways and 18; 2 ways and 8" and no_avenue == "2 ways"
+			and on_main and no_market,
+			"the hierarchical lay their square sooner (%s) and their grand street, a ring road or an avenue (%s), whatever their ruler's temper; the mercantile a market square on the main street" % [squares, avenue])
+
+	_set_style(world, p, 1)  # Longhouses: its one street, along its lane.
+	_set_size(world, t, 75)
+	_set_ways(world, t, plain)
+	var temple := -1
+	var kept_clear := towns.lanes_of(world, t)
+	kept_clear.append_array(TownPlans.street_tiles(world, t))
+	for i in Walls.ring(world, home, 2):
+		var clear := not kept_clear.has(i)
+		for next in Towns._around(world, i):
+			clear = clear and not kept_clear.has(next)
+		if clear:
+			temple = i
+			break
+	world.structure[temple] = WorldData.Structure.TEMPLE
+	towns._count_buildings(world, t)
+	var no_precinct := TownPlans.precinct(world, t).is_empty()
+	_set_ways(world, t, [0.0, 0.0, 0.7, 0.0, 0.0, 0.0])
+	var court := TownPlans.precinct(world, t)
+	var priests := Modules.spot(world, t, WorldData.Structure.PRIESTS_HOUSE)
+	var room_kept := priests >= 0 and not court.has(priests) and not court.has(home)
+	Roads._plan_streets(world, t)
+	_lay_roads(world, t)
+	var paved := 0
+	for i in court:
+		paved += 1 if world.roads[i] & Roads.KIND else 0
+	priests = Modules.spot(world, t, WorldData.Structure.PRIESTS_HOUSE)
+	world.structure[priests] = WorldData.Structure.PRIESTS_HOUSE
+	towns._count_buildings(world, t)
+	var grew := TownPlans.precinct(world, t).size() > court.size()
+	_check(no_precinct and not court.is_empty() and room_kept and paved == court.size()
+			and Towns._around(world, temple).has(Modules.spot(world, t, WorldData.Structure.TEMPLE_TOWER)) and grew,
+			"the devout pave a precinct round their temple, leaving room beside it for its modules, and it grows with them")
+	for i in Towns._tiles_within(world, home, towns.radius[t] + 1):
+		if i != home:
+			world.structure[i] = WorldData.Structure.NONE
+			world.roads[i] = 0
+	towns._count_buildings(world, t)
+
+	# The warlike raise their keep as a citadel, on a hill in their rings if there's one, else
+	# at their edge; others by their fire, as a town that doesn't plan does.
+	_set_ways(world, t, [0.7, 0.0, 0.0, 0.0, 0.0, 0.0])
+	var hill := -1
+	for i in Walls.ring(world, home, 3):
+		if not towns.lanes_of(world, t).has(i) and not TownPlans.street_tiles(world, t).has(i):
+			hill = i
+			break
+	world.terrain[hill] = WorldData.Terrain.HILLS
+	var on_hill := towns._building_spot(world, t, WorldData.Structure.KEEP) == hill
+	world.terrain[hill] = WorldData.Terrain.GRASS
+	var at_edge := PathFinder.distance(world, home, towns._building_spot(world, t, WorldData.Structure.KEEP)) == towns.radius[t]
+	_set_ways(world, t, [0.0, 0.0, 0.0, 0.0, 0.0, 0.7])
+	var central := TownPlans.builds_citadel(world, t) == false \
+			and PathFinder.distance(world, home, towns._building_spot(world, t, WorldData.Structure.KEEP)) <= 2
+	_set_ways(world, t, [0.7, 0.0, 0.0, 0.0, 0.0, 0.0])
+	_unteach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	var unplanned := not TownPlans.builds_citadel(world, t)
+	_teach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	_check(on_hill and at_edge and central and unplanned,
+			"the warlike raise their keep as a citadel, on a hill or at their edge; others keep it by the fire")
+
+	# Noxious and fiery trades go by the water or to the edge; clean ones near the centre, by a
+	# street, or by the market square, as does the inn there; a town that doesn't plan puts
+	# them all by the road in, as it always did.
+	_set_ways(world, t, plain)
+	_set_size(world, t, 99)
+	Roads._plan_streets(world, t)
+	_lay_roads(world, t)
+	for i in Towns._tiles_within(world, home, towns.radius[t] + 2):
+		world.wildlife.water_distance[i] = 5
+	var wet := -1
+	for i in Walls.ring(world, home, 3):
+		if Towns._open(world, i) and not towns.lanes_of(world, t).has(i) and not TownPlans.street_tiles(world, t).has(i):
+			wet = i
+			break
+	world.wildlife.water_distance[wet] = 1
+	var tannery := towns._building_spot(world, t, WorldData.Structure.TANNERY)
+	world.wildlife.water_distance[wet] = 5
+	var smithy := towns._building_spot(world, t, WorldData.Structure.SMITHY)
+	var bakehouse := towns._building_spot(world, t, WorldData.Structure.BAKEHOUSE)
+	var inn := towns._building_spot(world, t, WorldData.Structure.INN)
+	var zoned := tannery == wet and PathFinder.distance(world, home, smithy) == towns.radius[t] \
+			and PathFinder.distance(world, home, bakehouse) == 2 and TownPlans._by_street(world, bakehouse) \
+			and PathFinder.distance(world, home, inn) == towns.radius[t]
+	_set_ways(world, t, [0.0, 0.7, 0.0, 0.0, 0.0, 0.0])
+	market = TownPlans.market_at(world, t)
+	var by_market := market >= 0 \
+			and PathFinder.distance(world, market, towns._building_spot(world, t, WorldData.Structure.BAKEHOUSE)) == 2 \
+			and PathFinder.distance(world, market, towns._building_spot(world, t, WorldData.Structure.INN)) == 2
+	_unteach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	world.wildlife.water_distance[wet] = 1
+	var as_ever := towns._building_spot(world, t, WorldData.Structure.TANNERY) == towns._roadside(world, t, towns.lanes_of(world, t))
+	world.wildlife.water_distance[wet] = 5
+	_teach(towns, t, Knowledge.Tech.TOWN_PLANNING)
+	_check(zoned and by_market and as_ever,
+			"noxious trades go by the water or to the edge, clean ones near the centre or by the market, as does the inn; an unplanned town's by the road in")
+
+	# A close-knit village grows bigger before it splits, an open one splits sooner, though
+	# never sooner than a band; a band splits as it always did.
+	var splits: Array[float] = []
+	for ways: Array in [plain, [0.0, 0.0, 0.0, 0.0, 0.7, 0.0], [0.0, 0.0, 0.0, 0.7, 0.0, 0.0],
+			[0.0, 0.0, 0.0, 1.5, -1.5, 0.0]]:
+		_set_ways(world, t, ways)
+		splits.append(TownPlans.split_size(world, t))
+	towns.settled[t] = 1
+	splits.append(TownPlans.split_size(world, t))
+	towns.settled[t] = 2
+	_check(splits[0] == Humans.VILLAGE_SPLIT and splits[1] > Humans.VILLAGE_SPLIT and splits[2] < Humans.VILLAGE_SPLIT
+			and splits[2] > Humans.SPLIT_SIZE and splits[3] == Humans.SPLIT_SIZE and splits[4] == Humans.SPLIT_SIZE,
+			"a close-knit village grows bigger before it splits, and an open one splits sooner (%s)" % [splits])
+
+
+## Town `t`'s plan's streets (TownPlans.streets) but its square: "N ways" out from its fire,
+## and the length of each of the rest, in order.
+func _plan_shape(world: WorldData, t: int) -> String:
+	var ways := 0
+	var rest: Array[String] = []
+	var square := Walls.ring(world, world.towns.home[t], 1)
+	for street: Array in TownPlans.streets(world, t):
+		var tiles: PackedInt32Array = street[0]
+		if not street[1]:
+			ways += 1
+		elif tiles != square:
+			rest.append(str(tiles.size()))
+	return "%d ways%s" % [ways, "" if rest.is_empty() else " and " + "+".join(rest)]
+
+
+## The fewest people town `t` needs for `test` (a TownPlans check of a world and a town).
+func _least_size(world: WorldData, t: int, test: Callable) -> int:
+	for n in range(1, 1000):
+		_set_size(world, t, n)
+		if test.call(world, t):
+			return n
+	return -1
+
+
+## Gives people `p` a seed that builds in `style` (Cultures.style).
+func _set_style(world: WorldData, p: int, style: int) -> void:
+	while world.cultures.style(p) != style:
+		world.cultures.seeds[p] += 1
 
 
 func _dense_word(towns: Towns, t: int) -> String:

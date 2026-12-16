@@ -7,14 +7,15 @@ extends RefCounted
 ## along a road is quicker (walk), and travellers going far plan their way along the roads
 ## where that's quicker (route).
 ##
-## Each month a village that knows roads lays out streets from its fire to its edge
-## (_plan_streets), in proportion to it: a village of two rings its one street, along its lane
-## (Towns.lanes_of); one of more rings three, in every other direction, along the lines it
-## laid them first; once it knows town planning, a paved square round its fire too (once it's
-## a town: TownPlans.TOWN_SIZE), and six streets once it's a city of four rings; paved once it
-## knows masonry. Its road builders (RoadWorks) lay them a tile at a time, pulling down racks
-## and pits in the way (built again in the yards), and dwellings whose households have room to
-## build again (a street waits for one that hasn't): so towns reshape themselves as they grow
+## Each month a village that knows roads lays out its streets (_plan_streets) as its plan has
+## them (TownPlans.streets), in proportion to it: a village of two rings its one street, along
+## its lane (Towns.lanes_of); one of more rings, until it knows town planning, three out from
+## its fire, in every other direction, along the lines it laid them first; and once it does,
+## its people's plan (TownPlans.Plan), with a paved square round its fire once it's a town, and
+## what its ways add; paved once it knows masonry. Its road builders (RoadWorks) lay them a
+## tile at a time, pulling down racks and pits in the way (built again in the yards), and
+## dwellings whose households have room to build again (a street out from the fire waits for
+## one that hasn't, and a square goes round it): so towns reshape themselves as they grow
 ## (TownPlans, which grows their rings). Where a street runs out through the walls stands a
 ## gate.
 ## Once a year a capital that knows roads has a road built to each of its vassals, and a town
@@ -144,57 +145,40 @@ static func _plan_streets(world: WorldData, t: int) -> void:
 	if world.road_works.is_building(t, true):
 		return
 	var kind := Kind.STONE if towns.knows(t, Knowledge.Tech.MASONRY) else Kind.DIRT
-	var planned := towns.knows(t, Knowledge.Tech.TOWN_PLANNING)
-	var home := towns.home[t]
-	var reach: int = towns.radius[t]
-	# The square round its fire, if it lays one, and each street's tiles, out to where water or
-	# a building that stays ends it; and the homes in their way, which come down only as far as
+	# Its plan's streets: each out from its fire to where water or a building that stays ends
+	# it, or round them (a square); and the homes in their way, which come down only as far as
 	# the town has room to build them again.
-	var lines: Array[PackedInt32Array] = []
+	var lines := TownPlans.streets(world, t)
 	var taken := PackedInt32Array()
 	var homes := 0
-	var square := TownPlans.lays_square(towns, t)
-	if square:
-		var ring := Walls.ring(world, home, 1)
-		for i in ring:
-			homes += 1 if Towns.DWELLINGS.has(world.structure[i]) and can_lay(world, i, true) else 0
-		lines.append(ring)
-		taken.append_array(ring)
-	var ways := PackedInt32Array()
-	if reach <= Towns.BASE_RADIUS:
-		var lane := home % 3  # A village's one street, along its lane (Towns.lanes_of).
-		ways = PackedInt32Array([lane, lane + 3])
-	elif planned and reach >= MOST_RADIUS and towns.size[t] >= TownPlans.CITY_SIZE:
-		ways = PackedInt32Array([0, 1, 2, 3, 4, 5])
-	else:
-		var first := _street_lines(world, t)
-		ways = PackedInt32Array([first, first + 2, first + 4])
-	for direction in ways:
-		var line := PackedInt32Array()
-		var at := home
-		for step in reach:
-			at = world.neighbour_table[at * 6 + direction]
-			if at < 0 or (not can_lay(world, at, true) and world.roads[at] & KIND == 0):
-				break
-			line.append(at)
-			homes += 1 if Towns.DWELLINGS.has(world.structure[at]) and not taken.has(at) else 0
-		lines.append(line)
-		taken.append_array(line)
+	for street: Array in lines:
+		var tiles: PackedInt32Array = street[0]
+		if not street[1]:
+			for k in tiles.size():
+				if not can_lay(world, tiles[k], true) and world.roads[tiles[k]] & KIND == 0:
+					tiles = tiles.slice(0, k)
+					street[0] = tiles
+					break
+		for at in tiles:
+			if Towns.DWELLINGS.has(world.structure[at]) and can_lay(world, at, true) and not taken.has(at):
+				homes += 1
+		taken.append_array(tiles)
 	var room := _room_for_homes(world, t, taken, homes) if homes > 0 else 0
 	var path := PackedInt32Array()
-	for k in lines.size():
-		for at in lines[k]:
+	for street: Array in lines:
+		var goes_round: bool = street[1]
+		for at: int in street[0]:
 			if path.has(at):
-				continue  # (Where a street crosses the square.)
+				continue  # (Where streets cross.)
 			if Towns.DWELLINGS.has(world.structure[at]) and can_lay(world, at, true):
 				if room == 0:
-					if square and k == 0:
-						continue  # The square goes round it for now,
+					if goes_round:
+						continue  # A square goes round it for now,
 					break  # and a street waits: its household would have nowhere to build again.
 				room -= 1
 			_add_street(world, path, at, kind)
 	if kind == Kind.STONE:
-		for i in Towns._tiles_within(world, home, reach):
+		for i in Towns._tiles_within(world, towns.home[t], towns.radius[t]):
 			if world.roads[i] & KIND == Kind.DIRT:
 				_add_street(world, path, i, kind)  # The rest of its streets, paved too.
 	if not path.is_empty():
