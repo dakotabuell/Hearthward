@@ -83,7 +83,15 @@ taking the harvest to the barns, 2026-12-15:
   or the ease of trading, as their ways lean (foragers still follow the food); oases at the
   only water for a day's walk; and the busiest markets, towns that trade regularly with five
   others or more (three at an oasis), become trading hubs, which traders seek out, whose
-  markets keep dues, and which want inns sooner.
+  markets keep dues, and which want inns sooner;
+- plans of their own (towns that grow into cities, part 3): with town planning, each people
+  lays out its towns its own way (roundhouses in rings round the fire, longhouses as
+  farmsteads, courtyard houses in blocks on narrow lanes, tall houses in rows along straight
+  streets), bent by its ways (squares, market squares, temple precincts, grand streets and
+  ring roads, citadels), with the noxious trades at the edge or by water, and close-knit
+  villages that would rather grow than split;
+- harvests to the barns (the food question, after part 3): a reaper laden nearer a barn than
+  the fire takes the harvest there, and goes back to reaping until their trip is done.
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
@@ -175,10 +183,19 @@ Relations).
   food nearby runs low.
 - A band that knows how to store food and build huts can settle down as a
   **homestead**, and with farming becomes a **village** that stays put.
+- **Growing into a town or city.** A village builds its homes, workshops and public
+  buildings on rings round its fire, and its barns, pens and pits in yards beyond them.
+  When it's full it grows another ring, up to four; its homes pack tighter as it learns
+  (rows of houses, then tenements); and once it knows town planning, its people lay it out
+  their own way, bent by their ways. Village, town and city are words for its size: under
+  100 people, under 250, and more. To come: walls round its core and suburbs outside them,
+  and homes of its own for each household to set out from (towns that grow into cities,
+  part 4).
 - **Splitting.** A town that grows too big, goes hungry, or quarrels (over a new leader
-  or, later, a faith) splits: a party leaves to found a new town nearby, taking its
-  knowledge and beliefs. It starts with a kinship bond to the old town, or bad blood if
-  it left in a quarrel.
+  or, later, a faith) splits: a party leaves to found a new town nearby, where there's food
+  enough and then what its ways look for (timber, stone, clay, good soil or trade), taking
+  its knowledge and beliefs. It starts with a kinship bond to the old town, or bad blood if
+  it left in a quarrel. How big a village grows before it splits goes by its ways too.
 
 ### Peoples
 
@@ -234,7 +251,9 @@ Copper, Bronze and Iron Ages.
 Buildings stand on tiles. They take labour and materials, and better ones come with
 knowledge: hide tents and a fire pit, then huts, storage pits and drying racks, then
 longhouses, granaries, pens and palisades, then mud brick and stone, shrines and
-temples. A town rebuilds one building at a time, so a village changes gradually.
+temples. A town rebuilds one building at a time, so a village changes gradually. Each
+people builds in its own style and its region's way; buildings take up their tile, so people
+go round them and along the streets; and a town's plan sets what goes where.
 
 ### Farming and herding
 
@@ -300,7 +319,8 @@ the Society techs.
 ### Watching
 
 - **Chronicle**: a history of the world, newest first: bands founded and split, first
-  contacts, discoveries, raids, wars, famines, peoples dying out.
+  contacts, discoveries, raids, wars, famines, peoples dying out. The annals keep its
+  major events for good (the History panel).
 - **Inspect**: point at a person to see who they are and what they're doing; click a
   town for its people, stores, knowledge, beliefs and relations.
 - **Follow** a person or town with the camera (later).
@@ -317,7 +337,11 @@ lookups go through per-tile and per-square indexes. Budgets on a Large map:
 - Later phases: at most about 10 ms per day for people and towns. Big towns may need
   their people simulated as a group, with only some shown one by one.
 
-The benchmark (`tests/benchmark.gd`) tracks this from Phase 1 on.
+The benchmark (`tests/benchmark.gd`) tracks this from Phase 1 on. The busiest of it, the
+people's walking and their towns' looking for food, runs in a native core ("Scale", below).
+Late in a world, cost follows its people: at year 301 a Medium world costs 3.2 to 4.1 ms a
+day for every 1,000 (2026-12-15), so by about 10,000 people it's as much as 16× keeps up
+with.
 
 ## Roadmap
 
@@ -4046,6 +4070,8 @@ core, the benchmark against the last commit, and 300-year Medium runs on two see
    the core (the designer's choice, 2026-12-14, when part 3 found them filling their rings
    like any town's), and people set out for their work from their homes, not the fire (the
    designer's choice, 2026-12-15, for the food question: see harvests to the barns, below).
+   Written up, with where things stand and the questions for the designer, in
+   `build/issues/towns-grow-into-cities-part-4.md`.
 
 Principles (the ticket's): gradual, as the tech tree is, each step answering a need
 (crowding, defence, trade, prestige) and coming with knowledge and culture; weighed, not
@@ -5007,7 +5033,8 @@ and caravans, whose mechanics are involved enough for their own, in `caravans.md
 - outposts and forts for large realms, guarding borders and routes and basing patrols.
 
 Towns that grow into cities (Choices for the designer, 4) is under way: see its section
-above.
+above. Its last part, walls and suburbs, farmsteads and setting out from home, is written
+up with the designer's questions in `build/issues/towns-grow-into-cities-part-4.md`.
 
 Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
 naval combat (decision 8), kingdoms
@@ -5098,6 +5125,10 @@ food holding growth in check. Fast forward came first.
    build walls; capitals and wealthy trade hubs too)." The ticket's text is in
    `build/issues/towns-grow-into-cities.md`.
 
+   Parts 1 to 3 answered it (2026-12-13 to 15): villages house 94 to 100% of their people
+   from year 51 on, none of 30 or more without a home, and nearly all that know priests
+   have a temple. Part 4, walls and suburbs, is to come.
+
 ### Scale: the simulation as a native core (in progress)
 
 On 2026-11-28, after Phase 8b, the designer raised breaking the simulation out of Godot,
@@ -5183,6 +5214,16 @@ On the same world over the same 120 days from year 160: an ask costs 16.4 µs (f
 asking for work 4.4 ms a day (from 8.8), and a day 27.6 ms (from 31.8; 38.0 on GDScript
 alone, where asking costs 7.3 ms). What's left of an ask: farm work (6 µs, scanning the
 town's fields), the firewood search (3 µs) and the rest.
+
+**Where it stands (2026-12-15).** Nothing more has moved into the core since, while every
+phase since has added to a day. Towns that grow into cities' 300-year Medium runs ended with
+9,000 to 10,500 people at 29 to 39 ms a day (3.2 to 4.1 ms for every 1,000): about as much
+as 16× keeps up with. The first pass still takes those idling, going to work, going home
+and moving camp. Reapers taking the harvest to a barn (2026-12-15) walk in GDScript, about
+0.65 ms a day on a year-301 world, to move into the core with part 4 of that ticket, when
+people set out from homes of their own and the core's walks change anyway. The steps listed
+above are still to come; their order should be measured again on a year-301 world before
+starting, as a day's work and the towns' round have grown since.
 
 ## Open questions
 

@@ -58,9 +58,11 @@ Run them from the project folder. They're bash, for macOS and Linux.
 Parts of the simulation run in C++ for speed: a GDExtension built with
 [godot-cpp](https://github.com/godotengine/godot-cpp) (kept in `native/godot-cpp/`,
 against Godot's 4.7 API). So far it takes the people's first pass over each day (everyone
-idling about camp or walking somewhere), and looks for food for those who ask their town
-for work (see "Scale" in [docs/humans-plan.md](humans-plan.md)). Build it with CMake
-and a C++17 compiler (Xcode's command line tools on macOS):
+idling about camp, going to work, going home or moving camp), and looks for food for those
+who ask their town for work; the rest of their turns, the other walks among them (a hunter
+on the chase, a reaper taking the harvest to a barn), are the GDScript's (see "Scale" in
+[docs/humans-plan.md](humans-plan.md)). Build it with CMake and a C++17 compiler (Xcode's
+command line tools on macOS):
 
 ```sh
 native/build.sh

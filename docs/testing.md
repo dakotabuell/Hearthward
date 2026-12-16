@@ -17,7 +17,7 @@ The test writes its own settings file and save folder and removes them when it e
 so your settings and saves are never touched.
 
 [tests/smoke_test.gd](../tests/smoke_test.gd) goes through the menus, makes, saves and loads
-worlds, and checks each of the simulation's systems: over 300 checks, each printed as it
+worlds, and checks each of the simulation's systems: over 450 checks, each printed as it
 passes, ending with "Smoke test passed." It also checks that the native core does exactly
 what the GDScript does. Run it a second time on GDScript alone, which is how the game runs
 wherever the native library is missing:
@@ -64,6 +64,21 @@ long runs.
 | `--peoples`    | Add each people's numbers and the world's networks to each line, and print each people's ways at the end |
 | `--no-check`   | Don't check the world's bookkeeping                                 |
 | `--save`       | Save the world at the end, to load it from the main menu and look around |
+
+### Comparing two versions
+
+To see what a change does to how worlds go, run the old code and the new on from the same
+saved world, a few years each: for example `--load NAME --years 10` in a copy of the
+project at the last commit (a git worktree, say), and again in your own. A world runs the
+same way every time, so the two differ only by the change. Both copies are the same project
+to Godot, so they share the saved worlds.
+
+Two long runs from a new world can't show a change of a few percent: they part ways within
+their first century, and then have their wars, plagues and bad harvests at other times.
+Harvests to the barns, for example, cut deaths from hunger by 11 to 24% over ten years from
+the same worlds, while its 300-year runs moved by more than that on a change that only
+broke ties differently (see [humans-plan.md](humans-plan.md), "Harvests to the barns").
+To compare what a day costs, time the two the same way, alternating, one at a time.
 
 ## Benchmark
 
