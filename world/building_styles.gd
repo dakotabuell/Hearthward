@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## Every styled building (KINDS: tents, huts, timber and stone houses, temples of timber and
 ## of stone, inns, barns, the artisans' workshops and works, great temples with their
-## priests' houses and towers, and ruling houses' stone and royal tombs) is drawn for its
+## priests' houses and towers, ruling houses' stone and royal tombs, and the homes a town packs
+## tighter, rows of timber and of stone and tenements) is drawn for its
 ## town's region (Region: the lie of the land round its camp, region_at) and in its people's
 ## style (Cultures.style). Each style builds in shapes of its own (FORMS), in colours of its
 ## own: thatch and timber builds roundhouses, turf and tar longhouses, whitewash and
@@ -41,12 +42,14 @@ const KINDS: Array[int] = [WorldData.Structure.TENT, WorldData.Structure.HUT, Wo
 		WorldData.Structure.MASONS_YARD, WorldData.Structure.BREWERY, WorldData.Structure.BAKERY,
 		WorldData.Structure.CANDLE_WORKS, WorldData.Structure.MINT, WorldData.Structure.CURING_HOUSE,
 		WorldData.Structure.GREAT_TEMPLE, WorldData.Structure.PRIESTS_HOUSE, WorldData.Structure.TEMPLE_TOWER,
-		WorldData.Structure.TOMB, WorldData.Structure.ROYAL_TOMB]
+		WorldData.Structure.TOMB, WorldData.Structure.ROYAL_TOMB, WorldData.Structure.ROW_HOUSES,
+		WorldData.Structure.STONE_ROW, WorldData.Structure.TENEMENT]
 const KIND_LABELS: Array[String] = ["tent", "hut", "house", "stone_timber_house", "stone_house", "temple",
 		"stone_temple", "inn", "barn", "pottery", "smithy", "carpentry", "weavery", "dyeworks", "tannery", "lodge",
 		"brewhouse", "bakehouse", "chandlery", "goldsmithy", "smokehouse", "pottery_works", "ironworks", "joinery",
 		"cloth_hall", "dyers_hall", "tanyard", "masons_yard", "brewery", "bakery", "candle_works", "mint",
-		"curing_house", "great_temple", "priests_house", "temple_tower", "tomb", "royal_tomb"]
+		"curing_house", "great_temple", "priests_house", "temple_tower", "tomb", "royal_tomb", "row_houses",
+		"stone_row", "tenement"]
 ## Two variants of each style in a sheet: in each State's block, columns 2 × style and
 ## 2 × style + 1.
 const VARIANTS := 2
@@ -67,7 +70,8 @@ const NAMES: Array = [
 			"round pottery works", "round ironworks", "round joinery", "round cloth hall", "round dyers' hall",
 			"round tanyard", "round masons' yard", "round brewery", "round bakery", "round candle works",
 			"round mint", "round curing house", "great round temple", "round priests' house", "round tower",
-			"beehive tomb", "great drum tomb"],
+			"beehive tomb", "great drum tomb", "cluster of roundhouses", "cluster of stone roundhouses",
+			"round tenement"],
 	["ridge tent", "long hut", "longhouse", "stone-and-timber longhouse", "stone longhouse", "hall temple",
 			"towered stone hall", "long inn", "long barn", "long pottery", "long smithy", "long carpenter's shop",
 			"long weaving shed", "long dye works", "long tannery", "long masons' lodge", "long brewhouse",
@@ -75,7 +79,7 @@ const NAMES: Array = [
 			"long pottery works", "long ironworks", "long joinery", "long cloth hall", "long dyers' hall",
 			"long tanyard", "long masons' yard", "long brewery", "long bakery", "long candle works",
 			"long mint", "long curing house", "great towered hall", "long priests' house", "bell tower",
-			"long stone tomb", "great ship mound"],
+			"long stone tomb", "great ship mound", "longhouse row", "stone longhouse row", "galleried tenement"],
 	["domed tent", "walled hut", "courtyard house", "galleried courtyard house", "courtyard villa", "walled temple",
 			"columned temple", "courtyard inn", "walled farmyard", "courtyard pottery", "courtyard smithy",
 			"courtyard carpenter's shop", "courtyard weaving shed", "courtyard dye works", "courtyard tannery",
@@ -84,7 +88,8 @@ const NAMES: Array = [
 			"courtyard pottery works", "courtyard ironworks", "courtyard joinery", "courtyard cloth hall",
 			"courtyard dyers' hall", "courtyard tanyard", "courtyard masons' yard", "courtyard brewery",
 			"courtyard bakery", "courtyard candle works", "courtyard mint", "courtyard curing house",
-			"great columned temple", "cloistered priests' house", "gate tower", "temple tomb", "mausoleum"],
+			"great columned temple", "cloistered priests' house", "gate tower", "temple tomb", "mausoleum",
+			"block of courtyard houses", "stone block of courtyard houses", "courtyard tenement"],
 	["tall tent", "raised hut", "tall house", "stone-and-timber tall house", "tower house", "tiered temple",
 			"spired temple", "tall inn", "tall barn", "tall pottery", "tall smithy", "tall carpenter's shop",
 			"tall weaving shed", "tall dye works", "tall tannery", "tall masons' lodge", "tall brewhouse",
@@ -92,7 +97,7 @@ const NAMES: Array = [
 			"tall pottery works", "tall ironworks", "tall joinery", "tall cloth hall", "tall dyers' hall",
 			"tall tanyard", "tall masons' yard", "tall brewery", "tall bakery", "tall candle works",
 			"tall mint", "tall curing house", "great tiered temple", "tall priests' house", "spired tower",
-			"tower tomb", "great tower tomb"],
+			"tower tomb", "great tower tomb", "row of tall houses", "row of stone tall houses", "tall tenement"],
 ]
 ## What's remembered of a burned or ruined building (WorldData.remains): its Structure, plus
 ## 256 times one more than its look, plus FLOOD_DAMAGE if a flood damaged it, not fire.

@@ -59,6 +59,9 @@ const int KIND_PRIESTS_HOUSE = 34;
 const int KIND_TEMPLE_TOWER = 35;
 const int KIND_TOMB = 36;  // A ruling house's stone tomb, and its royal tomb.
 const int KIND_ROYAL_TOMB = 37;
+const int KIND_ROW_HOUSES = 38;  // The homes a town packs tighter: rows of timber and of stone, and tenements.
+const int KIND_STONE_ROW = 39;
+const int KIND_TENEMENT = 40;
 const int STYLES = 4;
 const int STATE_COLUMNS = 8;  // STYLES times two variants.
 const int STATE_DAMAGED = 1;
@@ -278,6 +281,9 @@ const int S_ROYAL_TOMB = 76;
 const int S_FOUNTAIN = 77;
 const int S_STATUE = 78;
 const int S_MONUMENT = 79;
+const int S_ROW_HOUSES = 80;
+const int S_STONE_ROW = 81;
+const int S_TENEMENT = 82;
 
 // Colours for tiles seen from far away.
 const vec3 DITCH_WATER = vec3(0.24, 0.47, 0.62);
@@ -506,6 +512,9 @@ int building_kind(int built) {
 		case S_TEMPLE_TOWER: return KIND_TEMPLE_TOWER;
 		case S_TOMB: return KIND_TOMB;
 		case S_ROYAL_TOMB: return KIND_ROYAL_TOMB;
+		case S_ROW_HOUSES: return KIND_ROW_HOUSES;
+		case S_STONE_ROW: return KIND_STONE_ROW;
+		case S_TENEMENT: return KIND_TENEMENT;
 	}
 	if (built >= S_POTTERY && built <= S_CURING_HOUSE) {
 		return KIND_POTTERY + built - S_POTTERY;
@@ -682,10 +691,12 @@ vec3 far_colour(int feature, int variant, int built, int style, vec3 ground, vec
 		return mix(ground, FIRE, 0.6);
 	}
 	if (built == S_HUT || built == S_TEMPLE || built == S_HOUSE || built == S_STONE_TIMBER_HOUSE || built == S_INN
-			|| built == S_BARN || (built >= S_POTTERY && built <= S_CURING_HOUSE) || built == S_PRIESTS_HOUSE) {
+			|| built == S_BARN || (built >= S_POTTERY && built <= S_CURING_HOUSE) || built == S_PRIESTS_HOUSE
+			|| built == S_ROW_HOUSES || built == S_TENEMENT) {
 		return mix(ground, ROOFS[clamp(style, 0, 11)], 0.6);  // Its people's roofs, in its region.
 	}
-	if (built == S_STONE_HOUSE || built == S_STONE_TEMPLE || built == S_GREAT_TEMPLE || built == S_TEMPLE_TOWER) {
+	if (built == S_STONE_HOUSE || built == S_STONE_TEMPLE || built == S_GREAT_TEMPLE || built == S_TEMPLE_TOWER
+			|| built == S_STONE_ROW) {
 		return mix(mix(ground, STONE_GREY, 0.4), ROOF_TILES, 0.35);
 	}
 	if (built == S_GROVE) {

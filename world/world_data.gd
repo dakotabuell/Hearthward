@@ -34,7 +34,10 @@ enum Vegetation { NONE, GRASS, TALL_GRASS, FLOWERS, TREES, PINES, WHEAT, BEANS, 
 ## modules, beside it (Modules): its priests' house and tower, and its faith's sacred place,
 ## a GROVE, SACRED_POOL, CARVED_POLES, CAIRN or ALTAR by its spirit. A BARROW, a TOMB and a
 ## ROYAL_TOMB are a ruling house's tomb, past its town's fields (Tombs); a FOUNTAIN, a STATUE
-## and a MONUMENT stand in a town's square (Decorations).
+## and a MONUMENT stand in a town's square (Decorations). Last, the homes a town packs tighter
+## as it grows (TownPlans.dense_home): ROW_HOUSES, a row of timber houses sharing their walls;
+## a STONE_ROW, a row of them in stone; and a TENEMENT, a block of storeys round a stair, in a
+## planned city. How many households each dwelling shelters is Humans.HOUSEHOLDS.
 enum Structure {
 	NONE, TENT, CAMPFIRE, HUT, DRYING_RACK, STORAGE_PIT, SITE, GARDEN, DITCH, WELL,
 	DAMAGED_HUT, DAMAGED_RACK, DAMAGED_PIT, DAMAGED_WELL, RUIN, PEN, SHRINE, TEMPLE, STONES,
@@ -47,6 +50,7 @@ enum Structure {
 	BRICKWORKS, OIL_PRESS, SAWMILL, FULLING_MILL, HAMMER_MILL, HORSE_MILL,
 	GREAT_TEMPLE, PRIESTS_HOUSE, TEMPLE_TOWER, GROVE, SACRED_POOL, CARVED_POLES, CAIRN, ALTAR,
 	BARROW, TOMB, ROYAL_TOMB, FOUNTAIN, STATUE, MONUMENT,
+	ROW_HOUSES, STONE_ROW, TENEMENT,
 }
 ## Buildings take up their tile (docs/humans-plan.md, Phase 8j): the solid ones, by
 ## Structure, can be gone into (as the end of a way) and out of, but never through, by people
@@ -59,7 +63,8 @@ const SOLID: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1,
 		1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 		1, 1, 1, 1, 1, 1,
 		1, 1, 1, 0, 0, 0, 0, 0,
-		0, 1, 1, 0, 0, 0]
+		0, 1, 1, 0, 0, 0,
+		1, 1, 1]
 ## The buildings with a roof to go in under: someone inside one isn't drawn (PeopleLayer).
 ## (Workshops and works have their yards, where their artisans are seen at work, as a
 ## brickworks has.)
@@ -68,7 +73,8 @@ const INDOORS: Array[int] = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		0, 1, 1, 1, 1, 1,
 		1, 1, 1, 0, 0, 0, 0, 0,
-		0, 0, 0, 0, 0, 0]
+		0, 0, 0, 0, 0, 0,
+		1, 1, 1]
 ## The ore a tile holds (see WorldGenerator.lay_ore). Saves store these numbers: only ever
 ## add new ones at the end. Gold and silver, from GOLD on, are precious: worked into
 ## treasure, not tools (Towns.found).

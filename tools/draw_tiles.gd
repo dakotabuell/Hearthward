@@ -12,7 +12,8 @@ extends SceneTree
 ## that order (tents, huts, timber houses, stone-and-timber houses, stone houses, temples of
 ## timber and of stone, inns, barns, then the workshops in Artisans.Trade's order and the works
 ## they grow into, each its workshop with a hall rising behind it, then great temples, priests'
-## houses and temple towers, and ruling houses' stone and royal tombs), and a block of columns
+## houses and temple towers, ruling houses' stone and royal tombs, and the homes a town packs
+## tighter: rows of timber and of stone, and tenements), and a block of columns
 ## for each BuildingStyles.State (standing,
 ## burned, ruined, flooded), each with two columns for each people's style
 ## (Cultures.STYLE_NAMES, in order), two variants of it, in cells of 16 × 24 as below. Each style builds in its own shapes (Form: roundhouses, longhouses,
@@ -324,6 +325,9 @@ const TEMPLE_LABELS: Array[String] = ["great_temple", "priests_house", "temple_t
 ## A ruling house's stone tomb, and its royal tomb (BuildingStyles.KIND_LABELS, after them):
 ## drawn by _tomb.
 const TOMB_LABELS: Array[String] = ["tomb", "royal_tomb"]
+## The homes a town packs tighter (BuildingStyles.KIND_LABELS, last): rows of timber and of
+## stone, and tenements, drawn by _dense_home.
+const DENSE_LABELS: Array[String] = ["row_houses", "stone_row", "tenement"]
 ## The trades whose workshops keep a fire going (a kiln, a forge, a copper, an oven, a tallow
 ## pot, a crucible, a smoking fire), smoke rising from them.
 const FIRED: Array[String] = ["pottery", "smithy", "brewhouse", "bakehouse", "chandlery", "goldsmithy", "smokehouse"]
@@ -444,6 +448,9 @@ func _draw_building(label: String, region: int, style: int, variant: int, base: 
 		return
 	if TOMB_LABELS.has(label):
 		_tomb(label == "royal_tomb", style, region, variant, base)
+		return
+	if DENSE_LABELS.has(label):
+		_dense_home(label, style, region, variant, base)
 		return
 	match style:
 		Form.ROUND:
@@ -4006,6 +4013,419 @@ func _mud_tower(base: Image, variant: int, left: int, right: int, top: int, ston
 		_line(base, Vector2i(right - 1, top - 4), Vector2i(right - 1, top - 2), TIMBER_DARK)
 		_line(base, Vector2i(left, top - 5), Vector2i(right, top - 5), THATCH_SHADE)
 	_note(Plan.BOX, left, right, 21, top - 1, Walling.STONE if stone_foot else Walling.MUD)
+
+
+# --- Homes packed tighter (towns that grow into cities, part 2) ------------------------------
+
+## A home a town packs tighter (DENSE_LABELS) in a people's style (`form`) and its region's
+## way, its parts noted for its ruin: a row of houses sharing their walls, of timber
+## ("row_houses") or of stone ("stone_row"), or a tenement, storeys over a stone ground floor.
+func _dense_home(label: String, form: int, region: int, variant: int, base: Image) -> void:
+	var stone := label == "stone_row"
+	var tenement := label == "tenement"
+	match form:
+		Form.ROUND:
+			if tenement:
+				_round_tenement(region, variant, base)
+			else:
+				_round_row(stone, region, variant, base)
+		Form.LONG:
+			if tenement:
+				_long_tenement(region, variant, base)
+			else:
+				_long_row(stone, region, variant, base)
+		Form.COURT:
+			if tenement:
+				_court_tenement(region, variant, base)
+			else:
+				_court_row(stone, region, variant, base)
+		_:
+			if tenement:
+				_tall_tenement(region, variant, base)
+			else:
+				_tall_row(stone, region, variant, base)
+
+
+## Small dark windows at (x, y) for each x of `xs`, framed above in `frame` if it's seen (not
+## transparent).
+func _windows(base: Image, xs: Array, y: int, frame := Color(0, 0, 0, 0)) -> void:
+	for x: int in xs:
+		_paint(base, x, y, CHAR)
+		if frame.a > 0.0:
+			_paint(base, x, y - 1, frame)
+
+
+## A line of `color` round a dome (`center`, `foot`, `rx` and `ry`, as _dome) and down both
+## sides of the drum under it to `below`, over what's drawn behind it only, so the two read
+## apart: drawn before the dome and its drum.
+func _rim(base: Image, center: float, foot: int, rx: float, ry: float, below: int, color: Color) -> void:
+	for y in range(foot - ceili(ry + 1.0), below + 1):
+		for x in range(_from(center, rx + 1.0), _to(center, rx + 1.0) + 1):
+			if x < 0 or x >= CELL.x or base.get_pixel(x, y).a < 0.5:
+				continue
+			var dy := minf(y - foot, 0.0)
+			if Vector2((x + 0.5 - center) / (rx + 1.0), dy / (ry + 1.0)).length() <= 1.0 \
+					and Vector2((x + 0.5 - center) / rx, dy / ry).length() > 1.0:
+				_paint(base, x, y, color)
+
+
+## A cluster of roundhouses, their walls joined (of stone and under cones of tiles, `stone`):
+## two behind and one before them, each under its own cone of thatch (of shingles in the
+## mountains, its walls of fieldstone); in the desert, domes of mud on low drums (of tiles on
+## drums of stone), knobs on their tops, the near one's doorway in a painted frame (as a house
+## of mud's). Smoke from one of them.
+func _round_row(stone: bool, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var walling := Walling.STONE if stone else (Walling.MUD if desert else (Walling.FIELDSTONE if alpine
+			else Walling.DAUB))
+	var roofing := Roofing.SHINGLES if alpine else (Roofing.TILES if stone else Roofing.STRAW)
+	_shadow(base, Vector2i(8, 21), 8.5, 1.7, 0.3)
+	for left: int in [0, 8]:
+		var center := left + 4.0
+		if desert:
+			_wall(base, left, left + 7, 15, 18, walling, true)
+			_dome(base, center, 14, 3.5, 4.5, Roofing.TILES if stone else Roofing.MUD, stone)
+			_paint(base, left + 3, 9, STONE_DARK if stone else THATCH_DARK)
+			_note(Plan.ROUND, left, left + 7, 18, 14, walling, stone, not stone)
+		else:
+			_wall(base, left, left + 7, 14, 18, walling, true)
+			_cone(base, center, 3 if alpine else 5, 14, 4.5, roofing, stone, 0.9)
+			_note(Plan.ROUND, left, left + 7, 18, 14, walling, stone)
+		_paint(base, left + (5 if left == 0 else 2), 16, CHAR)
+	if desert:
+		_rim(base, 8.0, 16, 4.5, 5.5, 20, _roof_edge(stone))
+		_wall(base, 3, 12, 17, 21, walling, true)
+		_dome(base, 8.0, 16, 4.5, 5.5, Roofing.TILES if stone else Roofing.MUD, stone)
+		_paint(base, 7, 10, STONE_DARK if stone else THATCH_DARK)
+		var door := 6 if variant == 0 else 8
+		_door(base, door, 21, 4 if stone else 3, 3 if stone else 2, CHAR, stone)
+		if not stone:
+			for y in range(18, 22):
+				_paint(base, door - 1, y, OCHRE_PAINT)
+				_paint(base, door + 2, y, OCHRE_PAINT)
+			_line(base, Vector2i(door - 1, 18), Vector2i(door + 2, 18), OCHRE_PAINT)
+		_note(Plan.ROUND, 3, 12, 21, 16, walling, stone, not stone)
+	else:
+		var eave := 16 if alpine else 17
+		_wall(base, 3, 12, eave, 21, walling, true)
+		_cone(base, 7.5, 7 if alpine else 9, eave, 5.5, roofing, stone, 0.9)
+		var door := 6 if variant == 0 else 9
+		_door(base, door, 21, 3, 2, TIMBER_DARK, stone)
+		if stone:
+			_line(base, Vector2i(door - 1, 18), Vector2i(door + 2, 18), STONE_LIGHT)  # Its lintel.
+		_note(Plan.ROUND, 3, 12, 21, eave, walling, stone)
+	if variant == 0:
+		_smoke(base, 4, 3 if alpine else 4)
+	else:
+		_smoke(base, 12, 3 if alpine else 4)
+
+
+## A round tenement: a great drum of storeys round a court open to the sky, its ground floor of
+## stone and those above of daub (of logs over fieldstone in the mountains) under a ring of
+## roof of thatch (of shingles), the court's far side showing over its near; rows of small
+## windows, and an arched gate at its foot. In the desert, a drum of mud on stone, a parapet
+## round its flat top, its windows framed in white.
+func _round_tenement(region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	_shadow(base, Vector2i(8, 21), 8.5, 1.8, 0.32)
+	var top := 8 if desert else 9
+	var upper := Walling.MUD if desert else (Walling.LOGS if alpine else Walling.DAUB)
+	_wall(base, 0, 15, top, 21, upper, true)
+	_wall(base, 0, 15, 16, 21, Walling.STONE, true)
+	_line(base, Vector2i(0, 15), Vector2i(15, 15), TIMBER_DARK)  # The floor's beams.
+	if desert:
+		_flat_roof(base, 0, 15, top - 1, true, false)
+		_windows(base, [3, 7, 11], 11, PLASTER)
+		_windows(base, [1, 5, 9, 13], 14, PLASTER)
+	else:
+		_line(base, Vector2i(0, 12), Vector2i(15, 12), TIMBER_DARK)
+		_windows(base, [2, 6, 10, 13], 11)
+		_windows(base, [4, 8, 12], 14)
+		# The ring of roof: its near side down over the walls, its far side seen across the
+		# court, the court a dark gap between.
+		var roofing := Roofing.SHINGLES if alpine else Roofing.STRAW
+		for y in range(top - 4, top + 1):
+			var inset := (top - y)
+			for x in range(maxi(inset - 1, 0), 16 - maxi(inset - 1, 0)):
+				_paint(base, x, y, _roof_edge(false) if y == top else _roof_px(roofing, false, x, y, x < 6))
+		for x in range(5, 11):
+			_paint(base, x, top - 3, CHAR)  # The court, open to the sky.
+		_paint(base, 4, top - 3, THATCH_DARK)
+		_paint(base, 11, top - 3, THATCH_DARK)
+	_door(base, 7, 21, 4, 3, CHAR, true)
+	_line(base, Vector2i(6, 17), Vector2i(10, 17), STONE_LIGHT)
+	_paint(base, 3, 19, CHAR)
+	_paint(base, 12, 19, CHAR)
+	if variant == 1:
+		_smoke(base, 3 if desert else 2, top - 5)
+	_note(Plan.ROUND, 0, 15, 21, top, Walling.STONE)
+
+
+## A longhouse row: three homes built end to end under their own runs of turf, the middle one's
+## ridge higher (in the mountains, logs on fieldstone under steeper roofs), each with its door
+## and a smoke hole; of stone under slate, a chimney at each join (`stone`). In the desert,
+## three houses of mud (of stone) side by side, flat-roofed at heights of their own.
+func _long_row(stone: bool, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	_shadow(base, Vector2i(8, 21), 8.5, 1.6, 0.28)
+	var spans: Array[Vector2i] = [Vector2i(0, 5), Vector2i(5, 10), Vector2i(10, 15)]
+	if desert:
+		var walling := Walling.STONE if stone else Walling.MUD
+		var tops: Array[int] = [13, 15, 11]
+		if variant == 0:
+			tops = [14, 11, 15]
+		for k in 3:
+			var span := spans[k]
+			_wall(base, span.x, span.y, tops[k], 21, walling)
+			_flat_roof(base, span.x, span.y, tops[k] - 1, stone, not stone)
+			_paint(base, span.x + 3, tops[k] + 2, CHAR)
+			_door(base, span.x + 2, 21, 3 if not stone else 4, 2, TIMBER_DARK if not stone else CHAR, stone)
+			_note(Plan.BOX, span.x, span.y, 21, tops[k] - 1, walling)
+		_line(base, Vector2i(5, 12), Vector2i(5, 21), DAUB_SHADE if not stone else STONE_DARK)
+		_line(base, Vector2i(10, 12), Vector2i(10, 21), DAUB_SHADE if not stone else STONE_DARK)
+		return
+	var walling := Walling.STONE if stone else (Walling.LOGS if alpine else Walling.PLANKS)
+	var roofing := Roofing.SLATE if stone else Roofing.TURF
+	var ridges: Array[int] = [10, 8, 10]
+	if alpine:
+		ridges = [8, 6, 8]
+	for k in 3:
+		var span := spans[k]
+		_wall(base, span.x, span.y, 16, 21, walling)
+		if alpine and not stone:
+			_wall(base, span.x, span.y, 19, 21, Walling.FIELDSTONE)
+		_side_roof(base, span.x, span.y, ridges[k], 16, roofing, stone, 1)
+		_door(base, span.x + 2, 21, 3, 2, TIMBER_DARK)
+		if stone:
+			_line(base, Vector2i(span.x + 1, 18), Vector2i(span.x + 4, 18), STONE_LIGHT)
+		_note(Plan.BOX, span.x, span.y, 21, 16, walling, stone)
+	for x: int in [5, 10]:
+		_line(base, Vector2i(x, 16), Vector2i(x, 21), STONE_DARK if stone else TIMBER_DARK)
+	if stone:
+		for x: int in [5, 10]:
+			_line(base, Vector2i(x, ridges[1] - 2), Vector2i(x, ridges[1] + 1), STONE)
+			_paint(base, x, ridges[1] - 2, STONE_LIGHT)
+		_smoke(base, 10 if variant == 0 else 5, ridges[1] - 4)
+	else:
+		for k in 3:
+			_paint(base, spans[k].x + 2 + (k % 2), ridges[k], CHAR)  # Its smoke hole.
+		_smoke(base, 7 if variant == 0 else 13, ridges[1] - 2)
+
+
+## A galleried tenement: a long block of storeys, its ground floor of stone, two floors of
+## tarred planks over it (logs in the mountains) with a gallery along the upper, its posts and
+## rail, under a steep roof of slate (of turf on some), doors and windows in rows. In the
+## desert, a stepped block of mud on stone, terrace over terrace, ladders up between them.
+func _long_tenement(region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	_shadow(base, Vector2i(8, 21), 8.5, 1.7, 0.3)
+	if desert:
+		# Three terraces, each set back from the one below.
+		_wall(base, 0, 15, 15, 21, Walling.STONE)
+		_flat_roof(base, 0, 15, 14, false, true)
+		_wall(base, 2, 13, 10, 13, Walling.MUD)
+		_flat_roof(base, 2, 13, 9, false, true)
+		var high := 3 if variant == 0 else 8
+		_wall(base, high, high + 5, 5, 8, Walling.MUD)
+		_flat_roof(base, high, high + 5, 4, false, false)
+		_windows(base, [2, 6, 10, 13], 18)
+		_windows(base, [4, 8, 11], 12)
+		_paint(base, high + 2, 7, CHAR)
+		for x: int in [3, 8, 12]:
+			_door(base, x, 21, 3, 1, TIMBER_DARK)
+		_ladder(base, 14 if variant == 0 else 1, 10, 14)
+		_ladder(base, 11 if variant == 0 else 4, 5, 9)
+		_note(Plan.BOX, 0, 15, 21, 14, Walling.STONE)
+		_note(Plan.BOX, 2, 13, 13, 9, Walling.MUD)
+		return
+	var timber := Walling.LOGS if alpine else Walling.PLANKS
+	_wall(base, 0, 15, 9, 21, timber)
+	_wall(base, 0, 15, 16, 21, Walling.STONE)
+	_line(base, Vector2i(0, 15), Vector2i(15, 15), TIMBER_DARK)
+	# The gallery along the upper floor, in the shade under the eaves.
+	for x in range(0, 16):
+		_paint(base, x, 10, PLASTER_SHADE)
+		_paint(base, x, 11, PLASTER_SHADE)
+	for x in range(0, 16, 3):
+		_line(base, Vector2i(x, 10), Vector2i(x, 12), TIMBER)
+	_line(base, Vector2i(0, 12), Vector2i(15, 12), TIMBER_DARK)
+	var roofing := Roofing.TURF if variant == 1 and not alpine else Roofing.SLATE
+	var ridge := 2 if alpine else 3
+	_side_roof(base, 0, 15, ridge, 9, roofing, roofing == Roofing.SLATE, 3)
+	_windows(base, [2, 5, 10, 13], 14)
+	for x: int in [2, 7, 12]:
+		_door(base, x, 21, 3, 2, TIMBER_DARK)
+	_line(base, Vector2i(1, 18), Vector2i(14, 18), STONE_LIGHT)
+	_line(base, Vector2i(4, ridge - 2), Vector2i(4, ridge + 1), STONE)
+	_line(base, Vector2i(11, ridge - 2), Vector2i(11, ridge + 1), STONE)
+	_smoke(base, 11, ridge - 4)
+	_note(Plan.BOX, 0, 15, 21, 9, Walling.STONE, roofing == Roofing.SLATE)
+
+
+## A block of courtyard houses: three white houses side by side, their gable ends to the front
+## under roofs of tiles (slate in the mountains), the middle one higher; of dressed stone
+## (`stone`). In the desert, three flat-roofed white houses of heights of their own round a
+## shared court, a palm over the wall of some.
+@warning_ignore("integer_division")
+func _court_row(stone: bool, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var walling := Walling.STONE if stone else (Walling.MUD if desert else Walling.DAUB)
+	var roofing := Roofing.SLATE if alpine else Roofing.TILES
+	_shadow(base, Vector2i(8, 21), 8.5, 1.6, 0.28)
+	var spans: Array[Vector2i] = [Vector2i(0, 4), Vector2i(5, 10), Vector2i(11, 15)]
+	if desert:
+		if variant == 1:
+			_yard_tree(base, 8, 6, true)
+		var tops: Array[int] = [13, 12, 9]
+		if variant == 0:
+			tops = [12, 9, 13]
+		for k in 3:
+			var span := spans[k]
+			_wall(base, span.x, span.y, tops[k], 21, walling)
+			_flat_roof(base, span.x, span.y, tops[k] - 1, true, false)
+			_paint(base, (span.x + span.y) / 2, tops[k] + 3, CHAR)
+			_door(base, (span.x + span.y) / 2, 21, 3, 1 if k != 1 else 2, CHAR)
+			_note(Plan.BOX, span.x, span.y, 21, tops[k] - 1, walling)
+		return
+	var apexes: Array[int] = [10, 8, 10]
+	if alpine:
+		apexes = [9, 7, 9]
+	for k in 3:
+		var span := spans[k]
+		var center := (span.x + span.y + 1) / 2.0
+		var half := (span.y - span.x + 1) / 2.0
+		_wall(base, span.x, span.y, 14, 21, walling)
+		_gable_end(base, center, apexes[k], 13, half, walling, roofing, true)
+		_door(base, span.x + 1 if k != 1 else span.x + 2, 21, 3, 2 if k == 1 else 1, TIMBER_DARK)
+		_paint(base, span.y - 1, 16, CHAR)
+		_note(Plan.BOX, span.x, span.y, 21, 13, walling, true)
+	for x: int in [4, 11]:
+		_line(base, Vector2i(x, 14), Vector2i(x, 21), STONE_DARK if stone else PLASTER_SHADE)
+	if variant == 1:
+		_yard_wall(base, 12, 15, 19, 21, Walling.FIELDSTONE if alpine else walling)
+
+
+## A courtyard tenement: a block of four storeys round a court, white walls (of fieldstone
+## below in the mountains), shops opening onto the street under arches at its foot, rows of
+## windows over them (on some, a balcony over the shops and awnings over them), under a long
+## roof of tiles (slate in the mountains).
+## In the desert, a white block a storey higher, its flat roof walled round, its windows
+## shuttered in paint.
+func _court_tenement(region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	var walling := Walling.MUD if desert else Walling.DAUB
+	_shadow(base, Vector2i(8, 21), 8.5, 1.7, 0.3)
+	var top := 4 if desert else 7
+	_wall(base, 1, 14, top, 21, walling)
+	_wall(base, 1, 14, 17, 21, Walling.FIELDSTONE if alpine else Walling.STONE)
+	_line(base, Vector2i(1, 16), Vector2i(14, 16), STONE_LIGHT)  # A cornice over the shops.
+	for x: int in [2, 6, 10]:
+		_door(base, x, 21, 3, 3, CHAR, true)
+	for y in range(top + 2, 15, 3):
+		_windows(base, [3, 6, 9, 12], y, OCHRE_PAINT if desert else Color(0, 0, 0, 0))
+	if desert:
+		_flat_roof(base, 1, 14, top - 1, true, false)
+	else:
+		_side_roof(base, 0, 15, top - 5, top - 1, Roofing.SLATE if alpine else Roofing.TILES, true, 3)
+	if variant == 1:
+		# A balcony of timber along the floor over the shops, doors out onto it, and awnings of
+		# cloth over the shops.
+		for x: int in [3, 6, 9, 12]:
+			_paint(base, x, 13, CHAR)
+		_line(base, Vector2i(2, 14), Vector2i(13, 14), TIMBER_DARK)
+		for x: int in [2, 6, 10]:
+			for dx in 3:
+				_paint(base, x + dx, 18, OCHRE_PAINT if dx != 1 else SAIL)
+	_note(Plan.BOX, 1, 14, 21, top - 1, Walling.STONE, not desert)
+
+
+## A row of tall houses: three narrow houses shoulder to shoulder, their gables to the street
+## (of reed, of shingles in the mountains), timber-framed upper floors jutting over lower ones
+## of daub (of stone, `stone`, under tiles), each its own height. In the desert, three towers
+## of mud (of stone) side by side, storeys high, their windows framed in white.
+@warning_ignore("integer_division")
+func _tall_row(stone: bool, region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	_shadow(base, Vector2i(8, 21), 8.5, 1.6, 0.28)
+	var spans: Array[Vector2i] = [Vector2i(0, 4), Vector2i(5, 10), Vector2i(11, 15)]
+	var tops: Array[int] = [5, 6, 2]
+	if variant == 0:
+		tops = [6, 3, 7]
+	if desert:
+		var walling := Walling.STONE if stone else Walling.MUD
+		for k in 3:
+			var span := spans[k]
+			_wall(base, span.x, span.y, tops[k], 21, walling)
+			_flat_roof(base, span.x, span.y, tops[k] - 1, true, false)
+			var middle := (span.x + span.y) / 2
+			for y in range(tops[k] + 3, 18, 4):
+				_paint(base, middle, y, CHAR)
+				_paint(base, middle, y - 1, PLASTER)
+			_door(base, middle, 21, 3, 1, TIMBER_DARK)
+			_note(Plan.BOX, span.x, span.y, 21, tops[k] - 1, walling)
+		return
+	var lower := Walling.STONE if stone else (Walling.LOGS if alpine else Walling.DAUB)
+	var upper := Walling.LOGS if alpine else Walling.FRAME
+	var roofing := Roofing.SHINGLES if alpine else (Roofing.TILES if stone else Roofing.REED)
+	for k in 3:
+		var span := spans[k]
+		var center := (span.x + span.y + 1) / 2.0
+		var half := (span.y - span.x + 1) / 2.0
+		var eave := tops[k] + 5
+		_wall(base, span.x, span.y, 16, 21, lower)
+		_wall(base, span.x, span.y, eave + 1, 15, upper)
+		_line(base, Vector2i(span.x, 15), Vector2i(span.y, 15), TIMBER_DARK)  # The jetty.
+		_gable(base, center, tops[k], eave, half + 0.5, roofing, stone)
+		var middle := int(center)
+		_paint(base, middle, eave + 3, CHAR)
+		if eave + 7 < 15:
+			_paint(base, middle, eave + 6, CHAR)
+		_door(base, span.x + 1, 21, 3, 2, TIMBER_DARK)
+		_note(Plan.BOX, span.x, span.y, 21, eave, lower, stone)
+
+
+## A tall tenement: a block of five storeys, its ground floor of stone, timber-framed floors
+## over it each jutting a little further (logs in the mountains), rows of windows, under a
+## steep gable of reed (of shingles); in the desert, a tower block of mud six storeys high on a
+## stone foot, a parapet round its top, its windows framed in white.
+@warning_ignore("integer_division")
+func _tall_tenement(region: int, variant: int, base: Image) -> void:
+	var desert := region == BuildingStyles.Region.DESERT
+	var alpine := region == BuildingStyles.Region.ALPINE
+	_shadow(base, Vector2i(8, 21), 7.5, 1.6, 0.32)
+	if desert:
+		_wall(base, 2, 13, 2, 21, Walling.MUD)
+		_wall(base, 2, 13, 17, 21, Walling.STONE)
+		_flat_roof(base, 2, 13, 1, true, false)
+		for y in range(5, 17, 3):
+			_windows(base, [4, 7, 10] if (y / 3) % 2 == 0 else [5, 9], y, PLASTER)
+		_door(base, 7, 21, 4, 2, TIMBER_DARK)
+		if variant == 1:
+			_line(base, Vector2i(12, 0), Vector2i(12, 1), TIMBER_DARK)
+			_line(base, Vector2i(3, 0), Vector2i(12, 0), THATCH_SHADE)
+		_note(Plan.BOX, 2, 13, 21, 1, Walling.MUD)
+		return
+	var upper := Walling.LOGS if alpine else Walling.FRAME
+	_wall(base, 3, 12, 16, 21, Walling.STONE)
+	for storey in 3:
+		var foot := 15 - storey * 3
+		var reach := storey / 2
+		_wall(base, 3 - reach, 12 + reach, foot - 2, foot, upper)
+		_line(base, Vector2i(2 - reach, foot), Vector2i(13 + reach, foot), TIMBER_DARK)
+		_windows(base, [5, 8, 10] if storey % 2 == 0 else [4, 7, 11], foot - 1)
+	_gable(base, 7.5, 0, 6, 6.5, Roofing.SHINGLES if alpine else Roofing.REED)
+	_paint(base, 7, 3, CHAR)
+	_door(base, 6 if variant == 0 else 8, 21, 3, 2, TIMBER_DARK)
+	_line(base, Vector2i(5, 18), Vector2i(10, 18), STONE_LIGHT)
+	_paint(base, 11 if variant == 0 else 4, 19, CHAR)
+	_note(Plan.BOX, 3, 12, 21, 6, Walling.STONE)
 
 
 # --- Temples grown great, and their modules ----------------------------------------------------

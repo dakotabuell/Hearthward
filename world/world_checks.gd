@@ -77,6 +77,10 @@ static func problems(world: WorldData) -> PackedStringArray:
 		_add(found, "%d towns, but %d know more techs and %d forgot more" % [n, towns.known_more.size(),
 				towns.forgotten_more.size()])
 		return found
+	if towns.founded_for.size() != n or towns.hub.size() != n:
+		_add(found, "%d towns, but %d were founded for something and %d are or aren't hubs" % [n,
+				towns.founded_for.size(), towns.hub.size()])
+		return found
 	for t in n:
 		if towns.culture[t] < 0:
 			continue
@@ -112,6 +116,9 @@ static func problems(world: WorldData) -> PackedStringArray:
 			extra += _add(found, "%s owes house %d a tomb, which there isn't" % [name, towns.tomb_owed[t]])
 		if towns.disease[t] < -1 or towns.disease[t] >= Diseases.Kind.size():
 			extra += _add(found, "%s has sickness %d going round, which there isn't" % [name, towns.disease[t]])
+		if towns.founded_for[t] >= Towns.Founding.size() or towns.hub[t] > 1 or (towns.hub[t] == 1 and not towns.settled[t]):
+			extra += _add(found, "%s was founded for %d, and is trading hub %d settled %d" % [name, towns.founded_for[t],
+					towns.hub[t], towns.settled[t]])
 		var known := towns.known[t]
 		var known_more := towns.known_more[t]
 		for tech in Knowledge.Tech.size():

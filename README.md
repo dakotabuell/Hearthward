@@ -28,14 +28,15 @@ You don't play it; you watch. Make a world, and see what its peoples make of it:
 - **A living land**: plants that grow, ripen and spread, woods that age, soil that tires and
   recovers, and wild animals that graze, breed and hunt.
 - **People** in bands round a fire, who forage, fish and hunt, learn by doing (from spears to
-  sailing ships), settle, farm and herd, and build villages in their people's own style.
+  sailing ships), settle, farm and herd, and build villages that grow into planned towns and
+  cities, in their people's own style.
 - **Societies**: languages, leaders and ruling houses, faiths and festivals, sickness and
   famine, work and unrest, trade and tribute, through the Ancient, Classical and Medieval
   eras.
 - **Conflict**: raids and feuds, realms and kingdoms with borders, and armies that march and
   besiege walls and keeps.
-- **Watching**: follow anyone, open any band's panel, read the chronicle, fast-forward a
-  century, save and load.
+- **Watching**: point at anyone to see who they are and what they're doing, open any band's
+  panel, read the chronicle and the history, fast-forward a century, save and load.
 
 ## Set up a development environment
 

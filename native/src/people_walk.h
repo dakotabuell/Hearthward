@@ -35,6 +35,9 @@ struct WalkRules {
 	int32_t idle_roll = 0;
 	// WorldData.SOLID, by Structure, padded to 256.
 	std::vector<uint8_t> solid;
+	// Towns.DWELLINGS, by Structure, padded to 256: whether a building is a home of its
+	// own (People.home points at one).
+	std::vector<uint8_t> dwelling;
 	// People.Task and People.Pose.
 	int32_t rest = 0;
 	int32_t go = 0;
@@ -82,11 +85,16 @@ struct Walkers {
 
 	int32_t towns = 0;
 	const int32_t *home = nullptr;
+	// The dwelling each person lives in (People.home), or -1 for the town's fire.
+	const int32_t *person_home = nullptr;
 	const int32_t *sick_count = nullptr;
 	const int32_t *shaman = nullptr;
 	const int32_t *leader = nullptr;
 	const int64_t *known = nullptr;
 	const int32_t *items = nullptr;  // Each town's tools and boats in store, by Items.Kind.
+	// Each town's walls (Towns._wall_ring) and whether it's besieged, a town apiece.
+	const int32_t *wall_ring = nullptr;
+	const uint8_t *besieged = nullptr;
 
 	const uint8_t *roads = nullptr;  // WorldData.roads, a byte a tile.
 };
@@ -113,6 +121,9 @@ private:
 
 	bool walks(int32_t i, int32_t t);
 	bool ready_for_work(int32_t i, int32_t t) const;
+	// People.home_tile: the dwelling a person lives in, if it still stands and the town's
+	// walls let them get to it, else the town's fire.
+	int32_t home_tile(int32_t i) const;
 	void idle(int32_t i, int32_t t);
 	void go(int32_t i);
 	int32_t steps_at(int32_t at) const;

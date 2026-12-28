@@ -5,7 +5,9 @@ fight, and the order they're built in. Update the status of each phase as work l
 
 **Status:** Phases 1 to 8g, 8i to 8k, 9, 9b and 9c done, Phase 8h's seas, ships and
 ports, names that change, and Phase 10's manufacturing and mills, and its temples, tombs
-and decorations, 2026-12-12:
+and decorations, 2026-12-12, the first two parts of towns that grow into cities and where
+new villages go, with oases and trading hubs, 2026-12-13, and its third part and reapers
+taking the harvest to the barns, 2026-12-15:
 - people and bands;
 - knowledge and building;
 - relations and conflict;
@@ -68,7 +70,28 @@ and decorations, 2026-12-12:
   to stone to great temples, taking modules beside them (a priests' house, towers and
   their faith's sacred place); rulers' barrows and stone tombs, rebuilt as royal tombs
   for a kingdom's house, which outlast their houses; and a fountain, a ruler's statue and
-  a victory monument in a planned town's square.
+  a victory monument in a planned town's square;
+- room to grow (towns that grow into cities, part 1): streets in proportion to a town and
+  kept to their lines, barns, pits, pens and smelters out in yards past the rings,
+  villages that build out over their nearest fields in winter when they're full, and a
+  roof wanted for every five people;
+- homes that pack tighter (towns that grow into cities, part 2): rows of houses, stone rows
+  and tenements, each sheltering several households, built new or in place of homes as a
+  town's ways lean;
+- where new villages go, oases and trading hubs: parties that split away from peoples who
+  can settle down settle where there's food enough and then timber, stone, clay, good soil
+  or the ease of trading, as their ways lean (foragers still follow the food); oases at the
+  only water for a day's walk; and the busiest markets, towns that trade regularly with five
+  others or more (three at an oasis), become trading hubs, which traders seek out, whose
+  markets keep dues, and which want inns sooner;
+- plans of their own (towns that grow into cities, part 3): with town planning, each people
+  lays out its towns its own way (roundhouses in rings round the fire, longhouses as
+  farmsteads, courtyard houses in blocks on narrow lanes, tall houses in rows along straight
+  streets), bent by its ways (squares, market squares, temple precincts, grand streets and
+  ring roads, citadels), with the noxious trades at the edge or by water, and close-knit
+  villages that would rather grow than split;
+- harvests to the barns (the food question, after part 3): a reaper laden nearer a barn than
+  the fire takes the harvest there, and goes back to reaping until their trip is done.
 
 Phase 8h (navies) is under way: landscapes with seas, and ships and ports (docks, plank
 boats and sailing ships that fish the open water), are done; voyages and war at sea are to
@@ -85,6 +108,11 @@ trades' mills turned by water, horse mills, and works. So is the fifth: temples 
 and take modules (other buildings' modules are a ticket for later), rulers' tombs, and
 what a town puts up in its square. Monasteries, market crosses, gardens and carved posts
 are left for later.
+
+Towns that grow into cities (the designer's ask of 2026-12-11) is under way, in four parts:
+room to grow, homes that pack tighter, plans of their own, and walls and suburbs. The first
+three are done (2026-12-13 to 2026-12-15), and with them reapers taking the harvest to the
+barns, for the food question part 1 raised (2026-12-15).
 
 "Long runs" (below the roadmap) measures worlds over 150 years, and sets out the
 designer's choices on how big a world should grow and how to run it faster. "Scale"
@@ -155,10 +183,19 @@ Relations).
   food nearby runs low.
 - A band that knows how to store food and build huts can settle down as a
   **homestead**, and with farming becomes a **village** that stays put.
+- **Growing into a town or city.** A village builds its homes, workshops and public
+  buildings on rings round its fire, and its barns, pens and pits in yards beyond them.
+  When it's full it grows another ring, up to four; its homes pack tighter as it learns
+  (rows of houses, then tenements); and once it knows town planning, its people lay it out
+  their own way, bent by their ways. Village, town and city are words for its size: under
+  100 people, under 250, and more. To come: walls round its core and suburbs outside them,
+  and homes of its own for each household to set out from (towns that grow into cities,
+  part 4).
 - **Splitting.** A town that grows too big, goes hungry, or quarrels (over a new leader
-  or, later, a faith) splits: a party leaves to found a new town nearby, taking its
-  knowledge and beliefs. It starts with a kinship bond to the old town, or bad blood if
-  it left in a quarrel.
+  or, later, a faith) splits: a party leaves to found a new town nearby, where there's food
+  enough and then what its ways look for (timber, stone, clay, good soil or trade), taking
+  its knowledge and beliefs. It starts with a kinship bond to the old town, or bad blood if
+  it left in a quarrel. How big a village grows before it splits goes by its ways too.
 
 ### Peoples
 
@@ -214,7 +251,9 @@ Copper, Bronze and Iron Ages.
 Buildings stand on tiles. They take labour and materials, and better ones come with
 knowledge: hide tents and a fire pit, then huts, storage pits and drying racks, then
 longhouses, granaries, pens and palisades, then mud brick and stone, shrines and
-temples. A town rebuilds one building at a time, so a village changes gradually.
+temples. A town rebuilds one building at a time, so a village changes gradually. Each
+people builds in its own style and its region's way; buildings take up their tile, so people
+go round them and along the streets; and a town's plan sets what goes where.
 
 ### Farming and herding
 
@@ -280,7 +319,8 @@ the Society techs.
 ### Watching
 
 - **Chronicle**: a history of the world, newest first: bands founded and split, first
-  contacts, discoveries, raids, wars, famines, peoples dying out.
+  contacts, discoveries, raids, wars, famines, peoples dying out. The annals keep its
+  major events for good (the History panel).
 - **Inspect**: point at a person to see who they are and what they're doing; click a
   town for its people, stores, knowledge, beliefs and relations.
 - **Follow** a person or town with the camera (later).
@@ -297,7 +337,11 @@ lookups go through per-tile and per-square indexes. Budgets on a Large map:
 - Later phases: at most about 10 ms per day for people and towns. Big towns may need
   their people simulated as a group, with only some shown one by one.
 
-The benchmark (`tests/benchmark.gd`) tracks this from Phase 1 on.
+The benchmark (`tests/benchmark.gd`) tracks this from Phase 1 on. The busiest of it, the
+people's walking and their towns' looking for food, runs in a native core ("Scale", below).
+Late in a world, cost follows its people: at year 301 a Medium world costs 3.2 to 4.1 ms a
+day for every 1,000 (2026-12-15), so by about 10,000 people it's as much as 16× keeps up
+with.
 
 ## Roadmap
 
@@ -3942,6 +3986,1154 @@ See `world/names.gd` (Names) and `world/language.gd` (Language).
   a people's towns, houses and realms once in four decades. The 300-year run took 1,843 s,
   against Part 3's 1,942 s.
 
+### Towns that grow into cities (in progress)
+
+The designer's ask (2026-12-11, when Phase 10's part 3 found villages crowded; taken up
+2026-12-13 as the ticket "Towns that grow into cities: room to expand and plans that use
+space well"): "Basically I want villages to expand, but eventually become more organized
+and efficient with their usage of space (think Roman, Greek, Egyptian, and other ancient
+societies in how their cities evolve) and medieval times. We have some of this dictated by
+culture, size, needs (frequently attacked cities and villages are more inclined to build
+walls; capitals and wealthy trade hubs too)." The ticket's text is in
+`build/issues/towns-grow-into-cities.md`.
+
+Before it (Phase 10's part 5, a Medium world, seed 1234). Villages housed 93% of their
+people at year 26 and 79% at year 51, then 36% at year 76, once they knew roads, and 29%
+at year 151 (housed: Humans.PEOPLE_PER_TENT people to a dwelling, workshop or priests'
+house):
+
+| Year | Villages (rings 2 / 3 / 4) | Middle size | Housed | Streets | Barns, pits, racks, pens, wells, smelters | Dwellings | Workshops |
+| ---- | -------------------------- | ----------- | ------ | ------- | ----------------------------------------- | --------- | --------- |
+| 151  | 55 (47 / 7 / 1)            | 53          | 29%    | 39%     | 18%                                       | 10%       | 8%        |
+| 301  | 77 (19 / 41 / 17)          | 100         | 32%    | 38%     | 17%                                       | 7%        | 12%       |
+
+(Streets and the rest are shares of the tiles of villages' rings.) At year 151, 49 of the
+52 villages short of shelter had no room for any; at year 301, all 70. The rest of the
+rings were temples, shrines, inns, keeps, water and trees, and by year 301 about 150 tiles
+of mills, brickworks, oil presses and barrows the towns had grown over. Three things stand
+out:
+- **Streets pile up.** A town lays three streets out from its fire, every other way round,
+  starting towards its overlord or nearest neighbour (Roads._plan_streets), and plans them
+  again every month. When its overlord or nearest neighbour changes, so do the three ways,
+  and it lays three more. At year 151, 13 of the 47 villages of two rings had four to six
+  arms of street; with the lane it keeps clear through its camp, a village of two rings
+  had about half its tiles in streets and lanes.
+- **Farm buildings fill the rings.** A village wants a storage pit for every 15 people, a
+  barn for every 15 fields, a drying rack, a pen and a smelter, and puts them all within
+  its rings: about seven tiles of pits alone in a village of 100.
+- **The rings don't grow with need.** A village grows a third ring only at 100 people, and
+  only once it knows roads, but splits past 90; and it wants at most 18 shelters
+  (Humans.VILLAGE_HUTS), so a village of 150 counted itself fully housed with 18.
+
+In four parts, each measured as Phase 10's were (the smoke test with and without the native
+core, the benchmark against the last commit, and 300-year Medium runs on two seeds):
+
+1. **Room to grow** (first).
+   - **Streets that stay put, and in proportion.** A town keeps the lines its streets were
+     first laid along. A village of two rings paves its lane, both ways from its fire, as
+     its one street; one of three rings lays three streets, one of them along its lane; a
+     planned town of 100 people paves a square round its fire, and a planned city of 250 and
+     four rings lays six streets. A street doesn't pull down a dwelling whose household has
+     nowhere to build again: it waits.
+   - **Yards.** Barns, pens, storage pits, drying racks and smelters go out past the rings,
+     onto the first two rings of the fields (cleared as the site begins), leaving the rings
+     to homes, workshops, wells and the town's public buildings. Those within the rings are
+     moved out as the room is needed: one is taken down for a home, and built again in the
+     yards.
+   - **Rings that grow when full.** A village short of shelter with no room left grows
+     another ring, whether it knows roads or not, once it has 40 people (a third ring) or
+     100 (a fourth). Village, town and city are words for its size (under 100, under 250,
+     and more), not its rings.
+   - **Shelter for everyone.** A village wants a shelter for every five of its people, not
+     at most 18, and the share of its people under a roof keeps that share warmer in winter
+     (not all or nothing).
+2. **Homes that pack tighter.** As towns grow and learn, homes shelter more households on a
+   tile: row houses sharing their walls, storeyed houses, and in cities tenement blocks. A
+   dwelling's households rise with its kind, the town's planning and its size. Each is
+   drawn in each people's style and region, with its burned and ruined forms; fire runs
+   along rows of timber more readily, and less under tile and stone.
+3. **Plans of their own.** Before town planning a village grows as it will, its huts
+   clustered round the fire. With it, each people's style lays out a town its own way:
+   roundhouses in rings round the fire, longhouses as farmsteads spread among the fields,
+   courtyard houses in dense blocks on narrow lanes, tall houses in rows along straight
+   streets. A main crossing with a forum or agora; a medieval town grown round its market
+   square and temple. Leanings bend it: hierarchical peoples lay grand streets and a
+   planned centre, mercantile ones market squares and harbours, devout ones temple
+   precincts, warlike ones walls and citadels. Noxious and fiery trades (tanners, dyers,
+   potters, smiths) go to the edge or by water; temples, markets and the ruler's hall to
+   the centre. A close-knit village would rather grow than split, an open one splits sooner
+   (a row in Leanings.WEIGHTS).
+4. **Walls and suburbs.** Walls close round the core. A town that grows past its walls
+   spreads into suburbs outside them, and in time new walls take them in. Walls come sooner
+   to towns attacked often, to capitals and to rich trading towns. And longhouse towns'
+   farmsteads spread out among their fields, each home beside its barns and pens, outside
+   the core (the designer's choice, 2026-12-14, when part 3 found them filling their rings
+   like any town's), and people set out for their work from their homes, not the fire (the
+   designer's choice, 2026-12-15, for the food question: see harvests to the barns, below).
+   Written up, with where things stand and the questions for the designer, in
+   `build/issues/towns-grow-into-cities-part-4.md`.
+
+Principles (the ticket's): gradual, as the tech tree is, each step answering a need
+(crowding, defence, trade, prestige) and coming with knowledge and culture; weighed, not
+scripted (a row in Leanings.WEIGHTS for each layout choice); deterministic and saved, with
+a format version bump and older saves loading sensibly; within budget; and walking the same
+in the native core as in GDScript. Done when, in the 300-year Medium run (seed 1234),
+villages house most of their people (80% by year 151), no village of 30 or more is without
+a home, planned towns visibly differ from unplanned ones and peoples' plans by style and
+ways, and cities grow beyond their walls into suburbs that new walls take in.
+
+#### Part 1 as built: room to grow
+
+See `world/town_plans.gd` (TownPlans), with changes in `world/towns.gd`,
+`world/roads.gd`, `world/people.gd`, `world/humans.gd`, `world/armies.gd` and
+`tools/fast_forward.gd`.
+
+- **Streets that stay put** (`Roads._plan_streets`).
+  - A village of two rings paves its lane, both ways from its fire, as its one street.
+  - One of three rings or more lays three streets, every other way round, on the lines of
+    the streets it has laid already: the way most of its arms two steps from its fire run
+    (`Roads._street_lines`), and towards its overlord or nearest neighbour (`_facing`) only
+    while it has none. So one of the three is always along its lane, and a town whose
+    overlord changes no longer lays three more.
+  - A planned town paves a square round its fire once it has 100 people
+    (`TownPlans.TOWN_SIZE`), and lays six streets as a city of 250 (`CITY_SIZE`) and four
+    rings. With masonry it paves every street within its rings in stone.
+  - A street pulls down a dwelling only while its household has somewhere to build again
+    (`Roads._room_for_homes`: the open tiles of its rings off its streets and lanes, and
+    one more if it can move something out to its yards). Otherwise the street stops there,
+    and waits.
+- **Yards** (`TownPlans.YARDS`). Barns, pens, storage pits, drying racks and smelters go
+  past the rings, into the first two rings of the fields (`yard_spot`).
+  - Where: beside what stands there already, so they make a farmyard; nearest first; on
+    open ground before a fallow field, never one with a crop growing; on the town's own
+    land and off its roads; and never straight out from its fire, where its roads to other
+    towns leave it.
+  - Moving out: those standing within the rings come down one at a time when the town
+    needs the room (`movable`, the least loss first: a damaged rack or pit, a rack, a pit,
+    a pen, a smelter, a barn), so long as there's room in its yards. The town then wants
+    them again, and builds them there; its herds go with its pen.
+  - What stands in its yards is counted as the town's (`Towns._count` and
+    `_count_buildings`) and mended there. When the town goes it's left to ruin, unless
+    another town's yards reach it (`_strike_camp`).
+- **Rings that grow when full** (`TownPlans.grow`, each month before a town plans what to
+  build).
+  - A village short of shelter with no room for a home grows a third ring at 40 people
+    and a fourth at 100 (`GROW_LEAST`), whether it knows roads or not, unless it's
+    besieged.
+  - It grows in winter, once its harvest is in (`GROWS_IN`; see Measured, below).
+  - The fields in the new ring go back to bare ground (its gardens and ditches there with
+    them), and its fields move out a ring. The chronicle tells that it "built out over
+    their nearest fields, to make room".
+  - `Roads.GROW_SIZES`, growth at 100 people with roads, is gone. A town's size makes it
+    a village, a town or a city (`town_word`), as its title says.
+- **Shelter for everyone.**
+  - A village wants a shelter for every five of its people (`Towns._shelters_needed`);
+    `Humans.VILLAGE_HUTS`, at most 18, is gone.
+  - In winter its people fall ill less by the share of them its dwellings, workshops and
+    priests' house have room for (`Towns.housed_share`, in place of the all-or-nothing
+    `is_warm`).
+- **Armies** post their men round a town only where they can stand, not in a barn or pen
+  out in its yards (`Armies._posts`).
+- **The fast-forward tool**'s status line gives the share of villages' people housed, and
+  the villages of 30 or more with no home.
+- **Saves** need nothing new (format 27 still): yards are found by distance, and streets'
+  lines from what's laid. A town loaded from an older save keeps the streets it laid, extra
+  arms and all, and a village that's full grows in its first winter.
+- **The smoke test.**
+  - The roads check now looks for the street along the lane, and `TownPlans.widen` in
+    place of `Roads._grow`.
+  - `_check_growth` covers:
+    - the yards: a pit put past the rings, on a field once its crop is in;
+    - a pen, barn and smelter put beside it as a farmyard, the herds kept in the pen;
+    - a pit moved out for a home and dug again in the yards, and kept when the yards are
+      full;
+    - growth at 45 people in winter, but not at 30, with room, or in summer; the next home
+      in the new ring;
+    - 30 shelters wanted for 150 people, and the share housed;
+    - the size words;
+    - a damaged pit in the yards mended, and the yards left to ruin.
+  - `_check_street_plans` covers:
+    - the street waiting for homes, then taking one hut when there's room for one;
+    - three streets kept on their lines when the town's facing changes;
+    - the square only at 100 people.
+
+**Measured** (2026-12-13). Medium maps, seeds 1234 and 4321, 300 years each, twice: first
+as built, then with the two fixes below. Alongside them, the same worlds were run again
+under Phase 10's part 5 with the same fast-forward tool; they kept to part 5's own runs
+exactly. `WorldChecks` found no problems in any of the six runs.
+
+- **Housing** (the share of villages' people under a roof), seed 1234 / 4321:
+
+  | Year | Part 5    | First runs | Final runs |
+  | ---- | --------- | ---------- | ---------- |
+  | 51   | 79% / 53% | 93% / 83%  | 96% / 88%  |
+  | 101  | 32% / 33% | 88% / 84%  | 91% / 89%  |
+  | 151  | 29% / 29% | 78% / 77%  | 84% / 83%  |
+  | 201  | 27% / 31% | 84% / 76%  | 81% / 77%  |
+  | 251  | 30% / 28% | 83% / 75%  | 81% / 74%  |
+  | 301  | 32% / 30% | 78% / 77%  | 80% / 71%  |
+
+  In the final runs no village of 30 or more was without a home at any 25-year mark. Under
+  part 5, one to three were at 9 of the 24 marks.
+- **The rings at year 301**, counted from the saves as in the table at the top of this
+  section:
+
+  | Seed and run | Villages (rings 2 / 3 / 4) | Middle size | Housed | Streets | Barns, pits, racks, pens, wells, smelters | Dwellings | Workshops |
+  | ------------ | -------------------------- | ----------- | ------ | ------- | ----------------------------------------- | --------- | --------- |
+  | 1234, part 5 | 77 (19 / 41 / 17)          | 100         | 32%    | 38%     | 17%                                       | 7%        | 12%       |
+  | 1234, final  | 79 (6 / 14 / 59)           | 86          | 80%    | 31%     | 4%                                        | 31%       | 6%        |
+  | 4321, part 5 | 83 (24 / 42 / 17)          | 102         | 30%    | 38%     | 14%                                       | 7%        | 12%       |
+  | 4321, final  | 80 (9 / 13 / 58)           | 95          | 71%    | 29%     | 4%                                        | 30%       | 7%        |
+
+  - The rings held 4,115 and 4,110 tiles, against 2,838 and 2,963. Most villages had grown
+    to four rings, the most a town grows (`Roads.MOST_RADIUS`).
+  - 1,422 and 1,407 barns, pits, racks, pens and smelters stood in yards past the rings, and
+    89 and 98 within them, to come down when the room is needed. The rest of the 4% is
+    wells.
+  - Workshops took fewer tiles (267 and 281, against 335 and 345), with fewer people living
+    in villages (7,151 and 8,657, against 8,455 and 9,671).
+  - 34 and 46 villages wanted another home, 24 and 32 of them with no room for one. 18 and
+    24 of those had four rings already, the rest two or three. Homes that pack tighter (part
+    2) and suburbs (part 4) are for them.
+- **People**, against part 5, with the deaths from hunger in the 25 years before each line:
+
+  | Year | Seed 1234: part 5 / first / final | Died of hunger        | Seed 4321: part 5 / first / final | Died of hunger        |
+  | ---- | --------------------------------- | --------------------- | --------------------------------- | --------------------- |
+  | 126  | 2,775 / 2,624 / 2,391             | 10 / 23 / 38          | 3,501 / 3,400 / 3,491             | 20 / 32 / 172         |
+  | 151  | 4,603 / 4,208 / 3,828             | 67 / 157 / 78         | 4,786 / 4,089 / 4,705             | 34 / 238 / 298        |
+  | 176  | 6,836 / 5,726 / 5,347             | 346 / 434 / 342       | 6,747 / 5,891 / 6,137             | 451 / 482 / 815       |
+  | 201  | 9,211 / 7,201 / 7,327             | 773 / 1,036 / 824     | 7,011 / 6,680 / 7,520             | 529 / 1,120 / 1,317   |
+  | 226  | 10,345 / 7,808 / 9,193            | 1,117 / 913 / 799     | 8,356 / 7,399 / 8,483             | 628 / 1,677 / 1,472   |
+  | 251  | 10,636 / 8,411 / 9,990            | 1,625 / 1,438 / 1,943 | 9,476 / 8,215 / 9,626             | 897 / 1,507 / 1,765   |
+  | 276  | 11,152 / 8,955 / 9,349            | 2,419 / 1,464 / 2,344 | 10,620 / 9,609 / 10,084           | 1,278 / 1,379 / 2,473 |
+  | 301  | 10,656 / 9,555 / 9,403            | 3,051 / 2,425 / 2,531 | 10,599 / 8,352 / 10,685           | 1,774 / 2,265 / 2,701 |
+
+  - **Seed 4321.** The final run kept with part 5 and ended level, but twice as many people
+    starved in years 101 to 301 (11,013 against 5,611).
+  - **Seed 1234.** The final run fell behind part 5 from year 126 and ended 12% short, with
+    about as many deaths from hunger (8,899 against 9,408).
+    - Part 5's run on this seed was the high one. The final run kept with parts 3 and 4
+      until year 226 (8,170 and 9,036 then; see part 5's Measured, above), then ended 14 to
+      17% under their 11,284 and 10,904.
+    - Both worlds on this seed had a great plague that killed about 2,400 people: part 5's
+      in years 201 to 251, the final run's over 201 to 276.
+- **Variants**, each the final code with one thing taken out, run 150 years on both seeds:
+
+  | Year 151              | Seed 1234: people, housed | Died of hunger, 126–151 | Seed 4321: people, housed | Died of hunger, 126–151 |
+  | --------------------- | ------------------------- | ----------------------- | ------------------------- | ----------------------- |
+  | Part 5                | 4,603, 29%                | 67                      | 4,786, 29%                | 34                      |
+  | Final                 | 3,828, 84%                | 78                      | 4,705, 83%                | 298                     |
+  | Without growth        | 4,458, 58%                | 30                      | 4,675, 48%                | 225                     |
+  | Without yards         | 3,692, 62%                | 229                     | 4,580, 57%                | 63                      |
+  | Warmth all or nothing | 3,703, 84%                | 47                      | 5,226, 77%                | 294                     |
+
+  - Housing 80% takes both growth and yards.
+  - Without growth, seed 1234 came back to part 5's numbers, and seed 4321 changed little.
+  - Warmth by the share housed made no difference that held on both seeds.
+- **Why growth might cost food** on one seed and not the other isn't settled.
+  - A village's fields lie a ring further out for each ring it grows, and everyone sets
+    out from the fire and comes back to it once a day.
+  - At year 126 of a run on seed 1234 (growth in winter, before the square was fixed), 25 of
+    40 villages had grown past two rings, against 6 of 37 under part 5. Villages of two
+    rings farmed 4.6 tiles from their fire, of three 5.8 and of four 7.5. Those of four had
+    26 days of food a head, against 76 and 88 for the smaller ones.
+  - Grown-ups spent the same share of their days farming as under part 5 (17.5% and 17.4%).
+  - Three ways to go were put to the designer: leave it, and see whether part 2's denser
+    homes and part 3's grow-or-split leaning change it; have farmers take the harvest to the
+    nearest barn in the yards, not the fire (which changes the walk in the native core); or
+    have people set out from their homes. They chose the first (2026-12-13): measure again
+    after parts 2 and 3.
+- **Two things the first runs turned up**, fixed before the final ones:
+  - **Growth in the growing season.** A village that grew in summer turned the crops in its
+    new ring back to bare ground, and a yard could take a field with a crop on it.
+    - It grows now only in winter, once the harvest is in (`GROWS_IN`).
+    - A yard takes a field only once its crop is in.
+    - The smoke test checks both.
+  - **Fountains by the fire.** A planned village of three rings that knew masonry put its
+    fountain, statue and monument by its fire, though it paves a square only at 100 people.
+    At year 301 of the first runs, 64 and 82 stood by the fires of villages without a
+    square.
+    - Streets and decorations now go by one rule (`TownPlans.lays_square`), and the smoke
+      test checks that a town of 99 wants no fountain.
+    - At year 301 of the final runs, 46 and 36 still stood by such fires. All were in
+      villages that had since shrunk under 100 people or forgotten town planning. Part 5's
+      worlds had 50 and 32 by the same count.
+    - Followed ten years on, the final world on seed 1234 built two decorations. One was in a
+      town with its square; the other was in a town that had 117 people at the start and 90
+      when it was done.
+- **Realms** broke apart 97 and 69 times in the final runs and 99 and 92 in the first,
+  against 68 and 70 under part 5. That is within what earlier parts' runs saw (68 to 120).
+- **The benchmark** (Large map, three rounds each, alongside the final runs).
+  - Large: a day took 21.7 and 21.5 ms in rounds two and three, against part 5's 21.2 and
+    21.4, within noise. In the first round, run first, it took 23.2 against 21.7.
+  - Medium: 4.9 and 5.0 against 5.1 and 5.0.
+  - The benchmark's two years are too short for rings to grow.
+- **The long runs' cost.** A day cost 37.7 and 38.1 ms at year 301, with 9,403 and 10,685
+  people.
+  - Under part 5 it cost 39.0 and 33.6 ms, with 10,656 and 10,599 people.
+  - From year 151 on, a day cost 3.3 to 4.0 ms for each 1,000 people, against 3.0 to 3.7
+    under part 5, perhaps because the rings have half as many tiles again to look over.
+  - The runs took as long all told: the final runs 2,045 s and 2,132 s side by side, and
+    part 5's worlds, run again alongside the first runs, 2,191 s and 1,969 s.
+
+#### Part 2 as built: homes that pack tighter
+
+See `world/town_plans.gd` (`dense_home`, `to_pack`, `packs_tighter`, `leans_dense`,
+`can_grow`), with changes in `world/towns.gd`, `world/humans.gd`, `world/leanings.gd`,
+`world/modules.gd`, `world/world_data.gd`, `world/building_styles.gd`,
+`world/world_simulation.gd`, `world/world_saves.gd`, `scenes/world/terrain.gdshader` and
+`tools/draw_tiles.gd`.
+
+- **Households to a home** (`Humans.HOUSEHOLDS`). A town counts its shelter in households
+  of five people: a hut or a timber house shelters one; a house of two storeys, of stone and
+  timber or of stone, two, one to a floor; a row of houses three; a tenement six. A
+  workshop shelters its artisans' household and a priests' house its priests', as before.
+- **Three new homes** (`WorldData.Structure.ROW_HOUSES`, `STONE_ROW`, `TENEMENT`, 80 to 82).
+  - A town packs its homes tighter (`TownPlans.dense_home`) once it builds houses, not huts.
+  - A town of 100 people (`TOWN_SIZE`; a planned village from 60, `ROWS_PLANNED`) builds
+    rows of houses sharing their walls: of timber where its houses are of timber, of stone
+    where they're of stone and timber or of stone.
+  - A planned city of 250 (`CITY_SIZE`) that knows masonry, with stone near it or kilns for
+    brick, builds tenements.
+  - Each costs less than as many houses apart would, but more than one: a row of timber 36
+    wood, 14 clay and 55 days; of stone 18 wood, 36 stone, 10 clay and 70 days; a tenement
+    48 wood, 40 stone, 16 clay and 110 days. Houses of two storeys cost a little more than
+    before (a stone house 10 wood, 24 stone and 40 days; a stone-and-timber house 18 wood,
+    10 stone and 36 days).
+  - They're solid and indoors, burn, flood and are mended by what they're built of
+    (`FIRE_CATCHES`, `FLOOD_HARMS`, `REPAIR_SHARES`), keep each household warm on less
+    (`ROW_HOUSES_FUEL` 0.55, `STONE_ROW_FUEL` 0.42, `TENEMENT_FUEL` 0.45 of a tent's fuel),
+    and leave ruins lasting 0.8, 2.5 and 2.0 times a hut's (`RUIN_LASTS`).
+- **Weighed, not scripted** (`Leanings.Choice.BUILD_DENSE`: warlike 0.2, mercantile 0.4,
+  open -0.4, close-knit 0.3, hierarchical 0.5).
+  - Short of shelter, a town that packs its homes tighter wants a row or tenement as much as
+    a house apart (`PRIORITY_SHELTER`), weighed by BUILD_DENSE against BUILD_SHELTER. So
+    while it has room, one whose ways lean to packing in builds rows, and one whose ways
+    lean the other way builds houses apart.
+  - With no room left, a town that leans to packing in (`TownPlans.leans_dense`: BUILD_DENSE
+    weighs no less than BUILD_SHELTER) rebuilds a home in place (`Towns._outdated`,
+    `TownPlans.to_pack`: the home sheltering fewest, nearest the fire first; a tenement in
+    place of a row). It does so before it grows a ring in winter (`packs_tighter`). One
+    that leans the other way grows a ring in winter, and packs in only once it can't grow
+    (four rings, or too few people for the next: `TownPlans.can_grow`).
+- **Fire.** For each household of a burning home, one of the town's people dies with
+  `FIRE_DEATH` (the first household rolls as a home did before, so old fires come out the
+  same). Fire runs from one row of timber houses to the next `ROW_SPREAD` (2) times as
+  readily, through their shared walls and roofs. A row of stone catches as a stone house
+  does (0.3), a row of timber a little more readily than a house (0.85), and a tenement as a
+  stone-and-timber house (0.55).
+- **Homes of their own** (`Towns.single_home`). A workshop with no room by a street, a keep,
+  and a temple's priests' house or tower take a hut or a house if they must, never a row
+  or a tenement, whose households would all lose their home.
+- **Drawn** in each people's style and each region, standing, burned, ruined and flooded
+  (rows 38 to 40 of `art/buildings/<region>.png`; `tools/draw_tiles.gd`, "Homes packed
+  tighter"; the designer saw them first). From afar their roofs show as the town's
+  dwellings' do.
+- **Saves.** Version 28 adds the new structures; older saves load as they were, their
+  stone houses sheltering two households as they load.
+- **The smoke test** (`_check_dense_homes`) covers:
+  - the tables: names, damage, solid, indoors, ruins, costs, fire, flood, mending, fuel,
+    styles and households;
+  - when a town packs in rows, rows of stone and tenements, and that it never packs huts;
+  - the households and fuel counted;
+  - rows wanted first, and in place of homes, by a town leaning to pack in; houses apart
+    first, and rows only on open ground, by one leaning to spread out, until it can't grow;
+  - the home packed (fewest households first), none once all are packed, and a trade taken
+    up only in a house;
+  - a full town in winter: rebuilding a home as a row rather than growing if it leans to
+    pack in, growing if it doesn't;
+  - deaths by households in a burning tenement, and fire along rows of timber, between
+    houses apart and through rows of stone.
+
+**Measured** (2026-12-13). Medium maps, seeds 1234 and 4321, 300 years each, side by side,
+against part 1's final runs. `WorldChecks` found no problems in either.
+
+- **Housing** (the share of villages' people under a roof), seed 1234 / 4321:
+
+  | Year | Part 1    | Part 2    |
+  | ---- | --------- | --------- |
+  | 51   | 96% / 88% | 96% / 88% |
+  | 101  | 91% / 89% | 89% / 93% |
+  | 151  | 84% / 83% | 88% / 89% |
+  | 201  | 81% / 77% | 87% / 87% |
+  | 251  | 81% / 74% | 88% / 88% |
+  | 301  | 80% / 71% | 89% / 86% |
+
+  No village of 30 or more was without a home at any 25-year mark but one: at year 76 on
+  seed 4321, Reiwaiyi, 35 people who had split from Daiwu that spring, settled that winter
+  and built their well first.
+- **Homes at year 301**, in villages, from the saves:
+
+  | Seed | Houses | Stone-and-timber | Stone | Rows of timber | Rows of stone | Tenements | Rows and tenements |
+  | ---- | ------ | ---------------- | ----- | -------------- | ------------- | --------- | ------------------ |
+  | 1234 | 360    | 58               | 98    | 234            | 109           | 6         | 40% of homes       |
+  | 4321 | 504    | 68               | 37    | 219            | 34            | 6         | 30% of homes       |
+
+  - The first rows went up in years 87 and 91, and the first tenements in years 196 and
+    210. 50 and 48 towns built rows, 19 and 11 rows of stone, and 4 and 4 tenements.
+  - **Ways.** On seed 1234, the 42 planned villages whose ways lean to packing in had half
+    their homes in rows and tenements (51%) and 3.33 rings; the 37 that lean to spreading
+    out had 32% and 3.54 rings; the 7 unplanned ones, 16% and 3.14. On seed 4321 most
+    villages lean to spreading out: 66 planned ones had 31% and 3.56 rings, and the 5 that
+    lean to packing in, all of four rings, 20%. A town that spreads out packs in too, once it
+    has four rings.
+  - **Peoples.** The rows gathered in one people on each seed: on seed 1234 the longhouse
+    builders had 329 of the 349 rows and tenements, and on seed 4321 the courtyard builders
+    175 of 259.
+- **The rings at year 301**, counted as in part 1's table:
+
+  | Seed and run | Villages (rings 2 / 3 / 4) | Middle size | Housed | Streets | Barns, pits, racks, pens, wells, smelters | Dwellings | Workshops |
+  | ------------ | -------------------------- | ----------- | ------ | ------- | ----------------------------------------- | --------- | --------- |
+  | 1234, part 1 | 79 (6 / 14 / 59)           | 86          | 80%    | 31%     | 4%                                        | 31%       | 6%        |
+  | 1234, part 2 | 86 (10 / 31 / 45)          | 87          | 89%    | 31%     | 9%                                        | 24%       | 6%        |
+  | 4321, part 1 | 80 (9 / 13 / 58)           | 95          | 71%    | 29%     | 4%                                        | 30%       | 7%        |
+  | 4321, part 2 | 78 (9 / 19 / 50)           | 92          | 86%    | 27%     | 6%                                        | 26%       | 6%        |
+
+  - Fewer villages grew to four rings (45 and 50, against 59 and 58), and the rings held
+    fewer tiles (3,970 and 3,840, against 4,115 and 4,110), more people housed on fewer of
+    them: 970 and 1,006 tiles of homes housed 7,294 and 6,870 people, against part 1's 1,296
+    and 1,218 housing 5,720 and 6,146.
+  - More barns, pits and racks still stood within the rings (271 and 163, against 89 and
+    98): a town that packs its homes in place needs no new tiles for them, so it moves fewer
+    out to its yards.
+  - 27 and 41 villages wanted another home (34 and 46 under part 1), 11 and 15 of them with
+    no room for one (24 and 32). Suburbs (part 4) are for those.
+- **Temples** (the ticket's other aim): at year 301, 84 of the 86 villages that know priests
+  had a temple on seed 1234, and 76 of 78 on seed 4321. Part 1's final worlds had 73 of 79
+  and 78 of 80, and part 5's 38 of 86 and 55 of 75. Room to grow did it; part 2 kept it.
+- **People**, against part 1's final runs, with the deaths from hunger in the 25 years before
+  each line:
+
+  | Year | Seed 1234: part 1 / part 2 | Died of hunger | Seed 4321: part 1 / part 2 | Died of hunger |
+  | ---- | -------------------------- | -------------- | -------------------------- | -------------- |
+  | 126  | 2,391 / 2,610              | 38 / 51        | 3,491 / 3,603              | 172 / 108      |
+  | 151  | 3,828 / 3,691              | 78 / 264       | 4,705 / 4,634              | 298 / 361      |
+  | 176  | 5,347 / 4,757              | 342 / 577      | 6,137 / 6,114              | 815 / 863      |
+  | 201  | 7,327 / 6,623              | 824 / 651      | 7,520 / 7,239              | 1,317 / 1,403  |
+  | 226  | 9,193 / 7,973              | 799 / 703      | 8,483 / 7,714              | 1,472 / 1,994  |
+  | 251  | 9,990 / 8,803              | 1,943 / 1,162  | 9,626 / 7,602              | 1,765 / 1,996  |
+  | 276  | 9,349 / 9,913              | 2,344 / 1,425  | 10,084 / 8,632             | 2,473 / 1,515  |
+  | 301  | 9,403 / 10,566             | 2,531 / 2,470  | 10,685 / 8,976             | 2,701 / 2,041  |
+
+  Deaths for every 1,000 people a year, years 101 to 301 (part 1, then part 2):
+
+  | Cause                | Seed 1234   | Seed 4321   |
+  | -------------------- | ----------- | ----------- |
+  | Hunger               | 6.7 / 5.8   | 7.8 / 8.0   |
+  | The swelling sickness | 1.8 / 1.9  | 0.4 / 1.7   |
+  | Fighting             | 5.5 / 4.7   | 2.9 / 3.5   |
+  | Fire                 | 0.06 / 0.08 | 0.07 / 0.12 |
+  | Other illness        | 25.1 / 24.6 | 25.8 / 25.9 |
+
+  - **Seed 1234** came back to part 5's numbers: 10,566 people at year 301, against part 5's
+    10,656 and part 1's 9,403, and 7,303 deaths from hunger in years 101 to 301, against
+    9,408 and 8,899. It fell behind from year 151 to 251, through two great plagues of the
+    swelling sickness (19 towns in year 204, 26 in year 244), and caught up after.
+  - **Seed 4321** ended 16% under part 1 (8,976 against 10,685; part 5 had 10,599). Its
+    hunger for its size was part 1's, but the swelling sickness killed 2,203 against 589, and
+    fighting 4,406 against 4,162. It still starved 10,281 in years 101 to 301, against part
+    5's 5,611.
+  - **The food question** stands as part 1 left it: one seed back to part 5's numbers, the
+    other still starving about twice what part 5 did. As decided, it's measured again after
+    part 3.
+  - Fire killed half as many again for its size (a burning row or tenement takes a life for
+    each household), still the least of the causes: 103 and 157 in the 200 years.
+- **Realms** broke apart 57 and 45 times, against 75 and 51 in part 1's final runs, counted
+  the same way here.
+- **The benchmark** (three rounds each, alternating, on a quiet machine): within noise, as
+  its two years are too short for rows.
+  - Large: a day took 21.3, 19.2 and 21.0 ms, against part 1's 19.6, 20.2 and 21.4.
+  - Medium: 4.8, 4.9 and 4.8 against 5.1, 5.1 and 4.9.
+- **The long runs' cost.** A day cost 39.6 and 31.9 ms at year 301, with 10,566 and 8,976
+  people (3.7 and 3.6 ms for each 1,000), against part 1's 37.7 and 38.1 ms with 9,403 and
+  10,685 (4.0 and 3.6). The runs took 2,013 s and 2,009 s side by side, against 2,045 s and
+  2,132 s.
+
+#### Part 3 as built: plans of their own
+
+See `world/town_plans.gd` (`Plan`, `plan_of`, `streets`, `street_tiles`, `home_spot`,
+`workshop_spot`, `market_at`, `precinct`, `builds_citadel`, `citadel_spot`, `split_size`,
+`bent`, `ready`), with changes in `world/roads.gd`, `world/towns.gd`, `world/leanings.gd`,
+`world/modules.gd`, `world/decorations.gd` and `world/humans.gd`.
+
+- **Plans** (`TownPlans.Plan`, `plan_of`). A town grows as it will (`GROWN`) until it's a
+  village that knows town planning; then its people's style lays it out: `RINGS`
+  (roundhouses), `FARMSTEADS` (longhouses), `BLOCKS` (courtyard houses) or `ROWS` (tall
+  houses). Every plan runs along the town's lane, its main street, both ways from the fire.
+- **Streets** (`TownPlans.streets`). `Roads._plan_streets` now lays whatever the plan
+  gives: each street a list of tiles and whether it goes round what's in its way (a square,
+  a ring road, a street not out from the fire) or ends there (a street out from the fire,
+  which waits for a home whose household has nowhere to build again, as before).
+  - Every planned town: a square round its fire (ring 1) once it's a town (`lays_square`),
+    and its lane alone while it builds in two rings.
+  - Unplanned (`GROWN`), as before: three streets out from the fire, every other way round.
+  - `RINGS`: its main street alone; its grand street (below) a ring road round its third
+    ring (`RING_ROAD`), between its homes, once it builds in four.
+  - `FARMSTEADS`: its main street alone; a city, a second across it.
+  - `BLOCKS`: a second street crossing the main one at the fire; a city, a third.
+  - `ROWS`: a street either side of the main one, three rows out (`ROW_STREETS`), each
+    going round what's in its way; a city, a street across them through the fire.
+  - Nothing is built where its plan lays a street, laid yet or not (`street_tiles`, kept
+    clear by `Towns._building_spot` as its lanes are), so a home isn't built only to be
+    pulled down for a street.
+- **Homes** (`home_spot`, for a planned town; an unplanned one's homes go as before), on
+  open ground in rings 2 and out:
+  - `RINGS`: nearest the fire first;
+  - `FARMSTEADS`: its ring × 4, less 6 for each home beside, so out at the edge and apart;
+  - `BLOCKS`: 4 for each home beside, less its ring, so packed together from the centre out;
+  - `ROWS`: 8 beside a street, and 1 for each home beside, less its ring.
+- **Farmsteads** (`yard_spot`). A longhouse town's yards weigh 10 more beside one of its
+  homes (`FARMSTEAD_YARD`), so its barns, pens, pits and racks stand beside its homes at
+  its edge.
+- **Trades** (`workshop_spot`, for a planned town; an unplanned one's go by the road in, as
+  before). Potters, smiths, dyers and tanners (`NOXIOUS`) weigh 16 for water beside, and 2
+  for each ring out, so they go down by the water or out to the edge. The clean trades weigh
+  16 beside the market square, 4 beside a street, less their ring, so they go near the
+  centre. The inn goes by the market square, if the town lays one, and otherwise by a
+  street at the edge, as before.
+- **Ways bend the plan** (`bent`: the people the plan needs, over how readily its people
+  make the choice). A plan goes by its people's ways alone (`TownPlans.ready`), not its
+  ruler's temperament, faith or rule: a town is laid out for generations, and a proud ruler
+  leans hierarchical -2.0 (so they won't bow), which would put its square off to 740 people.
+  - `PLAN_GRAND` (hierarchical 1.0): the square at 100 people (`TOWN_SIZE`) over it, and
+    its grand street at 250 (`AVENUE_SIZE`): a roundhouse town's ring road, others' grand
+    avenue, a second street beside the main one.
+  - `PLAN_MARKET` (mercantile 1.0, open 0.3): a market square, the tiles round a tile of the
+    main street two out from the fire (`MARKET_OUT`), at 150 (`MARKET_SIZE`).
+  - `PLAN_PRECINCT` (devout 1.0): a precinct, the tiles round the temple and its modules,
+    paved, at 150 (`PRECINCT_SIZE`). It leaves beside the temple as many tiles as the
+    modules a great temple takes and it hasn't built (`Modules.room_left`), where
+    `Modules.spot` would put them.
+  - `PLAN_CITADEL` (warlike 1.0, open -0.3, hierarchical -0.5): with more than the usual,
+    the keep is a citadel (`citadel_spot`): on a hill in its rings if there's one, else at its
+    edge, nearest the way it faces (`Roads._facing`); otherwise by the fire, as before.
+  - `GROW_NOT_SPLIT` (open -0.4, close-knit 0.6): a village splits past 90 people
+    (`Humans.VILLAGE_SPLIT`) times it, but never under 45 (`SPLIT_SIZE`).
+  - At ways of 0.7: a square at 50 people (an egalitarian town's at 202); an avenue at 125; a
+    market square or a precinct at 75; a village split at 137 (close-knit) or 68 (open).
+- **Homes in the woods** (`Towns._woods_in_rings`, `_fell_for_home`), found in the first
+  runs below: a village with no open ground left in its rings, and nothing it can move out
+  to its yards, fells the nearest woods past its square for a home, as a road clears them.
+  Before, a band that settled at the edge of the woods could find every tile of its rings
+  wooded but the one it put its well on, and live in tents for good. Nothing else is built
+  on felled woods, and with woods to fell a village doesn't grow a ring for want of room.
+- **Sites its builders can get to** (`Towns.reachable`, `_give_up_site`), found in the
+  runs below. This fault came in with part 1. Builders work standing on a site, and in a
+  full town a free tile could be walled in by the buildings round it, as could a home or a
+  barn rebuilt in place. The town counted such a tile as room, so it didn't grow. It began a
+  building there that no one could reach, and, building one thing at a time, it never built
+  again or mended what burned.
+  - Before it begins a building, a town now looks for a way there from its fire, through
+    nothing solid and over ground people walk. Open ground that goes on past 24 tiles
+    (`REACH_LOOKS`) is taken to lead out; a walled-in site has three at most. A road isn't
+    taken as a way out by itself, as a stretch of old street a plan no longer lays can be
+    walled in too (Unri, seed 1234, year 301, in the runs below). In its rings and yards a
+    town takes the best spot it can get to; out among its fields (a mill, a dock), it builds
+    something else if it can't.
+  - A site already walled in, in an older save, is given up, and its ground left bare.
+  - The year-301 worlds saved since part 1 held 8 to 28 such sites each, against two at most
+    before it. In the second runs' worlds below (seeds 1234 and 4321) and part 2's of seed
+    4321, all 10, 18 and 22 were given up within a month. None of the sites begun after was
+    walled in.
+- **Decorations** follow the square: a town puts up a fountain, statue or monument once it
+  lays its square (`Decorations.can_adorn`).
+- **The town panel** names a planned town's plan and what its ways add (`plan_text`: "laid
+  out in rings round its fire, with a square and a market square").
+- **Saves.** No new state, so no new version (29): a town's plan comes from its people's
+  style, what it knows and its people's ways. Older saves load as they were, and their
+  towns lay out their plans from then on.
+- **The smoke test** (`_check_town_plans`) covers:
+  - the tables;
+  - a village growing as it will until it knows town planning, and a homestead still doing
+    so, and the panel's words for each plan;
+  - each style's streets in a village, a town and a city;
+  - a street beside the main one going round a home with nowhere to build again;
+  - each style's homes, and none on a planned street;
+  - a longhouse town's barns beside its homes;
+  - the square sooner and later by ways, whatever the ruler's temperament, and the grand
+    street (a roundhouse town's ring road, others' avenue) and the market square;
+  - the precinct, leaving room for the temple's modules and growing with them;
+  - the citadel, on a hill or at the edge, and a keep by the fire for others;
+  - the trades by water, at the edge, by the street and by the market, and an unplanned
+    town's as before;
+  - the split sizes;
+  - (`_check_home_in_woods`) a village with only woods left in its rings felling the
+    nearest for a home, and none for a temple;
+  - and (`_check_walled_in`) a town full of huts building neither on a tile they wall in
+    (even beside a stretch of road they wall in too) nor counting it as room, but building
+    beside a lane, and giving up a site walled in from before.
+
+**Measured** (2026-12-14 and 15). Medium maps, seeds 1234 and 4321, 300 years each, side by
+side, against the trading hubs' runs (the last commit). It took four tries; each found what
+the next one fixed. `WorldChecks` found no problems in any.
+
+1. **The first runs**, as first built, found two faults.
+   - **A ring road for every roundhouse town.** Every roundhouse town of four rings laid a
+     ring road round its third ring, besides its square and what its ways added. At year 301
+     on seed 4321, roundhouse towns' plans covered 53% of their rings and 78% of the first
+     three, and the one roundhouse city's 70% and 94%. Other plans' towns of four rings
+     covered 17 to 39%, and 23 to 49% of the first three (their cities up to 52% and 64%).
+     The ring road is now a roundhouse town's grand street, laid only where its ways lay one
+     (`PLAN_GRAND`).
+   - **Woods all round.** On seed 1234, Hiktikshe (35 people) settled in the woods in year
+     270, found every tile of its rings wooded but its well's, and lived in tents to the end
+     of the run. Hence homes in the woods (above).
+2. **The second runs**, with both fixed, housed 98% of villages' people at year 101 on both
+   seeds. On seed 4321 the share then fell, to between 81% and 91% from year 151 on, and at
+   year 301 two villages of 30 or more had no home. One, Iyeiv, had split away that year and
+   was building its first. The other, Daivo, had lost its eight huts to a flood in year 276
+   and never mended them. Its builders couldn't get to the house it had begun, walled in by
+   the buildings round it, and it built nothing else while that site stood. Hence sites its
+   builders can get to (above), a fault since part 1.
+3. **The third runs** found the check taking a road as a way out. At year 301 on seed 1234,
+   Unri's site stood beside a stretch of old street its plan no longer lays, walled in with
+   it. Seed 4321's world came out the same as the final run's; seed 1234's had parted from
+   it by year 151.
+4. **The final runs**, as built.
+
+- **Housing** (the share of villages' people under a roof), seed 1234 / 4321:
+
+  | Year | Hubs      | First runs | Second runs | Final runs |
+  | ---- | --------- | ---------- | ----------- | ---------- |
+  | 51   | 97% / 87% | 97% / 91%  | 99% / 100%  | 99% / 100% |
+  | 101  | 86% / 89% | 92% / 93%  | 98% / 98%   | 98% / 96%  |
+  | 151  | 95% / 83% | 95% / 91%  | 96% / 84%   | 99% / 99%  |
+  | 201  | 95% / 88% | 93% / 90%  | 97% / 85%   | 99% / 99%  |
+  | 251  | 92% / 86% | 93% / 89%  | 97% / 87%   | 100% / 99% |
+  | 301  | 93% / 87% | 94% / 96%  | 99% / 88%   | 99% / 99%  |
+
+  In the final runs no village of 30 or more was without a home at any ten-year mark, and
+  from year 51 on the share housed never fell under 94%.
+- **Stuck towns.** At year 301, 20 and 15 of the hubs' towns, a fifth of their villages,
+  were stuck on a building site walled in (of 21 and 16 sites standing). In the final runs'
+  worlds none was (of 1 and 4).
+- **The rings at year 301**, counted as in part 1's table:
+
+  | Seed and run | Villages (rings 2 / 3 / 4) | Middle size | Housed | Streets | Barns, pits, racks, pens, wells, smelters | Dwellings | Workshops |
+  | ------------ | -------------------------- | ----------- | ------ | ------- | ----------------------------------------- | --------- | --------- |
+  | 1234, hubs   | 90 (11 / 34 / 45)          | 72          | 93%    | 30%     | 8%                                        | 24%       | 7%        |
+  | 1234, part 3 | 87 (11 / 28 / 48)          | 77          | 99%    | 33%     | 7%                                        | 26%       | 8%        |
+  | 4321, hubs   | 78 (10 / 19 / 49)          | 104         | 87%    | 28%     | 5%                                        | 26%       | 7%        |
+  | 4321, part 3 | 86 (15 / 18 / 53)          | 88          | 99%    | 33%     | 4%                                        | 26%       | 8%        |
+
+  - 3 and 14 villages wanted another home, 2 and 9 of them with no room for one (the hubs'
+    worlds: 21 and 33, 10 and 18).
+  - Woods stood on 28 and 37 tiles of the rings, against 172 and 243.
+- **Plans at year 301**, in settled towns of three rings or more, by the plan their people's
+  style and what they know give them. The hubs' worlds are counted the same way, though
+  nothing laid them out then.
+
+  | Seed, plan and run       | Towns | Of four rings | Plan's streets laid | Streets, of ring tiles | Homes by a street | Yards beside a home | Noxious trades at the edge or by water |
+  | ------------------------ | ----- | ------------- | ------------------- | ---------------------- | ----------------- | ------------------- | -------------------------------------- |
+  | 1234, farmsteads, hubs   | 65    | 38            | 83%                 | 29%                    | 65%               | 28%                 | 43%                                    |
+  | 1234, farmsteads, part 3 | 62    | 37            | 98%                 | 33%                    | 67%               | 33%                 | 43%                                    |
+  | 1234, rows, hubs         | 5     | 5             | 69%                 | 27%                    | 50%               | 29%                 | 4 of 4                                 |
+  | 1234, rows, part 3       | 11    | 11            | 96%                 | 35%                    | 87%               | 34%                 | 85%                                    |
+  | 4321, rings, hubs        | 17    | 13            | 60%                 | 26%                    | 52%               | 29%                 | 69%                                    |
+  | 4321, rings, part 3      | 15    | 13            | 99%                 | 34%                    | 57%               | 31%                 | 73%                                    |
+  | 4321, farmsteads, hubs   | 14    | 13            | 87%                 | 28%                    | 55%               | 25%                 | 60%                                    |
+  | 4321, farmsteads, part 3 | 13    | 12            | 96%                 | 28%                    | 52%               | 39%                 | 59%                                    |
+  | 4321, blocks, hubs       | 27    | 21            | 75%                 | 28%                    | 55%               | 33%                 | 43%                                    |
+  | 4321, blocks, part 3     | 38    | 27            | 96%                 | 34%                    | 72%               | 32%                 | 57%                                    |
+
+  - **Streets.** Planned towns laid 96 to 99% of their plans' streets. The hubs' towns'
+    streets happened to lie on 60 to 87% of the same lines. Streets took 33 to 35% of the
+    rings, a few points more than before; seed 4321's longhouse towns' 28%. The 3 and 5
+    unplanned towns had 55% and 59% of their homes by a street.
+  - **Homes** follow the plan where a town still has room. Tall-house towns put 87% of their
+    homes by a street (50% before), and courtyard towns 72% (55%). The first town to know
+    town planning came into the Medieval era in years 115 and 106; older villages had built
+    most of their homes by then, and a full town builds only where something comes down.
+  - **Farmsteads** don't yet stand apart at the edge: 45% and 53% of longhouse towns' homes
+    were on their outer ring, against 48 to 50% for other plans'. That's for part 4, as
+    decided.
+  - **Trades.** 85% of the noxious trades in tall-house towns stood at the edge or by water,
+    and 57% in courtyard towns (43% before); in the rest, about as before. The clean trades
+    didn't come nearer the centre: 20 to 31% stood in rings 1 and 2, against 22 to 32%. A
+    town's inner rings filled with homes long before its workshops came.
+- **Ways.** At year 301, 40 and 35 towns laid a square, 15 and 21 a market square, 12 and
+  18 a temple precinct, and 5 and 3 a grand street (two of seed 4321's a ring road). 5 and 6
+  raised their keep as a citadel, and 27 and 16 more would once they build a keep.
+  - Seed 1234: the devout, hierarchical and mercantile longhouse towns laid 11 of the 12
+    precincts and 8 of the 15 market squares; with the hierarchical, worldly ones, all 5
+    grand avenues. The warlike and worldly ones raised all 5 citadels. The self-sufficient
+    tall-house people's towns laid their squares, and one a precinct.
+  - Seed 4321: the devout and open roundhouse towns laid 11 of the 18 precincts and both
+    ring roads. The loose-knit and open courtyard towns laid 14 of the 21 market squares.
+    The worldly and loose-knit longhouse towns raised all 6 citadels.
+- **Growing or splitting.** In years 101 to 300, 203 and 139 parties split away from
+  villages grown past their size, against the hubs runs' 179 and 107. 38 and 13 more left in
+  quarrels, against 33 and 17. At year 301:
+  - seed 1234: 77 villages of middling ways split at 90 people, and 10 open ones at 78;
+  - seed 4321: 9 close-knit villages split at 130, 23 middling ones at 87, and 54 open ones
+    at 48.
+  - Villages outgrew their split size, as a party splits away only where it finds a place to
+    settle (`Towns._split`). In the middle, the open villages had 123 and 88 people, the
+    close-knit ones 110.
+- **People**, against the hubs runs:
+
+  | Year | Seed 1234: hubs / part 3 | Seed 4321: hubs / part 3 |
+  | ---- | ------------------------ | ------------------------ |
+  | 101  | 1,372 / 1,432            | 2,003 / 1,996            |
+  | 151  | 3,880 / 4,553            | 4,669 / 4,916            |
+  | 201  | 8,564 / 8,554            | 6,592 / 6,288            |
+  | 251  | 10,738 / 9,900           | 8,220 / 8,454            |
+  | 301  | 9,071 / 10,300           | 9,711 / 9,113            |
+
+  Deaths for every 1,000 people a year, years 101 to 301 (hubs, then part 3):
+
+  | Cause                 | Seed 1234   | Seed 4321   |
+  | --------------------- | ----------- | ----------- |
+  | Hunger                | 7.9 / 8.0   | 6.9 / 6.3   |
+  | The swelling sickness | 1.3 / 2.8   | 2.2 / 3.3   |
+  | Other illness         | 25.0 / 23.8 | 25.8 / 25.5 |
+  | Fighting              | 3.3 / 4.2   | 4.1 / 2.7   |
+  | Fire                  | 0.11 / 0.12 | 0.10 / 0.12 |
+
+  - Seed 1234 ended 14% over the hubs run, whose great plague came in years 281 to 301.
+    Seed 4321 ended 6% under. The swelling sickness killed 4,145 and 4,211 in the 200 years,
+    against 1,796 and 2,720.
+  - **The food question**, measured again as decided. Hunger killed 8.0 and 6.3 for every
+    1,000 a year, against part 5's 6.1 and 4.0 before this ticket, and 5.4 to 8.0 in its
+    runs since. But hunger, the swelling sickness and other illness together killed 34.6
+    and 35.1, against part 5's 34.2 and 35.5, and 32.2 to 36.1 in every 300-year run since:
+    the deaths moved between causes more than they grew. It went back to the designer,
+    with the other two ways put to them after part 1, and they chose both: reapers taking
+    the harvest to the barns now (below), and people setting out from their homes with
+    part 4 (below).
+- **The benchmark** (three rounds each, alternating, on a quiet machine), against the last
+  commit's: level.
+  - Large: a day took 19.09, 19.26 and 18.97 ms, against 19.02, 18.98 and 19.07.
+  - Medium: 4.49, 4.56 and 4.54, against 4.60, 4.52 and 4.57.
+- **On the trading hubs' year-301 worlds** (two years from each, three rounds, alternating):
+  with as many people, a day cost 3 to 6% less on seed 1234's (30.4 to 30.5 and 31.7 to
+  31.9 ms, against 31.2 to 31.4 and 33.8 to 34.2) and 9 to 17% less on seed 4321's (30.7 to
+  31.3 and 31.6 to 31.9, against 36.7 to 37.6 and 34.3 to 35.1), whose villages housed 93%
+  of their people within the year, against 87%. Part 3's first code was already 8% cheaper
+  on seed 4321's world, by its sick towns' fewer choices. Giving up the walled-in sites
+  saved another 2 ms or so a day: most likely the builders the stuck towns sent out daily,
+  whose searches for a way failed, the dearest kind of search there is.
+  - Both ran on the code before its last two changes: every spot a town chooses checked,
+    out among its fields too, and no road taken as a way out. With them, `Towns.reachable`
+    took 0.013 to 0.019 ms a day on the final runs' year-301 worlds (5.5 µs a call, two or
+    three calls a day), against 0.005 to 0.006 before: 0.01 ms a day more.
+- **The long runs' cost.** A busy machine slowed the final runs for some decades and the
+  third runs throughout, so their run times (2,529 s and 2,279 s for the final runs) don't
+  compare. In the decades it was quiet (years 261 to 291 on seed 1234, 271 to 301 on seed
+  4321), a day cost 3.2 to 3.6 ms for each 1,000 people, against the hubs runs' 3.3 to 3.8
+  in their quiet decades from year 201.
+
+#### Harvests to the barns: the food question
+
+The designer's choice (2026-12-15, "Lets go with yur recommendations", after part 3's
+measures): reapers take the harvest to the nearest barn, as a change of its own, measured
+with the same two runs; and people set out from their homes, not the fire, with part 4
+(below).
+
+Before it, in the final runs' worlds at year 301, run on a year: villages of four rings
+brought in 80% and 81% of their ripe crop, and the rest spoiled in the field. Their fields
+lay 7.4 and 7.5 tiles from the fire on the middle, against 5.3 for villages of two rings,
+and they had 24 and 34 days of food a head at the end of winter, against 74 and 132. A
+reaper walked out, filled their load in a turn or two (one, with a sickle), and walked it
+back to the fire: two tiles a turn off the roads, three or four turns each way from fields
+that far out.
+
+As built, in `world/people.gd` (`_carry_harvest`, `_store`, `Task.STORE`) and
+`world/towns.gd` (`barn_near`, `ripe_field_near`, `has_ripe_crop`):
+
+- **To the barn.** A reaper laden, or done reaping, takes the harvest to the nearest barn
+  of their town (among its yards, `TownPlans.yard_far`), if it's nearer than the fire and
+  they can get to it (`Towns.reachable`: 9 and 2 of the final worlds' 635 and 547 barns
+  were walled in by pens, barns and smelters). Otherwise they take it home, as before. A
+  town finds where its barns stand as it counts its buildings (`Towns._barn_at`), so a
+  reaper looks over a few barns, not every tile between them and the fire.
+- **Back to reaping.** There, they put it in their town's stores (and a town with an oil
+  press gets its oil from it there, as from a harvest brought home: `Towns.render`; the
+  first two runs left that out, and were stopped at year 112 for it), and go back to the
+  nearest field with a ripe crop still in it, no more than 4 tiles from the barn
+  (`Humans.BARN_BACK`; looking out from the barn, nearest first, and stopping at the
+  first), until they've worked their trip's four turns (`LONGEST_TRIP`; the walks to the
+  barn and back don't count). Then they head home from the barn. A reaper without a sickle
+  brings in two loads a trip, and one with a sickle four, against one.
+  - If the field they're going back to has been reaped meanwhile, they make for another
+    ripe one near; if there's none, they head home.
+  - If the barn is gone (burned, pulled down, or the town gone) before they get there,
+    they take the harvest home.
+- **The native core** walks only those idling, going to work, going home and moving camp,
+  and leaves the rest to the GDScript, in the same order with it or without. So the walks
+  to the barn and back are the GDScript's, and the core needs no change.
+- **Saves.** No new state: a reaper on their way to the barn or back is a new number at
+  the end of `People.Task` (format 29 still), and older saves load as they were.
+- **The person panel** tells of them "taking the harvest to the barn", or "going back to
+  the harvest".
+- **The smoke test** (`_check_harvest_to_barn`) follows a reaper through a trip: laden, to
+  the barn; the harvest into the stores, and the oil press's share of it into the town's
+  oil; back to the field nearest the barn, their trip's turns counting on; the last load
+  to the barn and home from there. And it checks a laden reaper going home with no barn
+  nearer than the fire, or one walled in by pens, or a barn that burned on the way.
+
+**Measured** (2026-12-15), on seeds 1234 and 4321, against part 3's final runs: a year and
+ten years on part 3's year-301 worlds with each code, where only the code differs; and two
+300-year runs.
+
+- **A year on part 3's year-301 worlds** (part 3's code / this):
+
+  | Seed, rings | Villages | Fields, tiles out | Ripe crop brought in | Food a head at the end (days) | Harvest taken to a barn |
+  | ----------- | -------- | ----------------- | -------------------- | ----------------------------- | ----------------------- |
+  | 1234, 2     | 11       | 5.3               | 72% / 80%            | 74 / 84                       | 60%                     |
+  | 1234, 3     | 29       | 6.4               | 84% / 91%            | 42 / 55                       | 89%                     |
+  | 1234, 4     | 48       | 7.5               | 80% / 89%            | 24 / 42                       | 96%                     |
+  | 4321, 2     | 16       | 5.3               | 76% / 86%            | 132 / 143                     | 77%                     |
+  | 4321, 3     | 16       | 6.2               | 89% / 94%            | 74 / 82                       | 82%                     |
+  | 4321, 4     | 54       | 7.4               | 81% / 91%            | 34 / 56                       | 95%                     |
+
+  Villages of four rings reaped 18% and 19% more, and left 41% and 49% less to spoil in
+  the field: their reapers worked 31% more turns in the fields, and walked less.
+- **Ten years on the same worlds.** Hunger deaths for every 1,000 people a year (part 3's
+  code / this):
+
+  | Where                  | Seed 1234   | Seed 4321  |
+  | ---------------------- | ----------- | ---------- |
+  | Villages of four rings | 15.1 / 10.3 | 10.4 / 8.9 |
+  | Of three rings         | 7.4 / 2.6   | 1.0 / 1.0  |
+  | Bands not settled      | 11.1 / 12.7 | 5.4 / 5.3  |
+  | All                    | 12.3 / 9.1  | 8.4 / 7.4  |
+
+  - 1,254 and 788 died of hunger in the ten years with part 3's code, and 957 and 701 with
+    this: 24% and 11% fewer. Villages of two rings lost almost no one to hunger with
+    either. Villages of four rings spent 2.4% and 1.8% of their people's months on short
+    rations, against 3.3% and 2.2%. The worst years came alike with either code: a harvest
+    that fails can't be brought in any faster.
+  - Other illness was level (23.2 and 25.5 for every 1,000 a year, against 23.7 and 25.4),
+    and the worlds had 10,667 and 9,705 people at year 311, against 10,236 and 9,431.
+  - Bands not settled don't farm into barns: their hunger moved with their wars.
+- **The 300-year runs**, against part 3's final runs:
+
+  | Year | Seed 1234: part 3 / barns | Seed 4321: part 3 / barns |
+  | ---- | ------------------------- | ------------------------- |
+  | 101  | 1,432 / 1,411             | 1,996 / 2,361             |
+  | 151  | 4,553 / 4,110             | 4,916 / 5,066             |
+  | 201  | 8,554 / 8,581             | 6,288 / 6,503             |
+  | 251  | 9,900 / 10,253            | 8,454 / 8,277             |
+  | 301  | 10,300 / 9,173            | 9,113 / 9,076             |
+
+  Deaths for every 1,000 people a year, years 101 to 301 (part 3, then barns):
+
+  | Cause                 | Seed 1234   | Seed 4321   |
+  | --------------------- | ----------- | ----------- |
+  | Hunger                | 8.0 / 8.5   | 6.3 / 6.5   |
+  | The swelling sickness | 2.8 / 1.7   | 3.3 / 3.5   |
+  | Other illness         | 23.8 / 24.3 | 25.5 / 24.9 |
+  | Fighting              | 4.2 / 4.0   | 2.7 / 3.7   |
+  | Fire                  | 0.12 / 0.11 | 0.12 / 0.11 |
+
+  - Level: 9,880 and 8,180 people on average in years 201 to 301, against 10,286 and
+    8,067; housing as in part 3 (96% of village people or more under a roof from year 51
+    on, and no village of 30 or more without a home); hunger, the swelling sickness and
+    other illness together 34.5 and 34.8 for every 1,000 a year, against 34.6 and 35.1.
+    Seed 1234's run ended in its worst decade, hunger 17.8 and the swelling sickness 10.6
+    in years 291 to 301; in seed 4321's, the Bike died out in year 214.
+  - At year 301, run on a year, their villages of four rings brought in 91% and 89% of
+    their ripe crop, and had 45 and 39 days of food a head at the end of winter (part 3's
+    worlds: 80% and 81%, 24 and 34).
+  - A long run can't tell a change of this size. The first complete runs, with the first
+    searches (below), which found the same barns and fields but broke ties between them
+    otherwise, had hunger at 5.6 and 7.1, and 9,948 and 10,542 people at year 301: on all
+    but the same code, hunger moved by three in a thousand a year. The worlds part ways
+    within the first century, and then have their wars, plagues and bad harvests at other
+    times. And over centuries, a village better fed has more children (mothers have them
+    only while their town is fed: `Towns.is_fed`), and grows until it's short again: food
+    gained goes into people, as the hunger and illness totals, level in every 300-year run
+    since part 5, have shown.
+- **Cost.** On part 3's year-301 worlds (two years each, three rounds, alternating), a day
+  cost 37.1 to 38.5 ms on seed 1234's world, against 35.4 to 36.2, and 30.4 to 31.4 on
+  seed 4321's, against 29.1 to 29.5, in the rounds the machine was steady: 5% more, 1.5 to
+  2 ms a day, with 1% more people by the second year.
+  - Timed in the code, on seed 1234's world: finding the barn 0.6 ms a day (46 searches
+    of 13 µs, 5.5 µs of each `Towns.reachable`), the walks to the barn and back 0.65 ms
+    (128 turns), and finding the field to go back to 0.5 ms (50 searches of 11 µs). The
+    rest is the reaping itself, 31% more turns of it.
+  - The first searches cost twice as much, 8 to 10% a day in all: they looked at every
+    tile between a reaper and the fire for a barn, and at every one of the town's fields
+    for a ripe crop. They found the same barns and fields; the first complete runs were
+    made with them.
+  - The walks to the barn and back are the GDScript's: the native core leaves to it anyone
+    not idling, going to work, going home or moving camp. Walking them in the core would
+    save most of their 0.65 ms, as a ticket of its own. Part 4 moved where people set out
+    from, and left these walks to the GDScript (Part 4 as built, below).
+  - The benchmark (two years from a new world) doesn't reach it: nobody farms by then.
+
+#### Part 4 as built: walls and suburbs, farmsteads, homes of their own
+
+See `world/walls.gd` (Walls.raise), `world/town_plans.gd` (TownPlans.home_spot) and
+`world/towns.gd`, with `world/people.gd` (People.home), `world/leanings.gd`,
+`world/native.gd` and `world/world_saves.gd`.
+
+- **Walls close round the core, and new ones take the suburbs in.** A town's walls stand
+  round the rings it had when it raised them (`Towns._wall_ring`) and no longer follow its
+  edge as it grows, so the rings it grows after are outside them. It raises new walls round
+  its new edge, taking its suburbs in, once it feels threatened again
+  (`Towns._threatened`) and `Humans.REWALL_EVERY` days have gone since its last
+  (`Towns.walls_since`, saved). Feeling threatened is weighed, not scripted: at war, a ruler
+  with vassals, 60 people or more, `Humans.RAIDED_WALLS` raids suffered (`Towns.raided`,
+  which `Diplomacy.fight` counts), or a trading hub worth `Humans.RICH_WALLS` in treasure;
+  and its people's ways bend the raid count (`Leanings.Choice.WALL_SOON`, a row in
+  `Leanings.WEIGHTS`).
+- **The old walls: pulled down, or kept as a citadel.** Weighed by ways
+  (`Leanings.Choice.WALL_INNER`): the warlike and the ordered keep them as an inner wall
+  round the old town, and no walls further in than the innermost ring it had come down; the
+  rest pull them down, and a street is laid where they stood (`Walls.raise`).
+- **Suburbs burn first.** A town with walls round its core loses the ground outside them to
+  a fire three times as readily as the ground within, as suburbs have no walls to fight
+  behind (`Towns._burn_weight`).
+- **Farmsteads.** A longhouse town's homes go out among its fields, as far as its yards
+  reach and one ring past (`TownPlans.yard_far`), on open ground or on a field whose crop is
+  in, each beside as many of its yards as it can (`TownPlans.FARMSTEAD_YARD`) and losing
+  `TownPlans.CORE_PLENTY` for standing within its rings. The core keeps its square, temple,
+  inn, workshops and walls.
+- **Homes of their own.** Each household lives in one of its town's dwellings
+  (`People.home`; `Towns._give_homes`), nearest its fire first, as many as each shelters
+  (`Humans.HOUSEHOLDS` times `Humans.PEOPLE_PER_TENT`). Those left without one, and anyone
+  whose home has gone, live by the town's fire as before. People idle round their home, set
+  out for work from it (`People.home_tile`) and bring home what they carry; the town's
+  stores stay one total.
+- **Work is looked for from where they live.** A person's ask is scored from their home of
+  their own and not the fire: the field they farm, the game and the wild groups they go for,
+  and the food they forage. This is what makes setting out from home save anything at all
+  (Measured, below).
+- **The native core** walks idling round a home, going to work from it and going home to it,
+  exactly as the GDScript does (`People.home_tile` in `native/src/people_walk.cpp`, with
+  `Towns.DWELLINGS` and each town's wall ring and siege passed to it). Looking for food takes
+  the tile a person sets out from as a parameter, so the two agree on it roll for roll. The
+  walks to the barn and back are still the GDScript's (harvests to the barns, above).
+- **Saves.** Format 30: `People.home`, and `Towns.walls_since` and `Towns.raided`. The people
+  of older worlds live by their towns' fires as they load, and get homes of their own as
+  their towns' buildings are counted (`Towns.prepare`).
+- **The smoke test** (`_check_homes_of_their_own`, `_check_walls_and_suburbs`) follows a
+  household from home to work and back, and one whose home burns; and checks walls that stay
+  round the core, suburbs outside them, new walls taking them in, and the old kept or pulled
+  down by ways. Run with the native core and without.
+
+**Measured** (2026-12-27 and 28), on part 3's year-301 worlds, the harvests to the barns'
+saves 1797391647-386538 and 1797391485-974305, run on ten years each with three pieces of
+code: part 3's (the last commit), this one, and this one with `Towns.give_homes` off, so
+nobody has a home of their own and everyone sets out from the fire. The last two differ in
+that alone, so between them they measure homes of their own and not the rest of part 4.
+Grown villages means those of four rings or more.
+
+- **The ticket's aim, and where it stands.** "In grown villages, workers spend fewer turns
+  walking and more working than in part 3's worlds." **It is not met.**
+
+  | | Seed 1234 | Seed 4321 |
+  | --- | --- | --- |
+  | Turns of walking to each of working, part 3 | 4.185 | 4.098 |
+  | … this code | 4.714 | 4.803 |
+  | … this code, nobody housed | 4.190 | 4.107 |
+  | Walking turns, part 3 then this | 3,753,973 then 3,759,321 | 4,689,321 then 4,967,668 |
+  | Working turns, part 3 then this | 896,903 then 797,564 | 1,144,347 then 1,034,325 |
+
+  Walking is level on seed 1234 and 6% more on seed 4321; working is 11% and 10% less.
+  Nobody housed brings the ratio back to part 3's on both seeds, so walls, suburbs and
+  farmsteads are neutral on the walk and homes of their own are what moved it.
+- **What setting out from home does save**, measured on the world itself and not between
+  worlds: each trip to work, the tiles from where the person lives against the tiles from
+  their town's fire (`tools/measure_turns.gd`; 1,652,585 and 2,182,232 trips).
+
+  | | Seed 1234 | Seed 4321 |
+  | --- | --- | --- |
+  | From a home of their own | 6.61 | 6.57 |
+  | From the town's fire, the same world | 6.32 | 6.29 |
+  | From the fire, nobody housed | 6.74 | 6.68 |
+
+  A home of their own is 0.28 tiles farther from the work than the fire is, because the fire
+  is at the centre of the town and a home of their own is never there. Against the world
+  where nobody is housed the trip is 0.11 to 0.13 tiles shorter. By trade, tiles from a home
+  of their own against from the fire with nobody housed (seed 1234 / 4321):
+
+  | Trade | This code | Nobody housed |
+  | --- | --- | --- |
+  | Farming | 6.32 / 6.49 | 7.09 / 7.27 |
+  | Foraging | 5.31 / 5.39 | 5.37 / 5.54 |
+  | Fishing | 7.99 / 7.82 | 7.79 / 7.59 |
+  | Keeping the inn | 3.80 / 3.62 | 2.80 / 2.72 |
+  | Working a trade | 3.72 / 3.84 | 3.30 / 3.38 |
+  | Making tools | 3.73 / 3.76 | 2.50 / 2.18 |
+  | Fetching firewood | 10.26 / 10.00 | 10.16 / 9.90 |
+
+  **Farming saves a whole tile**, which is the ticket's farmstead aim: homes among the
+  fields put the reaper's work beside them. Foraging is level. Everything whose workplace is
+  at the town's centre, the fire, the inn, a workshop, a building site, costs more from a
+  home of their own than from the fire; and keeping the inn is the largest walker of anyone's
+  all the same, 1,108,878 and 1,418,261 walking turns.
+- **Why the ratio moved.** Working turns fell about 12% a person while walking barely moved,
+  and the turns went into walking (+3%) and carrying the harvest (+4%); resting kept its
+  share, 48%. On seed 1234 a great part of the population gap is one plague, 911 dead of the
+  swelling sickness against none in the world where nobody is housed, which left 8,853 people
+  against 9,754. On seed 4321, with no plague and the same number of people, the drop is
+  still there.
+- **Cost.** The benchmark (`tests/benchmark.tscn`, two years from a new world) against the
+  last commit, two rounds each: within noise, the two codes' ranges overlapping on every
+  size. A day, part 4: Small 1.61 to 2.15 ms, Medium 5.16 to 5.54, Large 20.49 to 31.32;
+  the last commit's: Small 1.24 to 3.02, Medium 4.84 to 11.89, Large 29.50 to 38.19. The
+  machine was not steady, the same code varying two and a half times on Medium between
+  rounds, so two rounds each shows only that the ranges overlap.
+- **What would make the aim true.** The walk to work can only be shortened by putting the
+  work where the people are, or the people where the work is: a home of their own is a tile
+  or two from the fire at best, and the fire is where the town's central work is. Cutting
+  the inn's walk to the fire's level would bring the ratio to about 4.4, still above part
+  3's. This is for the designer, as the ticket's questions were.
+
+### Where new villages go, oases and trading hubs (done)
+
+The designer's ask (2026-12-13, between parts 2 and 3 of towns that grow into cities): "One
+other mechanic i would like to see is Oasis towns/trading hubs. Keep it basic for now but new
+villages are usually founded near natural resources or ease of trading."
+
+Before it, a party that split away took, of the first six good camps it found 12 to 30
+tiles off, the one with the most food around (Towns._find_site), as moves and the first camps
+still do. Nothing made a town a place traders sought out. There are no deserts yet (sand
+lies only along shores, and the desert's buildings wait for deserts), so an oasis is defined
+by what the land has now: water with no other water for a day's walk.
+
+#### Sites and hubs as built
+
+- **Where a party settles** (Towns._site_worth, Humans.FOUNDING_SITES and on), if it could
+  settle down there: its people know how (Towns.can_settle: huts, and drying or storage, as
+  for settling down) and it's Humans.BAND_MIN (12) or more. A foraging band's party follows
+  the food, as before, or it would wander off for food within months and leave its timber or
+  its trade behind. Of the first ten good camps it finds, the one worth most:
+  - food first: only a place with one and a half times the food the party needs to settle
+    (Humans.SETTLE_FOOD each, FOOD_ENOUGH) is weighed for the rest; a place without is worth
+    its food, less than any with enough, so if none has enough the party takes the one with
+    the most food, as before (on the two worlds of middle years, two places in three had
+    enough);
+  - one, plus up to a half for each of timber (80 tiles of trees within 12), stone
+    (Humans.STONE_PLENTY of hills, mountains or gravel within 12), clay (20 muddy banks
+    within 8) and soil (120 of fertility on open ground within 8); on two worlds of
+    middle years the middling place had about a third of the timber, no stone, and half
+    the clay and soil;
+  - plus the ease of trading, as its ways weigh it: towns it could trade with beyond
+    Humans.RIVAL_RANGE (18 tiles; nearer camps are rivals for its land, as
+    Towns._meet_neighbours makes them) and within Diplomacy.TRADE_RANGE, each counted as
+    traders count distance (Diplomacy._trade), a share of four close by; half again for a
+    road within 3 tiles; three quarters for an oasis.
+- **Its ways** (Leanings.Choice.SETTLE_TRADE: mercantile 1.0, open 0.4, close-knit -0.3):
+  a mercantile people's parties settle along the roads among their neighbours, a close-knit
+  and self-sufficient people's in the woods and hills.
+- **What it settled for** (Towns.founded_for, a Towns.Founding, saved): the best of timber,
+  stone, clay, soil and trade, if one is three quarters or more (Humans.FOUNDING_STANDS_OUT),
+  and the land's food otherwise. The chronicle says so as the party leaves ("...to make camp
+  at the edge of the woods, for its timber"; "...at an oasis"), and the town panel after
+  ("founded for its stone").
+- **An oasis** (Towns.is_oasis): a camp with no more than 12 tiles of water within 12
+  (Humans.OASIS_WATER, OASIS_REACH). For a party, it counts only between two towns to trade
+  with, which travellers between them would stop at.
+- **Trading hubs** (Towns.hub, saved; Towns._weigh_hub, in each town's first month of the
+  year). A homestead or village trading regularly with five towns or more (a Relations
+  TRADED tie of 10 or more, about a trade every year or two: Humans.HUB_TIE, HUB_PARTNERS),
+  and with as many as any of them does, becomes one, and the chronicle tells of it. At an
+  oasis three are enough, whoever else they trade with. It stays one until it has two fewer
+  (HUB_KEEP), or one of its partners trades with two more towns than it does. Traders weigh
+  a hub half again as readily (HUB_DRAW, in Diplomacy.trade_partner); its market keeps a
+  tenth of what they bring (HUB_DUES, in Diplomacy.exchange); and it wants an inn from 30
+  people (HUB_INN_SIZE). The town panel lists the towns each trades with regularly, and says
+  which are hubs.
+- **Saves** are version 29. Older worlds' towns were founded for their land, and their hubs
+  are told of as they're next weighed. WorldChecks checks the two new layers, and that only
+  a settled town is a hub.
+- **Not built:** deserts, and travellers who need water on the way. Moves, the first camps
+  and foragers' parties go by food alone, as before.
+
+#### Sites and hubs measured
+
+Medium maps, seeds 1234 and 4321, 300 years each, side by side, against part 2's runs (homes
+that pack tighter), 2026-12-13 and 14. It took four tries; each found what the next one fixed.
+`WorldChecks` found no problems in any.
+
+1. **Land and trade weighed as much as food.** Parties gave up food for them: 8,862 and 7,699
+   people at year 301 (part 2: 10,566 and 8,976), and on seed 1234 twice as many bands driven
+   off by hunger in the first century (36 against 16). Hence food first (FOOD_ENOUGH).
+2. **Food first:** 10,377 and 7,949. Towns to trade with counted however near they were, so
+   trading parties settled among their rivals. On seed 4321 at year 161, new camps had 1.55
+   rival camps within 18 tiles, against 1.09 for the places food alone would have chosen.
+   Hence partners only beyond RIVAL_RANGE.
+3. **Partners beyond rivals' reach, and foragers following the food:** 10,563 and 9,463,
+   with hunger level with part 2's. The smoke test had caught a foraging band that left its
+   timber for better food within months. In the first century on seed 1234, forager splits
+   had already doubled the bands driven off by hunger (36 and 32 against 16).
+   - But a third of settled towns were hubs at year 301: 31 of 96, and 28 of 79.
+   - Traders' keenness for hubs made busy towns busier. 23 and 16 towns had five partners
+     or more, against 6 and 4 in part 2's worlds, and hubs stayed hubs down to three.
+   - Hence the busiest market among its partners.
+4. **As built:**
+   - **Why parties settled** where they did, from the chronicle, years 101 to 300 (seed 1234 /
+     4321): of 212 and 124 parties, timber 34 / 45, stone 30 / 3, clay 11 / 0, rich soil 27 /
+     10, trade 43 / 34, and an oasis 7 / 2. The rest, 60 and 30, settled for the land's food.
+     - The first chose its place in years 47 and 31, once peoples knew how to settle. In the
+       first century, 18 of 35 and 30 of 40 parties settled for something.
+     - Seed 4321's land has little stone or clay.
+   - **Towns standing at year 301, by what they were founded for:**
+     - seed 1234, 135 towns: the land 36, timber 28, trade 26, soil 18, stone 17, clay 6, an
+       oasis 4;
+     - seed 4321, 103 towns: the land 29, timber 36, trade 24, soil 11, stone 2, an oasis 1.
+   - **Hubs at year 301:** 16 of 90 settled towns on seed 1234 (5 of them at an oasis) and 12
+     of 78 on seed 4321 (3 at an oasis).
+
+     |                  | Seed 1234: hubs / other towns | Seed 4321: hubs / other towns |
+     | ---------------- | ----------------------------- | ----------------------------- |
+     | People           | 116 / 74                      | 113 / 105                     |
+     | Inns             | 1.31 / 0.93                   | 1.33 / 0.94                   |
+     | Regular partners | 6.2 / 2.2                     | 4.8 / 2.0                     |
+
+     The chronicle told of 63 and 38 hubs in the 300 years, the first in years 94 and 23.
+     7 and 3 towns stood at an oasis.
+   - **People**, against part 2's:
+
+     | Year | Seed 1234: part 2 / now | Seed 4321: part 2 / now |
+     | ---- | ----------------------- | ----------------------- |
+     | 101  | 1,484 / 1,372           | 2,249 / 2,003           |
+     | 151  | 3,691 / 3,880           | 4,634 / 4,669           |
+     | 201  | 6,623 / 8,564           | 7,239 / 6,592           |
+     | 251  | 8,803 / 10,738          | 7,602 / 8,220           |
+     | 301  | 10,566 / 9,071          | 8,976 / 9,711           |
+
+     Deaths for every 1,000 people a year, years 101 to 301 (part 2, then now):
+
+     | Cause                 | Seed 1234   | Seed 4321   |
+     | --------------------- | ----------- | ----------- |
+     | Hunger                | 5.8 / 7.9   | 8.0 / 6.9   |
+     | The swelling sickness | 1.9 / 1.3   | 1.7 / 2.2   |
+     | Fighting              | 4.7 / 3.3   | 3.4 / 4.1   |
+     | Other illness         | 24.6 / 25.0 | 25.9 / 25.8 |
+
+     - Seed 1234 grew faster, to 10,738 by year 251, then stood at about what its land feeds
+       for fifty years, hunger killing 1,000 to 1,450 a decade. A great plague in years 281 to
+       301 took it to 9,071 at the end.
+     - Try 3, the same rules but for hubs, had its plague sixty years sooner, and was back to
+       10,563 by year 301. It's when the plague comes, not the hubs.
+     - Seed 4321 ended 8% over part 2, and starved less for its size.
+     - The food question stands for part 3, as decided.
+   - **Bands driven off by hunger** (years 1 to 100, then 101 to 300): 31 and 82 on seed 1234,
+     against part 2's 16 and 56; 24 and 15 on seed 4321, against 20 and 11. On seed 1234 most
+     came in years 101 to 200 as it grew fastest, with no more deaths from hunger then (986,
+     against try 3's 965).
+   - **The benchmark** (three rounds each, alternating, on a quiet machine) is level, as its
+     two years end before any hub:
+     - Medium: a day took 4.30, 4.38 and 4.52 ms, against part 2's 4.35, 4.44 and 4.55;
+     - Large: 18.38, 18.76 and 18.92 ms, against 18.35, 18.61 and 19.15.
+   - **On part 2's worlds at year 301**, loaded and run two years under each code, three
+     rounds each:
+     - the first year cost the same (37.0 against 36.5 ms a day on seed 1234, 29.9 against
+       30.0 on seed 4321);
+     - the second cost 5% more on both (36.8 against 35.0, 32.5 against 30.8). By then the
+       worlds had parted: on seed 1234, 7 wars against 4, and sickness in 23 towns against 9.
+     - Nothing new runs every day: a party's sites are weighed only when it splits, and hubs
+       once a year. With the hubs' early inns taken out, the second year cost part 2's (35.1),
+       and without their draw on traders 35.8, but each of those worlds parted its own way.
+   - **The long runs' cost:** from year 201 to 271, a day cost 3.6 to 3.8 ms per 1,000 people
+     on both seeds, against part 2's 3.6 to 4.1. The runs took 2,424 and 2,057 s side by side
+     (part 2: 2,013 and 2,009). Seed 1234 was still at its height for those years.
+
 ### Later
 
 Phase 11, complex societies (Phase 9): classes, counting and writing, coin, governors
@@ -3961,14 +5153,12 @@ and caravans, whose mechanics are involved enough for their own, in `caravans.md
 - loyalty drifting more slowly along roads (stone than dirt, dirt than none);
 - outposts and forts for large realms, guarding borders and routes and basing patrols.
 
-Towns that grow into cities (Choices for the designer, 4): villages that expand instead of
-filling up, then order their space as they advance, from clusters of huts to planned towns
-like the ancient world's (grids, a forum or agora, rows of houses, courtyard blocks) and
-medieval walled towns with market squares and suburbs. Homes pack tighter (row houses,
-storeyed houses of several households), streets in proportion to the place, farm buildings
-out among the fields and noxious trades at the edge, walls sooner for towns often
-attacked, capitals and rich trading towns, and each people's style and ways shaping its
-plan.
+Towns that grow into cities (Choices for the designer, 4) is built: see its section
+above. Its last part, walls and suburbs, farmsteads and setting out from home, is written
+up with the designer's questions in `build/issues/towns-grow-into-cities-part-4.md`, and
+measured there: setting out from home shortens the walk to the fields by a tile and the walk
+to the town's centre by none, and the walk-to-work ratio in grown villages is worse than
+part 3's.
 
 Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
 naval combat (decision 8), kingdoms
@@ -4059,6 +5249,11 @@ food holding growth in check. Fast forward came first.
    build walls; capitals and wealthy trade hubs too)." The ticket's text is in
    `build/issues/towns-grow-into-cities.md`.
 
+   Parts 1 to 3 answered it (2026-12-13 to 15): villages house 94 to 100% of their people
+   from year 51 on, none of 30 or more without a home, and nearly all that know priests
+   have a temple. Part 4, walls and suburbs, farmsteads and homes of their own, is built
+   (above), and its measure of setting out from home is not met (Part 4 as built).
+
 ### Scale: the simulation as a native core (in progress)
 
 On 2026-11-28, after Phase 8b, the designer raised breaking the simulation out of Godot,
@@ -4144,6 +5339,17 @@ On the same world over the same 120 days from year 160: an ask costs 16.4 µs (f
 asking for work 4.4 ms a day (from 8.8), and a day 27.6 ms (from 31.8; 38.0 on GDScript
 alone, where asking costs 7.3 ms). What's left of an ask: farm work (6 µs, scanning the
 town's fields), the firewood search (3 µs) and the rest.
+
+**Where it stands (2026-12-15).** Nothing more has moved into the core since, while every
+phase since has added to a day. Towns that grow into cities' 300-year Medium runs ended with
+9,000 to 10,500 people at 29 to 39 ms a day (3.2 to 4.1 ms for every 1,000): about as much
+as 16× keeps up with. The first pass still takes those idling, going to work, going home
+and moving camp. Reapers taking the harvest to a barn (2026-12-15) walk in GDScript, about
+0.65 ms a day on a year-301 world, to move into the core as a ticket of its own. Part 4
+(2026-12-28) moved the core's walks to where people set out from, homes of their own, and
+left these to the GDScript. The steps listed
+above are still to come; their order should be measured again on a year-301 world before
+starting, as a day's work and the towns' round have grown since.
 
 ## Open questions
 

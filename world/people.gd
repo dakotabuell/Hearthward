@@ -17,6 +17,8 @@ extends RefCounted
 ## - A hand sent to crew a ship (Towns.Job.SAIL) walks to the dock and goes aboard
 ##   (Task.ABOARD): from then on the ship takes them where it goes (Ships), until it puts
 ##   them ashore again, with their share of its catch to carry home.
+## - A reaper laden near a barn of their town, nearer than its fire, takes the harvest there
+##   (Task.STORE) and goes back to reaping, until their trip is done (_store).
 ## People take a turn every Humans.TURN_DAYS days, staggered so that each day a share of
 ## them do, and walk and work that many days' worth each turn.
 ## - Back at camp they put what they carried into the town's stores and rest a day.
@@ -26,7 +28,9 @@ extends RefCounted
 ## Everything random comes from the world seed and the date, so a world's people always
 ## live the same lives.
 
-enum Task { REST, GO, WORK, RETURN, HUNT, MOVE, ABOARD }
+## What a person is doing. Saves store these numbers: only ever add new ones at the end.
+## (The native core walks REST, GO, RETURN and MOVE, and leaves the rest to the GDScript.)
+enum Task { REST, GO, WORK, RETURN, HUNT, MOVE, ABOARD, STORE }
 ## What a person is doing, for drawing them (the columns of art/people.png follow it).
 enum Pose { STAND, WALK, WORK, SIT }
 enum Death { OLD_AGE, ILLNESS, HUNGER, KILLED, THIRST, FIRE, CHILDBIRTH, PLAGUE }
@@ -46,9 +50,10 @@ const KIT_ORE_BITS := 7
 ## north-east) changes a tile's axial coordinates (see _closer).
 const STEPS_Q: Array[int] = [1, 0, -1, -1, 0, 1]
 const STEPS_R: Array[int] = [0, 1, 1, 0, -1, -1]
-## Turns a worker stays at work before heading home with whatever they have, a hunter
-## keeps after game before giving up, and someone on a party waits at the other camp for
-## the rest of it (see Parties).
+## Turns a worker stays at work before heading home with whatever they have (a reaper's
+## walks to a barn and back between them don't count: _store), a hunter keeps after game
+## before giving up, and someone on a party waits at the other camp for the rest of it (see
+## Parties).
 const LONGEST_TRIP := 4
 const LONGEST_HUNT := 6
 const LONGEST_WAIT := 8
@@ -91,6 +96,9 @@ var tool := PackedByteArray()
 ## What else they carry (bits of KIT_*): a raider's shield and armour, a miner's ore.
 var kit := PackedByteArray()
 var house := PackedInt32Array()  # Their house (WorldData.houses), their mother's, or -1 (see Leaders).
+## The dwelling they live in (a tile), their household's (Towns._give_homes), or -1: the
+## town's fire (People.home_tile). A household of their own, as it is now.
+var home := PackedInt32Array()
 ## The day a woman last had a child, or NO_CHILD: she nurses it for Humans.NURSING_MONTHS (in
 ## a village, VILLAGE_NURSING_MONTHS).
 var last_child := PackedInt32Array()
@@ -153,6 +161,11 @@ func prepare(world: WorldData) -> void:
 		# Saves from before rule: nobody is of a house yet.
 		house.resize(town.size())
 		house.fill(-1)
+	if home.size() != town.size():
+		# Saves from before homes of their own: everybody lives by the town's fire for now
+		# (Towns.prepare gives them dwellings as they load).
+		home.resize(town.size())
+		home.fill(-1)
 	if kit.size() != town.size():
 		# Saves from before metals: nobody carries a shield, armour or ore.
 		kit.resize(town.size())
@@ -220,6 +233,7 @@ func add(world: WorldData, t: int, at: int, birthday: int, is_male: bool, name_s
 		tool.append(0)
 		kit.append(0)
 		house.append(-1)
+		home.append(-1)
 		last_child.append(NO_CHILD)
 		sick.append(0)
 		sick_until.append(0)
@@ -242,6 +256,7 @@ func add(world: WorldData, t: int, at: int, birthday: int, is_male: bool, name_s
 		tool[i] = 0
 		kit[i] = 0
 		house[i] = -1
+		home[i] = -1
 		last_child[i] = NO_CHILD
 		sick[i] = 0
 		sick_until[i] = 0
@@ -302,6 +317,22 @@ func remove(world: WorldData, i: int, cause: Death) -> void:
 	changed.append(i)
 
 
+## The tile a person of town `t` goes home to: the dwelling they live in, if it still
+## stands, else the town's fire. A household whose home is outside the town's walls, and
+## those are up (or it's besieged), flees inside them (Towns._wall_ring).
+func home_tile(world: WorldData, i: int) -> int:
+	var t := town[i]
+	if t < 0:
+		return tile[i]
+	var towns := world.towns
+	var at := home[i]
+	if at >= 0 and Towns._is_dwelling(world.structure[at]):
+		var ring := towns._wall_ring[t]
+		if ring == 0 or towns.besieged[t] == 0 or PathFinder.distance(world, at, towns.home[t]) <= ring:
+			return at
+	return towns.home[t]
+
+
 ## Moves a person to another town (whose camp they then make for).
 func change_town(world: WorldData, i: int, t: int) -> void:
 	var town_before := town[i]
@@ -314,6 +345,7 @@ func change_town(world: WorldData, i: int, t: int) -> void:
 	world.towns.size[t] += 1
 	world.towns.children[t] += child
 	world.towns.men[t] += man
+	home[i] = -1  # No home of their own in their new town yet (Towns._give_homes gives them one).
 	if tool[i] > 0:
 		world.towns.move_tool(town_before, t, tool[i])
 	if kit[i] & (KIT_SHIELD | KIT_ARMOUR):
@@ -457,6 +489,8 @@ func describe(world: WorldData, i: int, day: int) -> String:
 			doing = "making for camp"
 		Task.ABOARD:
 			doing = world.ships.describe(i)
+		Task.STORE:
+			doing = "taking the harvest to the barn" if carried[i] > 0.0 else "going back to the harvest"
 	var boat := boat_of(world, i)
 	if boat != Items.NONE and is_on_water(world, i):
 		doing += " in a canoe" if boat == Items.Kind.CANOE else " on a raft"
@@ -569,11 +603,11 @@ func _walks(world: WorldData, i: int, t: int, day: int) -> bool:
 		Task.GO:
 			_go(world, i, day)
 		Task.RETURN:
-			var home := world.towns.home[t]
-			if job[i] == Towns.Job.TAME or PathFinder.distance(world, tile[i], home) <= 1:
+			var at := home_tile(world, i)
+			if job[i] == Towns.Job.TAME or PathFinder.distance(world, tile[i], at) <= 1:
 				return false
-			if not _step_to(world, i, home, Roads.walk(world, tile[i]), day):
-				_place(world, i, home)
+			if not _step_to(world, i, at, Roads.walk(world, tile[i]), day):
+				_place(world, i, at)
 		Task.MOVE:
 			if PathFinder.distance(world, tile[i], target[i]) <= 1:
 				return false
@@ -593,7 +627,8 @@ func _walk_all_natively(world: WorldData, day: int, first: int, from: int, to: i
 		"pose": pose, "facing_left": facing_left, "busy": busy, "born": born, "sick": sick, "job": job,
 		"tool": tool, "tile_first": _tile_first, "tile_next": _tile_next, "paths": _paths, "routes": _routes,
 		"home": towns.home, "sick_count": towns.sick_count, "shaman": towns.shaman, "leader": towns.leader,
-		"known": towns.known, "items": towns.items,
+		"known": towns.known, "items": towns.items, "people_home": home, "wall_ring": towns._wall_ring,
+		"besieged": towns.besieged,
 		"terrain": world.terrain, "structure": world.structure, "neighbours": world.neighbour_table, "roads": world.roads,
 	})
 	task = done.task
@@ -636,6 +671,8 @@ func _turn(world: WorldData, i: int, t: int, day: int) -> void:
 				_move(world, i, day)
 		Task.ABOARD:
 			pass  # The ship takes them where it goes (Ships), and puts them ashore.
+		Task.STORE:
+			_store(world, i, t, day)
 
 
 ## Someone going aboard a ship (Ships), or aboard one as it sails on: they're where it is,
@@ -663,7 +700,7 @@ func go_ashore(world: WorldData, i: int, at: int, share: float, day: int) -> voi
 	job[i] = Towns.Job.SAIL
 	carried[i] = share
 	task[i] = Task.RETURN
-	target[i] = world.towns.home[town[i]]
+	target[i] = home_tile(world, i)
 	busy[i] = 0
 	pose[i] = Pose.STAND
 
@@ -711,17 +748,18 @@ func _rest(world: WorldData, i: int, t: int, day: int) -> void:
 	_idle(world, i, t, day)
 
 
-## Someone with nothing to do at camp: now and then they get up and wander about it, or sit
-## down by the fire, or stand.
+## Someone with nothing to do: now and then they get up and wander about their home, or sit
+## down by its fire, or stand. (At camp, without a home of their own yet, they stay by the
+## town's fire: home_tile.)
 func _idle(world: WorldData, i: int, t: int, day: int) -> void:
 	if (i + day) % 3 != 0:
 		return  # Only now and then does anyone at camp get up and move about.
-	var home := world.towns.home[t]
+	var at := home_tile(world, i)
 	var roll := Towns._roll(world, i, day, _Roll.IDLE)
-	if PathFinder.distance(world, tile[i], home) > 1:
-		_step_to(world, i, home, Roads.walk(world, tile[i]), day)
+	if PathFinder.distance(world, tile[i], at) > 1:
+		_step_to(world, i, at, Roads.walk(world, tile[i]), day)
 	elif roll < 0.15:
-		var next := world.neighbour_table[home * 6 + int(roll * 40.0) % 6]
+		var next := world.neighbour_table[at * 6 + int(roll * 40.0) % 6]
 		if next >= 0 and Humans.can_walk(world.terrain[next]) and world.terrain[next] != WorldData.Terrain.SHALLOW_WATER:
 			_walk(world, i, next, day)
 	else:
@@ -893,8 +931,8 @@ func _work(world: WorldData, i: int, t: int, day: int) -> void:
 
 
 func _return(world: WorldData, i: int, t: int, day: int) -> void:
-	var home := world.towns.home[t]
-	if PathFinder.distance(world, tile[i], home) <= 1:
+	var at := home_tile(world, i)  # Home to their own dwelling, if they have one (People.home_tile).
+	if PathFinder.distance(world, tile[i], at) <= 1:
 		match job[i]:
 			Towns.Job.WOOD:
 				world.towns.wood[t] += carried[i]
@@ -932,10 +970,10 @@ func _return(world: WorldData, i: int, t: int, day: int) -> void:
 		task[i] = Task.REST
 		target[i] = day + 1
 		_set_pose(i, Pose.SIT)
-	elif not _step_to(world, i, home, Roads.walk(world, tile[i]), day, PARTY_PATH_BUDGET if job[i] == Towns.Job.TAME else PATH_BUDGET):
+	elif not _step_to(world, i, at, Roads.walk(world, tile[i]), day, PARTY_PATH_BUDGET if job[i] == Towns.Job.TAME else PATH_BUDGET):
 		# No way home they can see (their band moved camp far round a lake, say): they
 		# find their way back all the same.
-		_place(world, i, home)
+		_place(world, i, at)
 	if job[i] == Towns.Job.TAME and target[i] <= -2:
 		world.wildlife.lead(world, -2 - target[i], t, tile[i], day)  # The animal they caught.
 
@@ -1018,7 +1056,7 @@ func _hunt(world: WorldData, i: int, t: int, day: int) -> void:
 
 func _head_home(world: WorldData, i: int) -> void:
 	task[i] = Task.RETURN
-	target[i] = world.towns.home[town[i]]
+	target[i] = home_tile(world, i)  # Home to their own dwelling, if they have one.
 
 
 ## What a worker can carry home from their job: firewood, stone, clay, food or a harvest,
@@ -1171,16 +1209,16 @@ func _take_tool(world: WorldData, i: int, t: int) -> void:
 
 
 ## A turn of farm work. On a ripe crop: reaping it (faster with a sickle), carrying the
-## harvest home once laden or the field is bare (moving on to a ripe field beside it
-## first). Otherwise sowing the field, and with a digging stick, a hoe or a plough the
-## fields or new ground beside it too.
+## harvest off once laden or the field is bare (moving on to a ripe field beside it
+## first): to a barn, if there's one nearer than the fire (_carry_harvest), else home.
+## Otherwise sowing the field, and with a digging stick, a hoe or a plough the fields or new
+## ground beside it too.
 func _farm(world: WorldData, i: int, t: int, day: int) -> void:
 	var here := tile[i]
 	var towns := world.towns
 	busy[i] += 1
 	_set_pose(i, Pose.WORK)
-	if world.terrain[here] == WorldData.Terrain.FARMLAND and Plants.IS_FOOD[world.vegetation[here]] == 1 \
-			and world.food[here] >= WorldSimulation.TRACE:
+	if Towns.has_ripe_crop(world, here):
 		var load := _load(world, i)
 		var want := minf(load - carried[i], Humans.REAP_PER_TURN * (Knowledge.SICKLE_REAPS * _metal_bonus(world, i)
 				if _has(i, Items.Kind.SICKLE) else 1.0))
@@ -1189,15 +1227,14 @@ func _farm(world: WorldData, i: int, t: int, day: int) -> void:
 		carried[i] += units * Humans.HARVEST_FOOD_DAYS * (1.0 if crop == WorldData.Vegetation.VEGETABLES
 				else towns.grinding(t)) * (Faiths.BLESSED if Faiths.holds(world, t, Faiths.Tenet.HARVEST) else 1.0)
 		if carried[i] >= load - 0.5 or busy[i] >= LONGEST_TRIP:
-			_head_home(world, i)
+			_carry_harvest(world, i, t)
 		elif world.food[here] < WorldSimulation.TRACE:
 			for k in range(here * 6, here * 6 + 6):
 				var next := world.neighbour_table[k]
-				if next >= 0 and world.terrain[next] == WorldData.Terrain.FARMLAND \
-						and Plants.IS_FOOD[world.vegetation[next]] == 1 and world.food[next] >= WorldSimulation.TRACE:
+				if next >= 0 and Towns.has_ripe_crop(world, next):
 					_walk(world, i, next, day)
 					return
-			_head_home(world, i)
+			_carry_harvest(world, i, t)
 		return
 	# Sowing.
 	var sows := 1
@@ -1221,6 +1258,58 @@ func _farm(world: WorldData, i: int, t: int, day: int) -> void:
 			if (fallow or (towns.wants_new_fields(t) and Towns.sowable(world, next))) and towns.sow(world, t, next):
 				sown += 1
 	_head_home(world, i)
+
+
+## A reaper with a harvest takes it to the nearest barn of their town, if there's one nearer
+## than its fire that they can get to (Towns.barn_near), and goes back to reaping from there
+## (_store); otherwise they take it home.
+func _carry_harvest(world: WorldData, i: int, t: int) -> void:
+	var barn := world.towns.barn_near(world, t, tile[i]) if carried[i] > 0.0 else -1
+	if barn < 0:
+		_head_home(world, i)
+		return
+	task[i] = Task.STORE
+	target[i] = barn
+
+
+## Someone taking a harvest to a barn (Task.STORE, their `target` the barn) puts it in their
+## town's stores there (the oil press taking its share, as at home: Towns.render), and goes
+## back to the nearest field with a ripe crop still in it, no more than Humans.BARN_BACK
+## tiles from the barn (Towns.ripe_field_near), to reap it, until they've worked
+## LONGEST_TRIP turns; then they head home. On their way back (carrying nothing, their
+## `target` the field), they take up their work again once they're there, or make for
+## another ripe field if theirs has been reaped meanwhile. If the barn is gone, they take the
+## harvest home.
+func _store(world: WorldData, i: int, t: int, day: int) -> void:
+	var towns := world.towns
+	var goal := target[i]
+	if carried[i] > 0.0:
+		if world.structure[goal] != WorldData.Structure.BARN:
+			_head_home(world, i)
+		elif PathFinder.distance(world, tile[i], goal) > 1:
+			if not _step_to(world, i, goal, Roads.walk(world, tile[i]), day):
+				_head_home(world, i)
+		else:
+			towns.food[t] += carried[i]
+			towns.render(t, job[i], carried[i])  # As at home: the oil press takes its share.
+			carried[i] = 0.0
+			_set_pose(i, Pose.WORK)
+			var field := towns.ripe_field_near(world, t, goal, Humans.BARN_BACK) if busy[i] < LONGEST_TRIP else -1
+			if field < 0:
+				_head_home(world, i)
+			else:
+				target[i] = field
+		return
+	if not Towns.has_ripe_crop(world, goal):
+		goal = towns.ripe_field_near(world, t, tile[i], Humans.BARN_BACK)
+		if goal < 0:
+			_head_home(world, i)
+			return
+		target[i] = goal
+	if not _step_to(world, i, goal, Roads.walk(world, tile[i]), day):
+		_head_home(world, i)
+	elif tile[i] == goal:
+		task[i] = Task.WORK  # Their trip goes on: `busy` counts on from where it was.
 
 
 ## The tile next to `here` with the most of what the person's job takes, if it has more
@@ -1386,8 +1475,8 @@ func _monthly_checks(world: WorldData, day: int) -> void:
 		var old_age := maxf(age - Humans.OLD_YEARS * year, 0.0) / year * 0.004
 		var illness := Humans.MONTHLY_RISK * (4.0 if age < Humans.BABY_YEARS * year else (2.0 if age < grown_at else 1.0))
 		if winter:
-			if towns.is_warm(t):
-				illness *= Humans.HUT_WARMTH  # Huts keep the winter's chill off.
+			# Huts keep the winter's chill off those who sleep in them.
+			illness *= 1.0 - (1.0 - Humans.HUT_WARMTH) * towns.housed_share(t)
 			if towns.out_of_fuel(t):
 				illness *= towns.cold_illness(t)  # No firewood, nor charcoal.
 			illness *= 1.0 + Weather.WINTER_ILLNESS * world.weather.cold_at(world, towns.home[t])  # A hard winter.
@@ -1417,6 +1506,7 @@ func _monthly_checks(world: WorldData, day: int) -> void:
 			var child := add(world, t, towns.home[t], day, Towns._roll(world, i, day, _Roll.SEX) < Humans.MALE_SHARE,
 					hash([world.world_seed, i, day]))
 			house[child] = house[i]  # Children are of their mother's house.
+			home[child] = home[i]  # And live where their household lives.
 			last_child[i] = day
 			if Towns._roll(world, i, day, _Roll.CHILDBIRTH) < Humans.CHILDBIRTH_RISK:
 				remove(world, i, Death.CHILDBIRTH)

@@ -1,10 +1,11 @@
 class_name Decorations
 extends RefCounted
 ## What a town puts up in its square for its people's cheer and its rulers' glory (docs/
-## humans-plan.md, Phase 10, part 5). A town that knows town planning, grown to three rings,
-## paves a square round its fire (Roads); once it knows masonry, with its square paved in
-## stone, it puts up one of each Kind there, on the paved square itself, so it takes no room
-## from its houses (spot):
+## humans-plan.md, Phase 10, part 5). A town that knows town planning, grown to three rings
+## and 100 people (fewer or more as its ways bend it), paves a square round its fire (Roads,
+## TownPlans.lays_square); once it knows masonry, with its square paved in stone, it puts up
+## one of each Kind there, on the paved square itself, so it takes no room from its houses
+## (spot):
 ##
 ## - a FOUNTAIN, water for all in the square, which cheers its people (FOUNTAIN_CHEER:
 ##   Unrest.cheer_of);
@@ -47,11 +48,10 @@ static func has(towns: Towns, t: int, kind: int) -> bool:
 	return towns._decorations[t] & (1 << kind) != 0
 
 
-## Whether town `t` has a square paved in stone round its fire to put them in: it knows town
-## planning and masonry, and has grown past its first rings.
-static func can_adorn(towns: Towns, t: int) -> bool:
-	return towns.radius[t] > Towns.BASE_RADIUS and towns.knows(t, Knowledge.Tech.TOWN_PLANNING) \
-			and towns.knows(t, Knowledge.Tech.MASONRY)
+## Whether town `t` has a square paved in stone round its fire to put them in: it lays one
+## (TownPlans.lays_square), and knows masonry.
+static func can_adorn(world: WorldData, t: int) -> bool:
+	return TownPlans.lays_square(world, t) and world.towns.knows(t, Knowledge.Tech.MASONRY)
 
 
 ## What town `t` wants for its square, appended to `kinds` with what each scores in `scores`
@@ -59,7 +59,7 @@ static func can_adorn(towns: Towns, t: int) -> bool:
 static func wanted(world: WorldData, t: int, kinds: Array[int], scores: Array[float],
 		lean: PackedFloat64Array) -> void:
 	var towns := world.towns
-	if not can_adorn(towns, t):
+	if not can_adorn(world, t):
 		return
 	if not has(towns, t, Kind.FOUNTAIN):
 		Towns._want(kinds, scores, lean, WorldData.Structure.FOUNTAIN, PRIORITY, CHOICES[Kind.FOUNTAIN])

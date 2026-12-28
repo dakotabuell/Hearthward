@@ -40,9 +40,15 @@ const SIEGECRAFT_SHARE := 0.5
 ## breaches; and pulls down any walls it had further in, which it has outgrown. Where a
 ## street runs out through them it puts a gate; with no streets, one gate on its near side
 ## (the stretch walled along its two lower edges), or else wherever it can.
-static func raise(world: WorldData, t: int, stone: bool) -> void:
+##
+## Where the town keeps its old walls as an inner wall (`inner`, for the warlike and a
+## capital: Towns._walls_wanted), they stand as a citadel round the old town, and no walls
+## further in than the innermost ring it had are pulled down. Where it pulls them down
+## instead, a street is laid over the old ring, where they stood.
+static func raise(world: WorldData, t: int, stone: bool, inner := false) -> void:
 	var home := world.towns.home[t]
 	var reach := world.towns.radius[t]
+	var old := world.towns._wall_ring[t]
 	var gates := 0
 	var walled := PackedInt32Array()
 	for i in ring(world, home, reach):
@@ -70,8 +76,15 @@ static func raise(world: WorldData, t: int, stone: bool) -> void:
 				gate = i
 		world.roads[gate] |= Roads.GATE
 		world.changed_tiles.append(gate)
-	for inner in range(RING, reach):
-		pull_down(world, home, inner)
+	var down := range(RING, reach)
+	if inner and old >= RING:
+		down = range(RING, old)
+	for inner_ring in down:
+		pull_down(world, home, inner_ring)
+	if not inner and old >= RING and old < reach:
+		for i in ring(world, home, old):
+			if Roads.can_lay(world, i, true):
+				Roads.lay(world, i, Roads.Kind.DIRT, true)  # A street where the old walls stood.
 
 
 ## Pulls down whatever walls (and gates) stand along the outer edges of ring `reach` round

@@ -321,7 +321,7 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | Kingship                | Bearing tribute, war             | Chiefs, bronze         | A kingdom, once it rules three towns (below)      |
     | Siege engines           | War, making tools, building      | Siege craft, bronze    | Catapults that batter down walls                  |
     | Roads                   | Trading, bearing tribute, building | Chiefs, copper       | Streets, roads between towns, towns that grow     |
-    | Town planning           | Living together, building        | Roads, masonry, kingship | A square, ordered quarters, a city's six streets |
+    | Town planning           | Living together, building        | Roads, masonry, kingship | A square, its people's plan, rows of houses from 60 people, tenements |
     | Brewing ale             | Living together, farming         | Plots, pottery         | Ale at the fireside: a little more cheer (below)  |
     | Inns                    | Living together, trading, road building | Brewing, roads, kingship | An inn in a village or town (below)      |
     | Forestry                | Fetching wood, farming           | Axes, plots, iron      | Planted woods beyond the fields (below)           |
@@ -368,12 +368,22 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     food (drying or storage pits) settles down as a homestead, if there's enough food and
     wood around its camp. A homestead stays put unless it starves, and builds one thing at a time
     while it has food put by: huts by the fire until everyone sleeps in one (huts keep
-    people warmer, so they fall ill less and burn less firewood), a drying rack, and a
+    those who sleep in them warmer, so the more of its people sleep under a roof, the less
+    they fall ill in winter and the less firewood they burn), a drying rack, and a
     storage pit for every 15 people. Its people fetch what each building takes (wood,
     stone from hills, mountains and gravel, and clay from muddy banks, going without
     whatever isn't near), then build it: a hut takes 20 days of work, shared among its
-    builders. The map shows the building going up, and the town panel what it's building
-    or gathering materials for.
+    builders. They work standing on the site, so a town only builds where they can get to,
+    never on ground its other buildings wall in. The map shows the building going up, and
+    the town panel what it's building or gathering materials for.
+  - **Homes of their own** ([people.gd](../world/people.gd)). Each household lives in one of
+    its town's dwellings, nearest its fire first, as many as each shelters. Those left
+    without one, and anyone whose home has burned, been pulled down or been rebuilt, live by
+    the town's fire as before. People idle round their home, and ask their town for work
+    from there, so the field they farm, the game and the wild animals they go for and the
+    food they forage are looked for from where they live and not from the fire: a reaper's
+    field ends up a tile nearer them than the fire does. The town's stores stay one total,
+    and what they carry comes home to them.
   - **Choosing what to build.** Repairs come first, then breached walls, then a well where
     water is far. Everything else a town weighs ([towns.gd](../world/towns.gd),
     `choose_building`): each building it wants scores how much it matters, times how short
@@ -401,7 +411,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       the hierarchical rebuild their dwellings and temple finer sooner, and raise its
       towers, their rulers' tombs, statues and monuments sooner; the devout build its
       priests' house and sacred place sooner; the mercantile, open and worldly their
-      fountains.
+      fountains; the hierarchical, mercantile and close-knit pack their homes in rows and
+      tenements sooner, and the open spread them out (see Homes packed tighter).
   - **Gardens, plots and villages.** Farming grows gradually.
     - **Gardens.** A band that knows gardens sows a few near its camp each spring, from
       the seed of wild wheat, beans and vegetables, and reaps them when they ripen. A
@@ -415,7 +426,71 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - **Farm work.** Sowing in spring and reaping when ripe come before other work. A
       good plot of wheat feeds about one person for a year.
     - **Villages.** A homestead with four or more fields is a village. It stays put,
-      builds huts on two rings around its fire, and splits only past 90 people.
+      builds huts on two rings around its fire, and splits only past 90 people (a
+      close-knit people's village grows to about 140 first, an open people's splits at
+      about 70, and none before 45). It wants a
+      hut for every five of its people, however many; short of them, with no open ground
+      left in its rings, it fells woods there for one (a village that settled in the woods
+      must); with no room at all (ground its houses wall in isn't room), it
+      builds out over its nearest fields into a third ring (once it has 40 people) and a
+      fourth (100), whether it knows roads or not, in winter once the harvest is in, and
+      sows new ground further out in spring ([town_plans.gd](../world/town_plans.gd)). Its
+      size makes it a village, a town (100 people) or a city (250). Its barns, pens,
+      storage pits, drying racks and smelter go out in its **yards**, the first two rings
+      of its fields past its houses, on open ground or on a fallow field cleared for them
+      (never one with a crop growing), beside each other where they can be: so its
+      rings are left to its homes, workshops, wells and the rest. Any it built within its
+      rings before (or grew over) it takes down as it needs the room, and builds again in
+      its yards.
+    - **Homes packed tighter** ([town_plans.gd](../world/town_plans.gd)). As a village grows
+      and learns, its homes shelter more households on a tile. A house of two storeys, of
+      stone and timber or of stone, shelters two. A town of 100 people that builds houses
+      (a planned village from 60) packs them in **rows of houses** sharing their walls,
+      three households to a row, of stone where its houses are of stone; and a planned city
+      of 250 that knows masonry, with stone near it or kilns for brick, builds
+      **tenements**, storeys of homes over shops, six households to a tile. Short of
+      shelter, it builds them new while it has room. Once it has none, a town whose ways
+      lean to packing in rebuilds its homes as them, the one sheltering fewest first,
+      rather than build out over its fields: the hierarchical, the mercantile, the
+      close-knit and the warlike pack in, and the open spread out (and once a town can build
+      out no further, it packs in whatever its ways). A household takes up a trade only in
+      a home of its own, never in a row or a tenement.
+    - **Plans of their own** ([town_plans.gd](../world/town_plans.gd)). Until it knows
+      town planning, a village grows as it will: its huts round its fire, nearest first, its
+      one street along its lane, and three out from its fire once it builds in three rings.
+      Once it knows town planning, its people's style lays it out along its main street
+      (its lane), with a square round its fire once it's a town (100 people), its temple,
+      well and keep by the square, and its homes past it:
+      - **roundhouses** in rings round the fire, nearest first;
+      - **longhouses** out at the edge, apart while there's room, each with its barn, pen or
+        racks beside it, as a farmstead; as a city, a second street across the first. A
+        longhouse town's homes go out among its fields, past its rings and as far as its
+        yards reach and one ring past, each beside as many of its yards as it can, on open
+        ground or on a field whose crop is in: the core keeps its square, temple, inn,
+        workshops and walls, and its reapers' fields lie beside them;
+      - **courtyard houses** packed together in blocks, from the centre out, between two
+        streets crossing at the fire; as a city, a third;
+      - **tall houses** in rows along straight streets, one either side of the main street
+        three rows out; as a city, a street across them all.
+
+      Its noxious and fiery trades (potters, smiths, dyers and tanners) go out to its edge
+      or down by the water, and its clean ones near its centre, by a street. Nothing is
+      built where its plan will lay a street. Its ways bend the plan (the people counts are
+      for a town leaning 0.7):
+      - the hierarchical lay their square sooner (at 50 people) and, from 250 people (125),
+        their **grand street**: a roundhouse town of four rings a **ring road** round its
+        third ring, between its homes, and others a **grand avenue**, a second street beside
+        the main one; the egalitarian lay their square later (200);
+      - the mercantile lay a **market square** on the main street, two tiles out from the
+        fire, from 150 people (75), and put their inn and clean trades round it;
+      - the devout pave a **precinct** round their temple and what stands beside it, from
+        150 people (75), leaving room beside the temple for what it may yet take;
+      - the warlike raise their keep as a **citadel**, on a hill in their rings if there is
+        one, else at their edge, towards their nearest neighbour; the rest keep it by the
+        fire.
+
+      The town panel names its plan ("laid out in rings round its fire, with a square and a
+      market square").
   - **Herds.** A town that knows how to keep hens, cattle or horses keeps a tame group of
     each, from the wild animals already on the map ([wildlife.gd](../world/wildlife.gd)).
     - **Catching.** By the time people know how, their hunters have mostly cleared the
@@ -558,15 +633,22 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       - trading and sharing food with kin;
       - holding to its faith and drawing others to it;
       - learning from strangers;
+      - where a party that splits away settles: where trade is easy, or by the land's
+        timber, stone, clay and soil (see Where new villages go);
+      - how big its villages grow before they split, and how its towns are laid out (see
+        Villages, and Plans of their own);
       - and what it builds next (see Choosing what to build).
 
       So a warlike people's chiefs go to war of their own will more often, and fall on
       their neighbours though they like them better. A mercantile people trades more,
-      covets riches, and builds docks and inns sooner. A devout people's faith pulls
-      harder and holds firmer, and it builds its temple first. An open people learns
-      faster from strangers. A close-knit people shares more and seldom turns on its own,
-      and a loose-knit one's chiefs are readier to. A hierarchical people bows sooner,
-      rises later, and rebuilds finer sooner.
+      covets riches, builds docks and inns sooner, and settles new villages along the
+      roads among its neighbours, round market squares. A devout people's faith pulls
+      harder and holds firmer, and it builds its temple first and paves a precinct round
+      it. An open people learns faster from strangers, and its villages split sooner. A
+      close-knit people shares more, seldom turns on its own, and lets its villages grow
+      bigger before they split, and a loose-knit one's chiefs are readier to turn. A
+      hierarchical people bows sooner, rises later, rebuilds finer sooner, and lays out
+      squares and grand streets; a warlike one raises citadels.
     - What befalls a people moves its ways a little each year, compared with what befalls
       the world's other peoples. Each of these moves it:
       - Winning fights and wars makes it more warlike, and its dead in battle more
@@ -714,6 +796,41 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     big, or big and hungry, splits: a party leaves to make camp under a new name, and the
     two bands stay kin (a hungry band splits in a quarrel, which they also remember). A
     band that dwindles joins the nearest band of its own people.
+  - **Where new villages go** ([towns.gd](../world/towns.gd), `_site_worth`). A party of 12
+    or more that splits away from a people who can settle down (who build huts, and dry or
+    store food) looks over ten good places 12 to 30 tiles off and takes the one worth most
+    to it. A foraging band's party follows the food instead, as a band moving camp does.
+    - **Food first.** Only a place with half again the food the party needs to settle is
+      weighed for the rest. If none of the ten has that much, the party takes the one with
+      the most food, as it always did. About two places in three have enough.
+    - **Then what the land offers a village.** Each adds up to half as much again:
+      - timber: 80 tiles of trees within 12;
+      - stone: 60 tiles of hills, mountains or gravel within 12;
+      - clay: 20 muddy banks within 8;
+      - good soil: fertile open ground within 8.
+
+      The middling place has about a third of the timber it could use, half the clay and
+      soil, and no stone.
+    - **And the ease of trading**, which adds as much as the party's ways weigh it:
+      - towns it could trade with 19 to 40 tiles off, the nearer counting more (a share of
+        four close by). Nearer towns would be rivals for its land, not partners;
+      - a road within 3 tiles, half as much again (about one place in six has one);
+      - an **oasis**, three quarters as much again.
+
+      The mercantile and the open weigh trade more, and the close-knit less (see Ways).
+      So a mercantile people's villages spread along the roads among their neighbours, and
+      a close-knit, self-sufficient people's into the woods and the hills.
+    - **An oasis** is a camp whose water is the only water for a day's walk: no more than 12
+      tiles of it within 12, between at least two towns to trade with, so travellers
+      between them would stop there. Lone ponds and springs are rare on today's maps,
+      about one good camp in 150 to 500, so oases are too. When there are deserts, the same
+      rule will make real ones.
+    - **What it settled for.** The chronicle says what the party came for, if anything
+      stood out (a share of three quarters or more): "12 of Aba left to make camp at the
+      edge of the woods, for its timber, and called themselves Obu", "...for its stone",
+      "...for its clay", "...for its rich soil", "...where trade was easy", or "...left to
+      make camp at an oasis". The town panel remembers it ("founded for its stone").
+    - **Moves and the first camps** still go by food alone.
   - **Neighbours.** Bands within 30 tiles get to know each other. Each band feels
     something about each band it knows, from -100 to +100, made up of reasons that mostly
     fade with time ([relations.gd](../world/relations.gd)):
@@ -738,6 +855,21 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     most to spare (food, wood, stone or clay) to a neighbour it gets on with. They bring
     back as much worth of what it lacks. Trading partners grow friendlier and learn from
     each other as fast as kin do.
+  - **Trading hubs.** Once a year, a homestead or village that trades regularly with five
+    towns or more, and with as many as any of them does, becomes a **trading hub**: the
+    busiest market among the towns it trades with. The chronicle tells of it ("Tuvo became a
+    trading hub, trading with Aba, Obu, Shai, Kesh and Varo"). Trading regularly means a
+    trading tie of 10 or more, about a trade every year or two.
+    - **At an oasis**, three partners are enough, whoever else they trade with ("The oasis of
+      Tuvo became a trading hub...").
+    - **Staying a hub.** It stays one until it trades regularly with two fewer than it took,
+      or one of the towns it trades with comes to trade with two more towns than it does.
+    - **What it brings:**
+      - traders are half again as keen to go there as to a town that isn't one;
+      - its market keeps a tenth of what they bring, and they take back worth for the rest;
+      - it wants an inn from 30 people instead of 60, for the travellers.
+    - **The town panel** lists the towns each town trades with regularly ("Trades regularly
+      with Aba and Obu"), and says if it's a hub ("A trading hub, trading with...").
   - **Raids.** A band raids a neighbour when it's hungry and doesn't like them, when it
     has a grudge (rivals of another people get there), or when they're at war, if the
     odds aren't hopeless. About 60% of its grown men set out with spears and walk there.
@@ -866,16 +998,30 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     on walled towns mostly stop. A few armed men keep watch on the walls, and under siege
     all its men stand on them. Breached walls are mended, and a town that's gone leaves
     its walls standing, broken.
+    - **Walls close round the core, and suburbs grow outside them.** A town's walls stand
+      round the rings it had when it raised them and no longer follow its edge as it grows,
+      so the rings it grows after are **suburbs** outside them. They have no walls to fight
+      behind, and burn three times as readily as the ground within.
+    - **New walls take the suburbs in.** Once a town feels threatened again and a year has
+      gone since its last, it raises walls round its new edge. Feeling threatened is weighed:
+      at war, a ruler with vassals, 60 people or more, raided often enough (the more often,
+      the sooner, and its people's ways bend that), or a trading hub rich in treasure.
+    - **The old walls** it keeps as an inner wall, a citadel round the old town, if its ways
+      lean that way (the warlike and the ordered), or pulls down and lays a street where they
+      stood.
   - **Buildings of each age.** Dwellings follow the ages: huts of wattle, daub and thatch;
     timber houses once a town works bronze; houses of stone below and timber above once it
     knows masonry, or works iron, with a little stone near camp; and stone houses once it
     knows masonry with stone enough near camp (60 tiles of hills, mountains or gravel within
-    reach, as about half the camps near any stone have). A town rebuilds its old dwellings one at a time, and its temple in stone, and later as
+    reach, as about half the camps near any stone have). Then the homes a growing town packs
+    tighter: rows of houses, of timber or of stone, and tenements (see Homes packed tighter).
+    A town rebuilds its old dwellings one at a time, and its temple in stone, and later as
     a great temple (see Temples grow). What a
     dwelling is built of decides how readily it burns (a timber house four fifths as
-    readily as a hut, a stone-and-timber house about half, a stone house under a third),
-    how a flood harms it, what mending it costs, how warm it keeps, and how long its ruin
-    lasts.
+    readily as a hut, a stone-and-timber house about half, a stone house under a third; a
+    row of timber houses a little more readily than a house, a row of stone like a stone
+    house, a tenement about half), how a flood harms it, what mending it costs, how warm it
+    keeps, and how long its ruin lasts.
   - **Building styles.** Each people builds its tents, dwellings, temples, inns, barns and
     workshops in a style of its own, the same through the ages, in shapes and colours of its
     own:
@@ -888,6 +1034,11 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     - **ochre and reed** builds **tall houses**, raised, storeyed and gable-fronted, and
       towers, in ochre mud walls, pale reed roofs and sandstone.
 
+    Their homes packed tighter take the same shapes: a cluster of roundhouses, and a round
+    tenement of storeys round an open court; a longhouse row, and a galleried tenement over
+    a stone hall; a block of courtyard houses, and a courtyard tenement over shops; a row of
+    tall houses, and a tall tenement of jettied storeys (in the desert, mud domes, flat
+    roofs, terraces climbing by ladders and mud blocks six storeys high).
     A town that splits off keeps its people's style, so you can tell whose village is
     whose, and from far off its roofs' colour shows. Pointing at a building names it ("a
     longhouse (turf and tar)").
@@ -920,12 +1071,16 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     stay clear too); a town that grew up before buildings took up their tiles has what
     stands on its lane pulled down, to be built again elsewhere.
   - **Roads and growing towns** ([roads.gd](../world/roads.gd)). A village that knows roads:
-    - lays out **streets** from its fire to its edge, three of them, built by its road
-      builders a tile at a time; they pull down the huts, racks and pits in the way, which
-      are built again elsewhere, and nothing is built on a street;
-    - **grows**: past 100 people it builds in three rings round its fire (a town), and past
-      250 in four (a city), clearing its nearest fields, which move further out. Walls it
-      has outgrown are rebuilt round its new edge;
+    - lays out **streets** from its fire to its edge, in proportion to it: a village of two
+      rings one, along its lane, both ways; one of three rings or more three, every other
+      way round, one of them along its lane, and they stay on the lines they were first
+      laid along; once it knows town planning, those its people's plan lays out (see Plans
+      of their own). Its road builders lay them a tile at a time. They pull down the racks
+      and pits in the way (built again in its yards), and a hut only if its household has
+      room to build again (a street out from the fire waits for one that hasn't, and a
+      square or a ring road goes round it); nothing is built on a street.
+      Walls a town has outgrown, as it grows (Villages, above), are rebuilt round its new
+      edge;
     - builds **roads** to its vassals (as a capital) and to towns it trades with: each town
       builds the half nearer it, along the way a path finder picks, joining roads already
       there.
@@ -933,18 +1088,18 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     Streets and roads are dirt at first, and paved once a town knows masonry. Walking a
     dirt road is half as quick again (3 tiles a turn rather than 2), a stone road twice as
     quick, and raiders, traders and armies going far take the roads where that's quicker.
-    A town that knows town planning paves a square round its fire, puts its temple, well
-    and keep by the square and its smelter, pens and stores at its edge, and as a city
-    lays out six streets. Once it knows masonry too, its square paved in stone, it puts up
-    one of each in the square ([decorations.gd](../world/decorations.gd)), on the paving
-    and off its main streets, so they take no room from its houses: a **fountain**, which
-    cheers its people; a **statue** of its chief, once they've ruled it ten years, which
-    lends their rule 5 legitimacy; and, as a
-    realm's capital with its glory high from battles and sieges won (three within a year
-    and a half, about), a **monument** to its victories, which holds the realm together
-    (cohesion +5) after the glory has faded. People walk round them. Where a street runs out through the walls stands a **gate**: in a
-    siege, rams make for the gates and half the defenders hold them, and a broken gate
-    lets attackers in until it's mended.
+    A town that knows town planning paves a square round its fire once it's a town (100
+    people, sooner or later as its ways lean), and puts its temple, well and keep by the
+    square (see Plans of their own). Once it knows masonry too, its square paved in stone,
+    it puts up one of each in the square ([decorations.gd](../world/decorations.gd)), on
+    the paving and off its main streets, so they take no room from its houses: a
+    **fountain**, which cheers its people; a **statue** of its chief, once they've ruled it
+    ten years, which lends their rule 5 legitimacy; and, as a realm's capital with its
+    glory high from battles and sieges won (three within a year and a half, about), a
+    **monument** to its victories, which holds the realm together (cohesion +5) after the
+    glory has faded. People walk round them. Where a street runs out through the walls
+    stands a **gate**: in a siege, rams make for the gates and half the defenders hold
+    them, and a broken gate lets attackers in until it's mended.
 
     Roads more than 12 tiles from any town go to ruin with no one to keep them up: stone
     roads to dirt in about 30 years, dirt roads to nothing in about 15.
@@ -1013,9 +1168,9 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     as wild ones do, giving wood once they're five years old, and like all woods beyond the
     fields they're coppiced when cut, so the stumps sprout again. The town panel shows its
     woods ("Woods: 112 tiles within reach (keeps 130, planting more)").
-  - **Inns.** A village or town of 60 or more that knows inns builds one beside a street,
-    as far out as it can where travellers come in (in place of a house, if it has no room),
-    and another for every 150 people more; with half its people housed, or once it
+  - **Inns.** A village or town of 60 or more (a trading hub of 30) that knows inns builds one
+    beside a street, as far out as it can where travellers come in (by its market square, if
+    it lays one; in place of a house, if it has no room), and another for every 150 people more; with half its people housed, or once it
     grumbles, the inn comes before new houses (see Choosing what to build). Each day it takes on one of the town's
     people to work there for every 40, brewing their ale from the stores, and while it's
     open it cheers the town. Traders, tribute bearers and festival-goers from other towns
@@ -1032,7 +1187,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       candles and herds, goldsmiths gold or silver, and fish smokers drying and a shore.
       Dyers, masons and goldsmiths, the fine trades, wait for a town of 100.
     - **How many.** A village builds its first workshop at 30 people, and another for every
-      35 more, one of each trade, by a street if it can.
+      35 more, one of each trade, by a street if it can (a planned town puts its noxious
+      trades at its edge and its clean ones near its centre: see Plans of their own).
     - **Home and workshop.** A workshop is its artisans' home as well: it shelters a
       household as a dwelling does, and keeps them as warm as a timber house. So a village
       with no room left (and most fill their two rings) turns one of its houses into a
@@ -1093,7 +1249,8 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     winter day for warmth and cooking, and a fifth of that the rest of the year.
     - Dwellings keep the warmth in: a hearth in a hut needs four fifths of what one in a
       tent does, in a timber house (or a workshop) 65%, in a stone-and-timber house 57%,
-      in a stone house half.
+      in a stone house half; and behind the shared walls of a row of houses 55%, of a row
+      of stone 42%, and between the floors of a tenement 45%.
     - Not every fire is wood. A band burns brushwood and dung for 30% of its fuel, and a
       village straw from its fields too, for half; where trees are scarce (fewer tiles of
       them within reach than it has people) up to 70%.
@@ -1112,7 +1269,7 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     oil and candles of tallow: a tenth of a load a hearth each winter day, lamps first. Its
     fishers bring home oil from the fish, its hunters tallow from the game, and each beast
     culled from its herds some tallow, until it has two winters' worth put by; a town with
-    an oil press burns lamps whether it fishes or not, its farmers bringing oil home with
+    an oil press burns lamps whether it fishes or not, its farmers bringing in oil with
     the harvest (see Manufacturing). So fishing towns burn lamps, herding towns candles,
     and towns with neither sit in the dark. With
     all its hearths lit, its craftsmen get 30% more done in a winter day, it learns a fifth
@@ -1124,22 +1281,28 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     winter. In a drought's summer months its cooking fires may too, up to half as often.
     The home catches by what it's built of, and the fire spreads to each dwelling or
     workshop beside a burning one with a 25% chance, as readily as that one catches (a
-    planned town's firebreaks halve it, and roofs of tile from a brickworks quarter it); in
-    a drought everything catches more readily.
-    Each one burnt is left damaged, and may take one of its people with it. The chronicle
+    planned town's firebreaks halve it, and roofs of tile from a brickworks quarter it;
+    from one row of timber houses to the next, through their shared walls and roofs, it
+    spreads twice as readily); in a drought everything catches more readily.
+    Each one burnt is left damaged, and for each household it sheltered may take one of its
+    people with it (one in five), so a burning tenement is the deadliest. The chronicle
     tells of it, on a winter's night or a dry summer's day.
   - **Barns and mills.** A village builds as many as its fields need. Knowing barns, with
     four fields or more, it builds a barn for every 15 fields, at its edge: a barn keeps
     2,000 days of its food dry, spoiling half as fast, and its byre and hay keep the herds
-    in a quarter more milk and eggs. Knowing watermills, it builds a mill for every 20
-    fields (none before it has 20), among them, beside a stream; knowing windmills, where
-    there's no stream, a windmill on open ground, on a rise if it can; and knowing horse
-    mills, with horses or cattle to turn one, a horse mill among its fields. Where it could
-    build either, it builds the one its land and herds suit: a windmill on a rise to catch
-    the wind, a horse mill on the flat once it keeps six horses and cattle, and otherwise a
-    windmill. A mill grinds the grain and beans of 20 fields, which give half as much food
-    again (grinding stones a third). Once half its people are housed, a village builds its
-    barns and mills before more dwellings (see Choosing what to build).
+    in a quarter more milk and eggs. A reaper laden nearer a barn than the fire takes the
+    harvest there, and goes back to the nearest ripe field (no more than 4 tiles from the
+    barn) to reap again, until their trip's four turns of work are done. So a big village,
+    whose fields lie far out, brings more of its harvest in before it spoils. Knowing
+    watermills, it builds a mill for every 20 fields (none before it has 20), among them,
+    beside a stream; knowing windmills, where there's no stream, a windmill on open ground,
+    on a rise if it can; and knowing horse mills, with horses or cattle to turn one, a horse
+    mill among its fields. Where it could build either, it builds the one its land and herds
+    suit: a windmill on a rise to catch the wind, a horse mill on the flat once it keeps six
+    horses and cattle, and otherwise a windmill. A mill grinds the grain and beans of 20
+    fields, which give half as much food again (grinding stones a third). Once half its
+    people are housed, a village builds its barns and mills before more dwellings (see
+    Choosing what to build).
   - **Manufacturing** ([industry.gd](../world/industry.gd)). The crafts of the Classical and
     Medieval eras build out among a village's fields, as its mills stand, and are left as
     ruins when it goes. Each is weighed with the rest of what it would build, for industry.
@@ -1148,8 +1311,9 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       from one to the next a quarter as often. The chronicle tells of it ("Ostra built a
       brickworks, and roofed their houses with its tiles").
     - **Oil press.** Knowing oil presses, with ten fields, a village builds an oil press:
-      its farmers bring home oil from the harvest (a hundredth of a load for each day of
-      food they reap) until it has its two winters' store, and it lights its lamps with it.
+      its farmers bring in oil with the harvest, home or to a barn (a hundredth of a load
+      for each day of food they reap), until it has its two winters' store, and it lights
+      its lamps with it.
     - **Mills turned by water.** By a stream among its fields, as a watermill stands, a
       village builds a **sawmill** for its carpenters (knowing sawmills), a **fulling mill**
       for its weavers (fulling mills) and a **hammer mill** for its smiths (hammer mills),
