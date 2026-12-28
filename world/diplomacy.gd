@@ -483,6 +483,7 @@ static func fight(world: WorldData, a: int, d: int, raiders: PackedInt32Array, d
 		Leanings.feel(world, d, Leanings.Felt.RAIDED)
 	# The grudges it leaves.
 	relations.adjust(d, a, Relations.Reason.RAIDED, RAIDED, MOST_RAIDED, 0.0, day)
+	towns.raided[d] += 1  # It feels raided often enough to wall itself in (Towns._threatened).
 	if defenders_lost > 0:
 		relations.adjust(d, a, Relations.Reason.KILLED, KILLED * defenders_lost, MOST_KILLED, 0.0, day)
 	if raiders_lost > 0:

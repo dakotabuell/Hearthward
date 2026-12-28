@@ -4700,7 +4700,7 @@ the next one fixed. `WorldChecks` found no problems in any.
     the deaths moved between causes more than they grew. It went back to the designer,
     with the other two ways put to them after part 1, and they chose both: reapers taking
     the harvest to the barns now (below), and people setting out from their homes with
-    part 4.
+    part 4 (below).
 - **The benchmark** (three rounds each, alternating, on a quiet machine), against the last
   commit's: level.
   - Large: a day took 19.09, 19.26 and 18.97 ms, against 19.02, 18.98 and 19.07.
@@ -4727,7 +4727,8 @@ the next one fixed. `WorldChecks` found no problems in any.
 
 The designer's choice (2026-12-15, "Lets go with yur recommendations", after part 3's
 measures): reapers take the harvest to the nearest barn, as a change of its own, measured
-with the same two runs; and people set out from their homes, not the fire, with part 4.
+with the same two runs; and people set out from their homes, not the fire, with part 4
+(below).
 
 Before it, in the final runs' worlds at year 301, run on a year: villages of four rings
 brought in 80% and 81% of their ripe crop, and the rest spoiled in the field. Their fields
@@ -4858,9 +4859,129 @@ ten years on part 3's year-301 worlds with each code, where only the code differ
     made with them.
   - The walks to the barn and back are the GDScript's: the native core leaves to it anyone
     not idling, going to work, going home or moving camp. Walking them in the core would
-    save most of their 0.65 ms, with part 4 (which moves where people set out from) or as
-    a ticket of its own.
+    save most of their 0.65 ms, as a ticket of its own. Part 4 moved where people set out
+    from, and left these walks to the GDScript (Part 4 as built, below).
   - The benchmark (two years from a new world) doesn't reach it: nobody farms by then.
+
+#### Part 4 as built: walls and suburbs, farmsteads, homes of their own
+
+See `world/walls.gd` (Walls.raise), `world/town_plans.gd` (TownPlans.home_spot) and
+`world/towns.gd`, with `world/people.gd` (People.home), `world/leanings.gd`,
+`world/native.gd` and `world/world_saves.gd`.
+
+- **Walls close round the core, and new ones take the suburbs in.** A town's walls stand
+  round the rings it had when it raised them (`Towns._wall_ring`) and no longer follow its
+  edge as it grows, so the rings it grows after are outside them. It raises new walls round
+  its new edge, taking its suburbs in, once it feels threatened again
+  (`Towns._threatened`) and `Humans.REWALL_EVERY` days have gone since its last
+  (`Towns.walls_since`, saved). Feeling threatened is weighed, not scripted: at war, a ruler
+  with vassals, 60 people or more, `Humans.RAIDED_WALLS` raids suffered (`Towns.raided`,
+  which `Diplomacy.fight` counts), or a trading hub worth `Humans.RICH_WALLS` in treasure;
+  and its people's ways bend the raid count (`Leanings.Choice.WALL_SOON`, a row in
+  `Leanings.WEIGHTS`).
+- **The old walls: pulled down, or kept as a citadel.** Weighed by ways
+  (`Leanings.Choice.WALL_INNER`): the warlike and the ordered keep them as an inner wall
+  round the old town, and no walls further in than the innermost ring it had come down; the
+  rest pull them down, and a street is laid where they stood (`Walls.raise`).
+- **Suburbs burn first.** A town with walls round its core loses the ground outside them to
+  a fire three times as readily as the ground within, as suburbs have no walls to fight
+  behind (`Towns._burn_weight`).
+- **Farmsteads.** A longhouse town's homes go out among its fields, as far as its yards
+  reach and one ring past (`TownPlans.yard_far`), on open ground or on a field whose crop is
+  in, each beside as many of its yards as it can (`TownPlans.FARMSTEAD_YARD`) and losing
+  `TownPlans.CORE_PLENTY` for standing within its rings. The core keeps its square, temple,
+  inn, workshops and walls.
+- **Homes of their own.** Each household lives in one of its town's dwellings
+  (`People.home`; `Towns._give_homes`), nearest its fire first, as many as each shelters
+  (`Humans.HOUSEHOLDS` times `Humans.PEOPLE_PER_TENT`). Those left without one, and anyone
+  whose home has gone, live by the town's fire as before. People idle round their home, set
+  out for work from it (`People.home_tile`) and bring home what they carry; the town's
+  stores stay one total.
+- **Work is looked for from where they live.** A person's ask is scored from their home of
+  their own and not the fire: the field they farm, the game and the wild groups they go for,
+  and the food they forage. This is what makes setting out from home save anything at all
+  (Measured, below).
+- **The native core** walks idling round a home, going to work from it and going home to it,
+  exactly as the GDScript does (`People.home_tile` in `native/src/people_walk.cpp`, with
+  `Towns.DWELLINGS` and each town's wall ring and siege passed to it). Looking for food takes
+  the tile a person sets out from as a parameter, so the two agree on it roll for roll. The
+  walks to the barn and back are still the GDScript's (harvests to the barns, above).
+- **Saves.** Format 30: `People.home`, and `Towns.walls_since` and `Towns.raided`. The people
+  of older worlds live by their towns' fires as they load, and get homes of their own as
+  their towns' buildings are counted (`Towns.prepare`).
+- **The smoke test** (`_check_homes_of_their_own`, `_check_walls_and_suburbs`) follows a
+  household from home to work and back, and one whose home burns; and checks walls that stay
+  round the core, suburbs outside them, new walls taking them in, and the old kept or pulled
+  down by ways. Run with the native core and without.
+
+**Measured** (2026-12-27 and 28), on part 3's year-301 worlds, the harvests to the barns'
+saves 1797391647-386538 and 1797391485-974305, run on ten years each with three pieces of
+code: part 3's (the last commit), this one, and this one with `Towns.give_homes` off, so
+nobody has a home of their own and everyone sets out from the fire. The last two differ in
+that alone, so between them they measure homes of their own and not the rest of part 4.
+Grown villages means those of four rings or more.
+
+- **The ticket's aim, and where it stands.** "In grown villages, workers spend fewer turns
+  walking and more working than in part 3's worlds." **It is not met.**
+
+  | | Seed 1234 | Seed 4321 |
+  | --- | --- | --- |
+  | Turns of walking to each of working, part 3 | 4.185 | 4.098 |
+  | … this code | 4.714 | 4.803 |
+  | … this code, nobody housed | 4.190 | 4.107 |
+  | Walking turns, part 3 then this | 3,753,973 then 3,759,321 | 4,689,321 then 4,967,668 |
+  | Working turns, part 3 then this | 896,903 then 797,564 | 1,144,347 then 1,034,325 |
+
+  Walking is level on seed 1234 and 6% more on seed 4321; working is 11% and 10% less.
+  Nobody housed brings the ratio back to part 3's on both seeds, so walls, suburbs and
+  farmsteads are neutral on the walk and homes of their own are what moved it.
+- **What setting out from home does save**, measured on the world itself and not between
+  worlds: each trip to work, the tiles from where the person lives against the tiles from
+  their town's fire (`tools/measure_turns.gd`; 1,652,585 and 2,182,232 trips).
+
+  | | Seed 1234 | Seed 4321 |
+  | --- | --- | --- |
+  | From a home of their own | 6.61 | 6.57 |
+  | From the town's fire, the same world | 6.32 | 6.29 |
+  | From the fire, nobody housed | 6.74 | 6.68 |
+
+  A home of their own is 0.28 tiles farther from the work than the fire is, because the fire
+  is at the centre of the town and a home of their own is never there. Against the world
+  where nobody is housed the trip is 0.11 to 0.13 tiles shorter. By trade, tiles from a home
+  of their own against from the fire with nobody housed (seed 1234 / 4321):
+
+  | Trade | This code | Nobody housed |
+  | --- | --- | --- |
+  | Farming | 6.32 / 6.49 | 7.09 / 7.27 |
+  | Foraging | 5.31 / 5.39 | 5.37 / 5.54 |
+  | Fishing | 7.99 / 7.82 | 7.79 / 7.59 |
+  | Keeping the inn | 3.80 / 3.62 | 2.80 / 2.72 |
+  | Working a trade | 3.72 / 3.84 | 3.30 / 3.38 |
+  | Making tools | 3.73 / 3.76 | 2.50 / 2.18 |
+  | Fetching firewood | 10.26 / 10.00 | 10.16 / 9.90 |
+
+  **Farming saves a whole tile**, which is the ticket's farmstead aim: homes among the
+  fields put the reaper's work beside them. Foraging is level. Everything whose workplace is
+  at the town's centre, the fire, the inn, a workshop, a building site, costs more from a
+  home of their own than from the fire; and keeping the inn is the largest walker of anyone's
+  all the same, 1,108,878 and 1,418,261 walking turns.
+- **Why the ratio moved.** Working turns fell about 12% a person while walking barely moved,
+  and the turns went into walking (+3%) and carrying the harvest (+4%); resting kept its
+  share, 48%. On seed 1234 a great part of the population gap is one plague, 911 dead of the
+  swelling sickness against none in the world where nobody is housed, which left 8,853 people
+  against 9,754. On seed 4321, with no plague and the same number of people, the drop is
+  still there.
+- **Cost.** The benchmark (`tests/benchmark.tscn`, two years from a new world) against the
+  last commit, two rounds each: within noise, the two codes' ranges overlapping on every
+  size. A day, part 4: Small 1.61 to 2.15 ms, Medium 5.16 to 5.54, Large 20.49 to 31.32;
+  the last commit's: Small 1.24 to 3.02, Medium 4.84 to 11.89, Large 29.50 to 38.19. The
+  machine was not steady, the same code varying two and a half times on Medium between
+  rounds, so two rounds each shows only that the ranges overlap.
+- **What would make the aim true.** The walk to work can only be shortened by putting the
+  work where the people are, or the people where the work is: a home of their own is a tile
+  or two from the fire at best, and the fire is where the town's central work is. Cutting
+  the inn's walk to the fire's level would bring the ratio to about 4.4, still above part
+  3's. This is for the designer, as the ticket's questions were.
 
 ### Where new villages go, oases and trading hubs (done)
 
@@ -5032,9 +5153,12 @@ and caravans, whose mechanics are involved enough for their own, in `caravans.md
 - loyalty drifting more slowly along roads (stone than dirt, dirt than none);
 - outposts and forts for large realms, guarding borders and routes and basing patrols.
 
-Towns that grow into cities (Choices for the designer, 4) is under way: see its section
+Towns that grow into cities (Choices for the designer, 4) is built: see its section
 above. Its last part, walls and suburbs, farmsteads and setting out from home, is written
-up with the designer's questions in `build/issues/towns-grow-into-cities-part-4.md`.
+up with the designer's questions in `build/issues/towns-grow-into-cities-part-4.md`, and
+measured there: setting out from home shortens the walk to the fields by a tile and the walk
+to the town's centre by none, and the walk-to-work ratio in grown villages is worse than
+part 3's.
 
 Writing, roads and trade routes, aqueducts to bring water to big towns (decision 7),
 naval combat (decision 8), kingdoms
@@ -5127,7 +5251,8 @@ food holding growth in check. Fast forward came first.
 
    Parts 1 to 3 answered it (2026-12-13 to 15): villages house 94 to 100% of their people
    from year 51 on, none of 30 or more without a home, and nearly all that know priests
-   have a temple. Part 4, walls and suburbs, is to come.
+   have a temple. Part 4, walls and suburbs, farmsteads and homes of their own, is built
+   (above), and its measure of setting out from home is not met (Part 4 as built).
 
 ### Scale: the simulation as a native core (in progress)
 
@@ -5220,8 +5345,9 @@ phase since has added to a day. Towns that grow into cities' 300-year Medium run
 9,000 to 10,500 people at 29 to 39 ms a day (3.2 to 4.1 ms for every 1,000): about as much
 as 16× keeps up with. The first pass still takes those idling, going to work, going home
 and moving camp. Reapers taking the harvest to a barn (2026-12-15) walk in GDScript, about
-0.65 ms a day on a year-301 world, to move into the core with part 4 of that ticket, when
-people set out from homes of their own and the core's walks change anyway. The steps listed
+0.65 ms a day on a year-301 world, to move into the core as a ticket of its own. Part 4
+(2026-12-28) moved the core's walks to where people set out from, homes of their own, and
+left these to the GDScript. The steps listed
 above are still to come; their order should be measured again on a year-301 world before
 starting, as a day's work and the towns' round have grown since.
 

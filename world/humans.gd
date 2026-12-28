@@ -376,6 +376,17 @@ const CLAY_LOAD := 6.0
 const FORT_SIZE := 30
 const THREATENED_SIZE := 60
 const STONE_WALL_SIZE := 50
+## A town whose walls stand round its core, outgrown by its suburbs outside them, waits this
+## long (days) between one set of new walls and the next: it takes its time taking its
+## suburbs in (see Towns._walls_wanted).
+const REWALL_EVERY := 360
+## RAIDED_WALLS raids suffered makes a town feel threatened, whatever its people's ways: the
+## more often it's been raided, the sooner it walls itself in, down to this (its ways bend it:
+## Leanings.Choice.WALL_SOON).
+const RAIDED_WALLS := 3
+## A trading hub with this much treasure (its gold and silver, as GOLD_WORTH) is worth walling
+## in, and walls itself in when it feels threatened.
+const RICH_WALLS := 100.0
 ## A walled town keeps a watch on its walls: each grown man it finds work for goes to stand
 ## on them with this chance, for WATCH_TURNS turns. (Under siege, its men man them all.)
 const WATCH_SHARE := 0.03

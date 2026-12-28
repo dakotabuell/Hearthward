@@ -101,6 +101,9 @@ const NOXIOUS: Array[int] = [Artisans.Trade.POTTER, Artisans.Trade.SMITH, Artisa
 ## What a longhouse town's yards weigh being beside one of its homes (yard_spot), so each has
 ## its barn or pen beside it: more than being beside the rest of its yards.
 const FARMSTEAD_YARD := 10
+## What a longhouse town's home loses for standing within its rings (home_spot), against one
+## out among its fields: the core keeps its square, temple, inn, workshops and walls.
+const CORE_PLENTY := 40
 ## How each Plan lays a town out, as its panel tells it (plan_text).
 const PLAN_TEXTS: Array[String] = ["", "laid out in rings round its fire", "laid out as farmsteads among its fields",
 		"laid out in blocks round a crossing", "laid out in rows along straight streets"]
@@ -338,22 +341,33 @@ static func precinct(world: WorldData, t: int) -> PackedInt32Array:
 ## its plan (Plan), nearest its fire first (RINGS); as far out and as far from its other homes
 ## as it can (FARMSTEADS); beside as many of its homes as it can, from the centre out (BLOCKS);
 ## or by a street, beside its other homes, from the centre out (ROWS). -1 if there's none.
+## Where town `t` puts a home (a WorldData.Structure of Towns.DWELLINGS), off `avoid` (its
+## lanes): in its rings for every plan but a longhouse town's, and then out among its fields
+## as far as its yards reach and one ring past (yard_spot puts a barn or a pen beside each),
+## on open ground or on a field whose crop is in, so they make farmsteads (Plan.FARMSTEADS).
+## The core keeps its square, temple, inn, workshops and walls, so a farmstead town's homes
+## stay past its rings. -1 if there's none.
 static func home_spot(world: WorldData, t: int, avoid: PackedInt32Array) -> int:
 	var towns := world.towns
 	var home := towns.home[t]
 	var plan := plan_of(world, t)
+	var farmsteads := plan == Plan.FARMSTEADS
+	var reach := yard_far(towns, t) if farmsteads else towns.radius[t]
 	var best := -1
 	var best_score := -(1 << 30)
-	for i in Towns._tiles_within(world, home, towns.radius[t]):
-		if world.structure[i] != WorldData.Structure.NONE or not Towns._open(world, i) or avoid.has(i):
+	for i in Towns._tiles_within(world, home, reach):
+		if avoid.has(i) or world.structure[i] != WorldData.Structure.NONE or world.roads[i] != 0:
 			continue
 		var ring := PathFinder.distance(world, home, i)
 		if ring < 2:
 			continue
+		if not Towns._open(world, i) and not (farmsteads and _fallow(world, i)):
+			continue
 		var score := -ring
 		match plan:
 			Plan.FARMSTEADS:
-				score = ring * 4 - _homes_beside(world, i) * 6
+				score = ring * 4 - _homes_beside(world, i) * 6 + _yards_beside(world, i) * 12 \
+						- (CORE_PLENTY if ring <= towns.radius[t] else 0)
 			Plan.BLOCKS:
 				score = _homes_beside(world, i) * 4 - ring
 			Plan.ROWS:
@@ -362,6 +376,22 @@ static func home_spot(world: WorldData, t: int, avoid: PackedInt32Array) -> int:
 			best_score = score
 			best = i
 	return best
+
+
+## Whether tile `i` is a field whose crop is in (fallow: WorldData.Terrain.FARMLAND with
+## nothing growing on it), so a longhouse town's home can go on it (home_spot).
+static func _fallow(world: WorldData, i: int) -> bool:
+	return world.terrain[i] == WorldData.Terrain.FARMLAND and world.vegetation[i] == WorldData.Vegetation.NONE
+
+
+## How many of tile `i`'s neighbours stand in a town's yards (YARD_KINDS).
+static func _yards_beside(world: WorldData, i: int) -> int:
+	var yards := 0
+	for k in range(i * 6, i * 6 + 6):
+		var next := world.neighbour_table[k]
+		if next >= 0 and YARD_KINDS.has(world.structure[next]):
+			yards += 1
+	return yards
 
 
 ## Where planned town `t` (plan_of) opens a workshop of `trade` (an Artisans.Trade), or its inn

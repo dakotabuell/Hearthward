@@ -72,12 +72,15 @@ const EXTENSION := "save"
 ## shelter two households as they load (Humans.HOUSEHOLDS). Version 29 added what each town was
 ## founded for and its trading hubs (Towns.founded_for and hub): the towns of older worlds were
 ## founded for their land, and their hubs are told of as they're next weighed, in each town's
-## first month of the year.
+## first month of the year. Version 30 added homes of their own: the dwelling each person lives
+## in (People.home), and how long each town's walls have stood and how often it's been raided
+## (Towns.walls_since and raided). The people of older worlds live by their towns' fires as
+## they load, and get homes of their own as their towns' buildings are counted (Towns.prepare).
 ##
 ## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
 ## per trade, so a save from before some were added holds fewer: they're spread out to the
 ## current count as it loads (see _per_town).
-const FORMAT_VERSION := 29
+const FORMAT_VERSION := 30
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -179,12 +182,16 @@ const TOWN_LAYERS_22 := {"gold": TYPE_PACKED_FLOAT32_ARRAY, "silver": TYPE_PACKE
 const TOWN_LAYERS_27 := {"known_more": TYPE_PACKED_INT64_ARRAY, "forgotten_more": TYPE_PACKED_INT64_ARRAY}
 ## What each town was founded for, and whether it's a trading hub (version 29).
 const TOWN_LAYERS_29 := {"founded_for": TYPE_PACKED_BYTE_ARRAY, "hub": TYPE_PACKED_BYTE_ARRAY}
+## How long each town's walls have stood, and how often it's been raided (version 30).
+const TOWN_LAYERS_30 := {"walls_since": TYPE_PACKED_INT32_ARRAY, "raided": TYPE_PACKED_INT32_ARRAY}
 ## The sites' layer added in version 27: which mend what stood there.
 const SITE_LAYERS_27 := {"site_repair": TYPE_PACKED_BYTE_ARRAY}
 ## Rulers' tombs, also version 27 (but the first version 27 saves have none): the house each
 ## town owes a tomb (Towns.tomb_owed), and each house's tomb (WorldData.house_tomb).
 const TOWN_LAYERS_TOMBS := {"tomb_owed": TYPE_PACKED_INT32_ARRAY}
 const PEOPLE_LAYERS_21 := {"last_child": TYPE_PACKED_INT32_ARRAY}
+## The dwelling each person lives in (version 30).
+const PEOPLE_LAYERS_30 := {"home": TYPE_PACKED_INT32_ARRAY}
 const ANNAL_LAYERS := {
 	"days": TYPE_PACKED_INT32_ARRAY, "kinds": TYPE_PACKED_BYTE_ARRAY, "texts": TYPE_PACKED_STRING_ARRAY,
 	"realms": TYPE_PACKED_INT32_ARRAY,
@@ -548,6 +555,11 @@ static func load_world(id: String) -> WorldData:
 	if version >= 29:
 		for layer: String in TOWN_LAYERS_29:
 			world.towns.set(layer, society.towns[layer])
+	if version >= 30:
+		for layer: String in TOWN_LAYERS_30:
+			world.towns.set(layer, society.towns[layer])
+		for layer: String in PEOPLE_LAYERS_30:
+			world.people.set(layer, society.people[layer])
 	world.cultures.seeds = society.cultures
 	if version >= 23:
 		world.cultures.drift = society.ways.drift
@@ -594,13 +606,13 @@ static func _society(world: WorldData) -> Dictionary:
 	var society := {"people": {}, "towns": {}, "sites": {}, "modifiers": {}, "chronicle": {}, "wars": {}, "parties": {},
 			"faiths": {}}
 	for layer: String in PEOPLE_LAYERS.keys() + PEOPLE_LAYERS_10.keys() + PEOPLE_LAYERS_12.keys() \
-			+ PEOPLE_LAYERS_13.keys() + PEOPLE_LAYERS_14.keys() + PEOPLE_LAYERS_21.keys():
+			+ PEOPLE_LAYERS_13.keys() + PEOPLE_LAYERS_14.keys() + PEOPLE_LAYERS_21.keys() + PEOPLE_LAYERS_30.keys():
 		society.people[layer] = world.people.get(layer)
 	for layer: String in TOWN_LAYERS.keys() + TOWN_LAYERS_8.keys() + TOWN_LAYERS_9.keys() + TOWN_LAYERS_10.keys() \
 			+ TOWN_LAYERS_12.keys() + TOWN_LAYERS_13.keys() + TOWN_LAYERS_14.keys() + TOWN_LAYERS_15.keys() \
 			+ TOWN_LAYERS_16.keys() + TOWN_LAYERS_17.keys() + TOWN_LAYERS_18.keys() + ARMS_LAYERS \
 			+ TOWN_LAYERS_19.keys() + TOWN_LAYERS_21.keys() + TOWN_LAYERS_22.keys() + TOWN_LAYERS_27.keys() \
-			+ TOWN_LAYERS_29.keys():
+			+ TOWN_LAYERS_29.keys() + TOWN_LAYERS_30.keys():
 		society.towns[layer] = world.towns.get(layer)
 	society.towns["metals"] = world.towns.metals
 	society.towns["metal_items"] = world.towns.metal_items
@@ -851,6 +863,17 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 				return false
 		for t in town_slots:
 			if towns.founded_for[t] >= Towns.Founding.size() or towns.hub[t] > 1:
+				return false
+	if version >= 30:
+		for layer: String in TOWN_LAYERS_30:
+			if not _is_array(towns.get(layer), TOWN_LAYERS_30[layer], town_slots):
+				return false
+		for layer: String in PEOPLE_LAYERS_30:
+			if not _is_array(people.get(layer), PEOPLE_LAYERS_30[layer], slots):
+				return false
+		for i in slots:
+			var at: int = people.home[i]
+			if at != -1 and (at < 0 or at >= tiles):
 				return false
 	for t in town_slots:
 		if towns.culture[t] >= peoples or towns.culture[t] < -1 \

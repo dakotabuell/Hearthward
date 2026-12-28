@@ -45,6 +45,7 @@ static func core() -> Object:
 		"chiefdoms": Knowledge.Tech.CHIEFDOMS,
 		"boats": PackedInt32Array(Items.BOATS),
 		"solid": PackedByteArray(WorldData.SOLID),
+		"dwelling": _dwelling_table(),
 		"item_kinds": Items.Kind.size(),
 		"metal_bit": Items.METAL_BIT,
 		"idle_roll": People._Roll.IDLE,
@@ -80,4 +81,14 @@ static func core() -> Object:
 static func _by_byte(values: Array[float]) -> PackedFloat64Array:
 	var table := PackedFloat64Array(values)
 	table.resize(256)
+	return table
+
+
+## Which buildings are homes of their own (Towns.DWELLINGS), by Structure, for every byte a
+## structure can hold (none past the last): where a person's home (People.home) points.
+static func _dwelling_table() -> PackedByteArray:
+	var table := PackedByteArray()
+	table.resize(256)
+	for built: int in Towns.DWELLINGS:
+		table[built] = 1
 	return table

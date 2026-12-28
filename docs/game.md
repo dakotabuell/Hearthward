@@ -376,6 +376,14 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     builders. They work standing on the site, so a town only builds where they can get to,
     never on ground its other buildings wall in. The map shows the building going up, and
     the town panel what it's building or gathering materials for.
+  - **Homes of their own** ([people.gd](../world/people.gd)). Each household lives in one of
+    its town's dwellings, nearest its fire first, as many as each shelters. Those left
+    without one, and anyone whose home has burned, been pulled down or been rebuilt, live by
+    the town's fire as before. People idle round their home, and ask their town for work
+    from there, so the field they farm, the game and the wild animals they go for and the
+    food they forage are looked for from where they live and not from the fire: a reaper's
+    field ends up a tile nearer them than the fire does. The town's stores stay one total,
+    and what they carry comes home to them.
   - **Choosing what to build.** Repairs come first, then breached walls, then a well where
     water is far. Everything else a town weighs ([towns.gd](../world/towns.gd),
     `choose_building`): each building it wants scores how much it matters, times how short
@@ -455,7 +463,11 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
       well and keep by the square, and its homes past it:
       - **roundhouses** in rings round the fire, nearest first;
       - **longhouses** out at the edge, apart while there's room, each with its barn, pen or
-        racks beside it, as a farmstead; as a city, a second street across the first;
+        racks beside it, as a farmstead; as a city, a second street across the first. A
+        longhouse town's homes go out among its fields, past its rings and as far as its
+        yards reach and one ring past, each beside as many of its yards as it can, on open
+        ground or on a field whose crop is in: the core keeps its square, temple, inn,
+        workshops and walls, and its reapers' fields lie beside them;
       - **courtyard houses** packed together in blocks, from the centre out, between two
         streets crossing at the fire; as a city, a third;
       - **tall houses** in rows along straight streets, one either side of the main street
@@ -986,6 +998,17 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     on walled towns mostly stop. A few armed men keep watch on the walls, and under siege
     all its men stand on them. Breached walls are mended, and a town that's gone leaves
     its walls standing, broken.
+    - **Walls close round the core, and suburbs grow outside them.** A town's walls stand
+      round the rings it had when it raised them and no longer follow its edge as it grows,
+      so the rings it grows after are **suburbs** outside them. They have no walls to fight
+      behind, and burn three times as readily as the ground within.
+    - **New walls take the suburbs in.** Once a town feels threatened again and a year has
+      gone since its last, it raises walls round its new edge. Feeling threatened is weighed:
+      at war, a ruler with vassals, 60 people or more, raided often enough (the more often,
+      the sooner, and its people's ways bend that), or a trading hub rich in treasure.
+    - **The old walls** it keeps as an inner wall, a citadel round the old town, if its ways
+      lean that way (the warlike and the ordered), or pulls down and lays a street where they
+      stood.
   - **Buildings of each age.** Dwellings follow the ages: huts of wattle, daub and thatch;
     timber houses once a town works bronze; houses of stone below and timber above once it
     knows masonry, or works iron, with a little stone near camp; and stone houses once it

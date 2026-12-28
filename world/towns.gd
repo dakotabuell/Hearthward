@@ -462,6 +462,15 @@ var at_war := PackedByteArray()
 var _wall_level := PackedByteArray()
 var _breached := PackedByteArray()
 var _wall_ring := PackedByteArray()  # The ring its walls stand on, or 0.
+## The day each town last raised its walls (Towns.REWALL_EVERY between them), or 0.
+var walls_since := PackedInt32Array()
+## The raids each town has suffered (Diplomacy counts them), for its feeling of being
+## threatened (Towns._threatened).
+var raided := PackedInt32Array()
+## Whether _give_homes gives people homes of their own. Left false for a measurement that
+## compares against the world before homes of their own: People.home stays -1, and every
+## one walks to and from the town's fire as before (People.home_tile).
+var give_homes := true
 var _keep := PackedByteArray()
 var besieged := PackedByteArray()
 var vassal_count := PackedInt32Array()
@@ -684,6 +693,7 @@ func prepare(world: WorldData) -> void:
 	_planned.fill(WorldData.Structure.NONE)
 	for list: Variant in [_livestock, _oxen, _horses, _taming, _taming_sex, _tame_sent, _shrine, _temple, _sacred, _decorations,
 			_mine_for, _short_metal, at_war, _felling, _wall_level, _breached, _keep, besieged, vassal_count, _wall_ring,
+			walls_since, raided,
 			_inns, _inn_today, _workshops, _shop_today]:
 		list.resize(n)
 		list.fill(0)
@@ -1465,7 +1475,7 @@ func find_work(world: WorldData, t: int, person: int, day: int, child := false) 
 		var posts := Walls.posts(world, t)
 		if not posts.is_empty():
 			return Vector2i(Job.GUARD, posts[int(_roll(world, person, day, 91) * posts.size()) % posts.size()])
-	var at := home[t]
+	var at := world.people.home_tile(world, person)  # Work is looked for from where they live, not the fire.
 	var people := maxi(size[t], 1)
 	if not child and food[t] >= Humans.BUILDING_FOOD * people:
 		# Some help with the building going up, if there is one.
@@ -1497,7 +1507,7 @@ func find_work(world: WorldData, t: int, person: int, day: int, child := false) 
 				return _claim(place, short, day)
 	# Farm work, sowing in spring and reaping what's ripe, comes before anything else.
 	if _roll(world, person, day, 5) < Humans.FARMERS:
-		var field := _farm_work(world, t, day)
+		var field := _farm_work(world, t, day, at)
 		if field >= 0:
 			return _claim(field, Job.FARM, day)
 	# Now and then, while the town lacks a breeding pair of a kind it can keep, someone goes
@@ -1570,7 +1580,7 @@ func find_work(world: WorldData, t: int, person: int, day: int, child := false) 
 				best_score = score
 				best = place
 				best_job = Job.GATHER
-	var looked := _look_for_food(world, t, person, day, best_score, canoe)
+	var looked := _look_for_food(world, t, person, day, at, best_score, canoe)
 	if looked.x >= 0:
 		best = looked.x
 		best_job = looked.y
@@ -1588,8 +1598,7 @@ func find_work(world: WorldData, t: int, person: int, day: int, child := false) 
 ## the rolls (_roll) and distances (PathFinder.distance) are worked out in place, as a call
 ## costs more than the sum.
 @warning_ignore("integer_division")
-func _look_for_food(world: WorldData, t: int, person: int, day: int, best_score: float, canoe: bool) -> Vector2i:
-	var at := home[t]
+func _look_for_food(world: WorldData, t: int, person: int, day: int, at: int, best_score: float, canoe: bool) -> Vector2i:
 	var grown := Wildlife.growing_days(day)
 	var waters: PackedInt32Array = _waters[t] if canoe else PackedInt32Array()
 	var roll_base := person * 2246822519 + day * 3266489917 + world.world_seed
@@ -1724,18 +1733,22 @@ func builder_of(world: WorldData, i: int) -> int:
 
 ## Raiders set fire to one of a town's buildings: a dwelling, drying rack, storage pit (in its
 ## rings or its yards) or well is left damaged. Their torches find what burns: a dwelling is
-## picked as readily as it catches (catches), the rest as readily as a hut. Returns what they
-## burned ("a hut"), or empty if there was nothing.
+## picked as readily as it catches (catches), the rest as readily as a hut. A town with walls
+## round its core burns first in its suburbs outside them, which have none to fight behind.
+## Returns what they burned ("a hut"), or empty if there was nothing.
 func damage_camp(world: WorldData, t: int, day: int) -> String:
 	var standing := PackedInt32Array()
 	var weights := PackedFloat64Array()
 	var total := 0.0
 	var tiles := _tiles_within(world, home[t], TownPlans.yard_far(self, t))
 	var inside := _tiles_within(world, home[t], radius[t]).size()
+	var ring := _wall_ring[t]
 	for k in tiles.size():
 		var i := tiles[k]
 		if DAMAGED.has(world.structure[i]) and (k < inside or world.structure[i] in TownPlans.YARD_KINDS):
 			var weight := catches(world, i) if Humans.FIRE_CATCHES.has(world.structure[i]) else 1.0
+			if ring > 0 and PathFinder.distance(world, home[t], i) > ring:
+				weight *= 3.0  # The suburbs burn first.
 			standing.append(i)
 			weights.append(weight)
 			total += weight
@@ -2377,37 +2390,59 @@ func makes_plots(t: int) -> bool:
 	return knows(t, Knowledge.Tech.FIELDS) and settled[t] > 0
 
 
-## A field for one of a town's people to work, or -1: a ripe crop to reap, nearest first;
-## or in sowing time, while fewer of its fields are sown than it wants, a fallow field to
-## sow (with plots, only one whose soil has rested), or new ground for another field, next
-## to the others if it can.
-func _farm_work(world: WorldData, t: int, day: int) -> int:
+## A field for one of a town's people to work, or -1: a ripe crop to reap, the nearest to the
+## tile they set out from (`at`, their home) first; or in sowing time, while fewer of its
+## fields are sown than it wants, a fallow field to sow (with plots, only one whose soil has
+## rested), or new ground for another field, next to the others if it can.
+func _farm_work(world: WorldData, t: int, day: int, at: int) -> int:
 	var fields: PackedInt32Array = _fields[t]
+	var best := -1
+	var best_dist := 1 << 30
 	for f in fields:
 		if world.food[f] >= WorldSimulation.TRACE and Plants.IS_FOOD[world.vegetation[f]] == 1 and not _claimed(f, day):
-			return f
+			var d := PathFinder.distance(world, at, f)
+			if d < best_dist:
+				best_dist = d
+				best = f
+	if best >= 0:
+		return best
 	if world.month() >= Humans.SOWING_MONTHS:
 		return -1
 	if _growing(world, t) >= fields_wanted(t):
 		return -1
 	var plots := makes_plots(t)
+	best = -1
+	best_dist = 1 << 30
 	for f in fields:
 		if world.vegetation[f] == WorldData.Vegetation.NONE and not _claimed(f, day) \
 				and (not plots or world.fertility[f] >= Humans.FALLOW_FERTILITY):
-			return f
+			var d := PathFinder.distance(world, at, f)
+			if d < best_dist:
+				best_dist = d
+				best = f
+	if best >= 0:
+		return best
 	if not wants_new_fields(t):
 		return -1  # Enough fields, some of them resting.
 	var reach := field_far(t) if plots else field_near(t) + 1
 	var first := -1
+	var first_dist := 1 << 30
+	var beside := -1
+	var beside_dist := 1 << 30
 	for site in _field_sites[t]:
 		if _claimed(site, day) or not sowable(world, site) or PathFinder.distance(world, home[t], site) > reach:
 			continue
-		if first < 0:
+		var d := PathFinder.distance(world, at, site)
+		if d < first_dist:
+			first_dist = d
 			first = site
 		for next in _around(world, site):
 			if world.terrain[next] == WorldData.Terrain.FARMLAND:
-				return site
-	return first
+				if d < beside_dist:
+					beside_dist = d
+					beside = site
+				break
+	return beside if beside >= 0 else first
 
 
 ## How many more of its fields a town wants sown this year (at least one: the field a sower
@@ -3485,7 +3520,7 @@ func _plan_building(world: WorldData, t: int, day: int) -> void:
 			kind = _repair_kind(world, t, i)
 			share = repair_share(world, i, kind)
 			break  # Damaged buildings are seen to first (in its yards, its racks and pits),
-	if spot < 0 and _wall_level[t] > 0 and _wall_ring[t] == radius[t] and Walls.needs_mending(world, t) \
+	if spot < 0 and _wall_level[t] > 0 and _wall_ring[t] > 0 and Walls.needs_mending(world, t) \
 			and (_wall_level[t] != Walls.Level.STONE or knows(t, Knowledge.Tech.MASONRY)):
 		kind = WorldData.Structure.STONE_WALLS if _wall_level[t] == Walls.Level.STONE else WorldData.Structure.PALISADE
 		spot = _building_spot(world, t, kind)  # then breached walls,
@@ -3801,7 +3836,10 @@ func _outdated(world: WorldData, t: int, kind: int) -> int:
 ## palisade once it knows palisades and feels threatened (_threatened); stone walls in its
 ## place once it knows masonry and is big enough or rules vassals; and then, for a realm's
 ## capital, a keep. Stone needs stone near camp. Only villages of Humans.FORT_SIZE build
-## walls.
+## walls. A town that has outgrown its walls — its suburbs now outside them — raises new
+## walls round its new edge, taking the suburbs in, once it feels threatened again and
+## Humans.REWALL_EVERY days have gone since its last walls (its ways bend that too:
+## Leanings.Choice.WALL_SOON).
 func _walls_wanted(world: WorldData, t: int) -> int:
 	if settled[t] != 2 or size[t] < Humans.FORT_SIZE:
 		return WorldData.Structure.NONE
@@ -3809,9 +3847,11 @@ func _walls_wanted(world: WorldData, t: int) -> int:
 	var masonry := knows(t, Knowledge.Tech.MASONRY) and not _stones[t].is_empty()
 	if masonry and level < Walls.Level.STONE and (size[t] >= Humans.STONE_WALL_SIZE or vassal_count[t] > 0):
 		return WorldData.Structure.STONE_WALLS
-	if level != Walls.Level.NONE and _wall_ring[t] < radius[t]:
-		# Outgrown: new walls round its new edge (the old come down once they're up), of
-		# stone if it still knows how.
+	if level != Walls.Level.NONE and _wall_ring[t] < radius[t] and _threatened(world, t) \
+			and world.day - walls_since[t] >= roundi(Humans.REWALL_EVERY / TownPlans.ready(world, t, Leanings.Choice.WALL_SOON)):
+		# Outgrown: new walls round its new edge, taking its suburbs in (the old stay as an
+		# inner wall for the warlike and a capital, or come down: Walls.raise), of stone if
+		# it still knows how.
 		return WorldData.Structure.STONE_WALLS if level == Walls.Level.STONE and knows(t, Knowledge.Tech.MASONRY) \
 				else WorldData.Structure.PALISADE
 	if level == Walls.Level.NONE and knows(t, Knowledge.Tech.PALISADES) and _threatened(world, t):
@@ -3822,9 +3862,15 @@ func _walls_wanted(world: WorldData, t: int) -> int:
 
 
 ## Whether a town feels threatened enough to wall itself in: at war, raided within memory,
-## ruling vassals, or big enough to be worth taking.
+## ruling vassals, big enough to be worth taking, raided often enough (Humans.RAIDED_WALLS,
+## its ways bending it: Leanings.Choice.WALL_SOON), or a rich trading hub (Humans.RICH_WALLS).
 func _threatened(world: WorldData, t: int) -> bool:
 	if at_war[t] or vassal_count[t] > 0 or size[t] >= Humans.THREATENED_SIZE:
+		return true
+	var raids := maxi(roundi(Humans.RAIDED_WALLS / TownPlans.ready(world, t, Leanings.Choice.WALL_SOON)), 1)
+	if raided[t] >= raids:
+		return true
+	if is_hub(t) and gold[t] + silver[t] * Humans.GOLD_WORTH >= Humans.RICH_WALLS:
 		return true
 	for o in world.relations.acquaintances(t):
 		if world.relations.has(t, o, Relations.Reason.RAIDED):
@@ -4284,13 +4330,20 @@ func _finish_building(world: WorldData, k: int, day: int) -> void:
 	if kind == WorldData.Structure.PALISADE or kind == WorldData.Structure.STONE_WALLS:
 		var stone := kind == WorldData.Structure.STONE_WALLS
 		var had := _wall_level[t]
+		var outgrown := _wall_ring[t] > 0 and _wall_ring[t] < radius[t]
+		var inner := outgrown and (realm_id[t] >= 0
+				or Leanings.ready(world, t, Leanings.Choice.WALL_INNER) >= 1.0)
 		world.structure[tile] = WorldData.Structure.NONE
 		world.changed_tiles.append(tile)
-		Walls.raise(world, t, stone)
+		Walls.raise(world, t, stone, inner)
+		walls_since[t] = world.day
 		_count_buildings(world, t)
 		if had < _wall_level[t]:
 			world.chronicle.add(day, Chronicle.Kind.BUILT, ("%s built stone walls round their town." if stone
 					else "%s raised a palisade round their village.") % town_name[t], t)
+		elif outgrown:
+			world.chronicle.add(day, Chronicle.Kind.BUILT, ("%s took their suburbs in, with walls of stone." if stone
+					else "%s took their suburbs in, with a palisade.") % town_name[t], t)
 		return
 	if kind == WorldData.Structure.SHIP:
 		world.structure[tile] = WorldData.Structure.NONE
@@ -4417,12 +4470,14 @@ func _count_buildings(world: WorldData, t: int) -> void:
 			WorldData.Structure.SMELTER:
 				if _smelters[t] < 0:
 					_smelters[t] = i
+	for i in _tiles_within(world, home[t], TownPlans.yard_far(self, t)):  # Its homes, in its rings or among its fields.
+		var households: int = Humans.HOUSEHOLDS.get(world.structure[i], 0)
+		if households > 0:
+			_huts[t] += households
+			_dwelling_fuel[t] += households * float(Humans.DWELLING_FUEL[world.structure[i]])
 	for i in _tiles_within(world, home[t], radius[t]):
 		var built := world.structure[i]
 		if Humans.HOUSEHOLDS.has(built):  # A dwelling, sheltering its households.
-			var households: int = Humans.HOUSEHOLDS[built]
-			_huts[t] += households
-			_dwelling_fuel[t] += households * float(Humans.DWELLING_FUEL[built])
 			continue
 		match built:
 			WorldData.Structure.KEEP:
@@ -4460,6 +4515,46 @@ func _count_buildings(world: WorldData, t: int) -> void:
 			if module == Modules.Kind.PRIESTS_HOUSE:
 				_huts[t] += 1  # Its priests' household lives there.
 				_dwelling_fuel[t] += Humans.STONE_TIMBER_HOUSE_FUEL
+	_give_homes(world, t)  # What's standing decides who lives where (People.home).
+
+
+## The dwellings of town `t` that shelter households (Towns.DWELLINGS), nearest its fire
+## first: as far out as its yards reach, for a longhouse town's homes among its fields
+## (TownPlans.home_spot).
+func _dwellings(world: WorldData, t: int) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	for i in _tiles_within(world, home[t], TownPlans.yard_far(self, t)):
+		if _is_dwelling(world.structure[i]):
+			found.append(i)
+	return found
+
+
+## Gives town `t`'s people homes of their own (People.home): each of its dwellings in turn,
+## nearest its fire first, takes in as many of its households' people as it shelters —
+## Humans.HOUSEHOLDS households of Humans.PEOPLE_PER_TENT — of the people who live by the
+## town's fire and have no home of their own yet; and those left without one go on living by
+## the fire. Anyone whose home has gone (burned, or taken for something else) goes back to the
+## fire too. Called whenever a town's buildings change.
+func _give_homes(world: WorldData, t: int) -> void:
+	if not give_homes:
+		return  # A measurement comparing against the world before homes of their own.
+	var folk := world.people
+	var spots := _dwellings(world, t)
+	var spot := 0
+	var homeless := PackedInt32Array()
+	for i in folk.members(t):
+		var at: int = folk.home[i]
+		if at >= 0 and _is_dwelling(world.structure[at]):
+			continue  # They have a home of their own still.
+		folk.home[i] = -1
+		homeless.append(i)
+	while spot < spots.size() and not homeless.is_empty():
+		var shelters: int = Humans.HOUSEHOLDS.get(world.structure[spots[spot]], 0) * Humans.PEOPLE_PER_TENT
+		while shelters > 0 and not homeless.is_empty():
+			folk.home[homeless[homeless.size() - 1]] = spots[spot]
+			homeless.remove_at(homeless.size() - 1)
+			shelters -= 1
+		spot += 1
 
 
 ## How many of a kind of building stand in a town's camp (what stands in its yards,
@@ -4582,6 +4677,7 @@ func _strike_camp(world: WorldData, t: int) -> void:
 	_wall_level[t] = 0
 	_breached[t] = 0
 	_wall_ring[t] = 0
+	walls_since[t] = 0
 	_keep[t] = 0
 	_workshops[t] = 0
 	for k in range(t * Artisans.Trade.size(), (t + 1) * Artisans.Trade.size()):
@@ -5099,6 +5195,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		at_war.append(0)
 		for list: Variant in [_wall_level, _breached, _keep, besieged, vassal_count, _wall_ring]:
 			list.append(0)
+		walls_since.append(0)
+		raided.append(0)
 		_huts.append(0)
 		_pits.append(0)
 		_wells.append(0)
@@ -5198,6 +5296,8 @@ func _new_town(world: WorldData, people: int, at: int, day: int, from: int, name
 		_wall_level[t] = 0
 		_breached[t] = 0
 		_wall_ring[t] = 0
+		walls_since[t] = 0
+		raided[t] = 0
 		_keep[t] = 0
 		besieged[t] = 0
 		vassal_count[t] = 0

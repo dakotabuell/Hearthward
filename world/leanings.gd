@@ -104,6 +104,12 @@ const RULES: Array[float] = [
 ##   their towns, and the open, keep their ruler's hall by the fire.
 ## - GROW_NOT_SPLIT: how big a village grows before a party splits away to found another
 ##   (TownPlans.split_size): the close-knit would rather grow; the open split sooner.
+## - WALL_SOON: how readily a town feels threatened often enough to wall itself in or raise
+##   new walls round its suburbs (Towns._threatened): the warlike and those who order their
+##   towns wall sooner; the open and the worldly put it off.
+## - WALL_INNER: whether a town that raises new walls round its suburbs keeps its old walls as
+##   an inner wall, as a citadel round the old town (Walls.raise): the warlike and the
+##   hierarchical keep them; the rest pull them down and lay a street where they stood.
 ## A town's plan goes by its people's ways alone (TownPlans.ready), not its ruler's
 ## temperament, faith or rule: it's laid out for generations.
 enum Choice {
@@ -114,6 +120,7 @@ enum Choice {
 	TAKE_UP_POTTERY, TAKE_UP_SMITHING, TAKE_UP_CARPENTRY, TAKE_UP_WEAVING, TAKE_UP_DYEING, TAKE_UP_TANNING,
 	TAKE_UP_MASONRY, TAKE_UP_BREWING, TAKE_UP_BAKING, TAKE_UP_CANDLES, TAKE_UP_GOLDSMITHING, TAKE_UP_SMOKING,
 	BUILD_DENSE, SETTLE_TRADE, PLAN_GRAND, PLAN_MARKET, PLAN_PRECINCT, PLAN_CITADEL, GROW_NOT_SPLIT,
+	WALL_SOON, WALL_INNER,
 }
 ## How each choice weighs each leaning, a row for each Choice in Lean's order (warlike,
 ## mercantile, devout, open, close-knit, hierarchical).
@@ -141,7 +148,7 @@ const WEIGHTS: Array[float] = [
 	0.0, -0.5, 0.0, 0.0, 0.3, 0.0,  # BUILD_STORES: the self-sufficient and close-knit lay up stores
 	0.0, -0.3, 0.0, 0.0, 0.0, 0.0,  # BUILD_HARVEST
 	0.0, 0.7, 0.0, 0.4, 0.0, 0.0,  # BUILD_HARBOUR: the mercantile and open look out to sea
-	0.5, 0.0, 0.0, -0.5, 0.0, 0.3,  # BUILD_DEFENCE: the warlike and insular wall themselves in
+	0.5, 0.3, 0.0, -0.5, 0.0, 0.3,  # BUILD_DEFENCE: the warlike and insular wall themselves in; the mercantile see worth in it
 	0.0, 0.0, 1.2, 0.0, 0.0, 0.0,  # BUILD_FAITH
 	0.0, 0.5, -0.4, 0.5, 0.0, 0.0,  # BUILD_CHEER: the mercantile, open and worldly keep inns
 	0.3, 0.3, 0.0, 0.0, 0.0, 0.0,  # BUILD_INDUSTRY
@@ -166,6 +173,8 @@ const WEIGHTS: Array[float] = [
 	0.0, 0.0, 1.0, 0.0, 0.0, 0.0,  # PLAN_PRECINCT: the devout pave temple precincts
 	1.0, 0.0, 0.0, -0.3, 0.0, -0.5,  # PLAN_CITADEL: the warlike raise citadels; the ordered keep the centre
 	0.0, 0.0, 0.0, -0.4, 0.6, 0.0,  # GROW_NOT_SPLIT: the close-knit grow rather than split; the open split
+	0.7, 0.0, 0.0, -0.3, 0.0, 0.5,  # WALL_SOON: the warlike and the ordered wall themselves in soon
+	0.6, 0.0, 0.0, 0.0, 0.3, 0.5,  # WALL_INNER: the warlike and the ordered keep their old walls as an inner one
 ]
 
 # --- A people's ways ---------------------------------------------------------------------------

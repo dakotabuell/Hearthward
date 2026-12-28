@@ -22,6 +22,25 @@ void PeopleWalk::run(int32_t first, int32_t from, int32_t to, std::vector<int32_
 	changed_ = nullptr;
 }
 
+// People.home_tile: the dwelling a person lives in, if it still stands and the town's walls
+// let them get to it, else the town's fire.
+int32_t PeopleWalk::home_tile(int32_t i) const {
+	const Walkers &p = people_;
+	const int32_t t = p.town[i];
+	if (t < 0) {
+		return p.tile[i];
+	}
+	const int32_t at = p.person_home != nullptr ? p.person_home[i] : -1;
+	if (at >= 0 && map_.has(at) && rules_.dwelling[static_cast<size_t>(map_.structure[at])] != 0) {
+		const int32_t ring = p.wall_ring != nullptr ? p.wall_ring[t] : 0;
+		const bool besieged = p.besieged != nullptr && p.besieged[t] != 0;
+		if (ring == 0 || !besieged || map_.distance(at, p.home[t]) <= ring) {
+			return at;
+		}
+	}
+	return p.home[t];
+}
+
 // People._walks.
 bool PeopleWalk::walks(int32_t i, int32_t t) {
 	Walkers &p = people_;
@@ -40,7 +59,7 @@ bool PeopleWalk::walks(int32_t i, int32_t t) {
 		}
 		go(i);
 	} else if (task == rules_.back) {
-		const int32_t home = p.home[t];
+		const int32_t home = home_tile(i);
 		if (p.job[i] == rules_.tame_job || !map_.has(home) || map_.distance(p.tile[i], home) <= 1) {
 			return false;
 		}
@@ -78,7 +97,7 @@ void PeopleWalk::idle(int32_t i, int32_t t) {
 		return;
 	}
 	Walkers &p = people_;
-	const int32_t home = p.home[t];
+	const int32_t home = home_tile(i);
 	if (!map_.has(home)) {
 		return;
 	}
@@ -102,7 +121,7 @@ void PeopleWalk::go(int32_t i) {
 	if (!step_to(i, p.target[i], steps_at(p.tile[i]), party ? rules_.party_path_budget : rules_.path_budget)) {
 		// People._head_home.
 		p.task[i] = static_cast<uint8_t>(rules_.back);
-		p.target[i] = p.home[p.town[i]];
+		p.target[i] = home_tile(i);
 	} else if (p.tile[i] == p.target[i]) {
 		p.task[i] = static_cast<uint8_t>(rules_.work);
 		p.busy[i] = 0;

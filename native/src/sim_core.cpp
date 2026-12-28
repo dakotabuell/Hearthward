@@ -151,6 +151,11 @@ void SimCore::configure(const Dictionary &p_rules) {
 	for (int64_t k = 0; k < solid.size() && k < 256; k++) {
 		r.solid[static_cast<size_t>(k)] = solid[k];
 	}
+	r.dwelling.assign(256, 0);
+	const PackedByteArray dwelling = p_rules.get("dwelling", PackedByteArray());
+	for (int64_t k = 0; k < dwelling.size() && k < 256; k++) {
+		r.dwelling[static_cast<size_t>(k)] = dwelling[k];
+	}
 	simcore::FoodRules &f = food_rules_;
 	f.forage_share = to_doubles(p_rules.get("forage_share", PackedFloat64Array()));
 	f.plant_forage = to_doubles(p_rules.get("plant_forage", PackedFloat64Array()));
@@ -202,6 +207,9 @@ Dictionary SimCore::walk_people(const Dictionary &p_state) {
 	DictionaryWays routes(p_state.get("routes", Dictionary()));
 
 	const PackedInt32Array home = p_state.get("home", PackedInt32Array());
+	const PackedInt32Array people_home = p_state.get("people_home", PackedInt32Array());
+	const PackedInt32Array wall_ring = p_state.get("wall_ring", PackedInt32Array());
+	const PackedByteArray besieged = p_state.get("besieged", PackedByteArray());
 	const PackedInt32Array sick_count = p_state.get("sick_count", PackedInt32Array());
 	const PackedInt32Array shaman = p_state.get("shaman", PackedInt32Array());
 	const PackedInt32Array leader = p_state.get("leader", PackedInt32Array());
@@ -225,11 +233,16 @@ Dictionary SimCore::walk_people(const Dictionary &p_state) {
 					 facing_left.size(), busy.size(), born.size(), sick.size(), job.size(), tool.size(), tile_next.size() }) {
 			ERR_FAIL_COND_V_MSG(size != people, Dictionary(), "SimCore: people's arrays of different sizes.");
 		}
+		if (people_home.size() > 0) {
+			ERR_FAIL_COND_V_MSG(people_home.size() != people, Dictionary(), "SimCore: people's homes of a different size.");
+		}
 		ERR_FAIL_COND_V_MSG(tiles == 0 || width <= 0 || tile_first.size() != tiles || roads.size() != tiles
 						|| structure.size() != tiles || neighbours.size() != tiles * 6,
 				Dictionary(), "SimCore: the map's arrays don't fit together.");
 		ERR_FAIL_COND_V_MSG(towns == 0 || sick_count.size() != towns || shaman.size() != towns || leader.size() != towns
-						|| known.size() != towns || items.size() < towns * rules_.item_kinds,
+						|| known.size() != towns || items.size() < towns * rules_.item_kinds
+						|| (wall_ring.size() > 0 && wall_ring.size() != towns)
+						|| (besieged.size() > 0 && besieged.size() != towns),
 				Dictionary(), "SimCore: the towns' arrays don't fit together.");
 		const int32_t *towns_of = town.ptr();
 		const int32_t *tiles_of = tile.ptr();
@@ -267,6 +280,9 @@ Dictionary SimCore::walk_people(const Dictionary &p_state) {
 		walkers.routes = &routes;
 		walkers.towns = static_cast<int32_t>(towns);
 		walkers.home = home.ptr();
+		walkers.person_home = people_home.size() > 0 ? people_home.ptr() : nullptr;
+		walkers.wall_ring = wall_ring.size() > 0 ? wall_ring.ptr() : nullptr;
+		walkers.besieged = besieged.size() > 0 ? besieged.ptr() : nullptr;
 		walkers.sick_count = sick_count.ptr();
 		walkers.shaman = shaman.ptr();
 		walkers.leader = leader.ptr();

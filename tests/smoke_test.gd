@@ -644,7 +644,7 @@ func _check_farming() -> void:
 	# Gardens: in spring a band that knows them sows one beside its camp, from wild seed.
 	towns.known[t] |= 1 << Knowledge.Tech.GARDENS
 	towns._find_places(world, t)
-	var garden := towns._farm_work(world, t, day)
+	var garden := towns._farm_work(world, t, day, towns.home[t])
 	var sowed := garden >= 0 and towns.sow(world, t, garden)
 	_check(sowed and world.terrain[garden] == WorldData.Terrain.FARMLAND and world.structure[garden] == WorldData.Structure.GARDEN
 			and world.vegetation[garden] in Plants.CROPS and _told(world, Chronicle.Kind.FARMED, t, "first garden"),
@@ -4503,9 +4503,9 @@ func _check_native() -> void:
 				var person := n * 37 + t * 5
 				var best_score: float = [1.0, 3.0, 10.0, 0.0][n % 4]
 				towns._core = null
-				var by_script := towns._look_for_food(world, t, person, world.day, best_score, n % 2 == 0)
+				var by_script := towns._look_for_food(world, t, person, world.day, towns.home[t], best_score, n % 2 == 0)
 				towns._core = core
-				var by_core: Vector2i = towns._look_for_food(world, t, person, world.day, best_score, n % 2 == 0)
+				var by_core: Vector2i = towns._look_for_food(world, t, person, world.day, towns.home[t], best_score, n % 2 == 0)
 				looks += 1
 				found += 1 if by_script.x >= 0 else 0
 				looks_alike += 1 if by_script == by_core else 0
@@ -7467,6 +7467,8 @@ func _check_growth() -> void:
 	_check_home_in_woods()
 	_check_walled_in()
 	_check_harvest_to_barn()
+	_check_homes_of_their_own()
+	_check_walls_and_suburbs()
 
 
 ## Part 1's streets: in proportion, kept to their lines, and waiting for homes.
@@ -8318,6 +8320,265 @@ func _check_harvest_to_barn() -> void:
 			[to_barn, stored, back, done, no_barn, shut_in, burned]])
 
 
+## Homes of their own, and setting out from them (part 4): each of a town's dwellings takes in
+## its households' people (People.home, given by Towns._give_homes), who live by it and set out
+## for work from it and come back to it, not to the town's fire; a household whose home goes
+## lives by the fire again. The native core walks it all as the GDScript does.
+func _check_homes_of_their_own() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var people := world.people
+	var day := world.day
+	var t := _live_bands(world)[0]
+	var home := towns.home[t]
+	_open_ground(world, home, 9)
+	_plain_ways(world, t)
+	towns.settled[t] = 2
+	towns.radius[t] = 2
+	_add_men(world, t, 40 - towns.size[t], 3100)
+	# Three dwellings a ring out from its fire: two huts and a house, five people to a home.
+	var dwellings := PackedInt32Array()
+	for i in Towns._tiles_within(world, home, 2):
+		if dwellings.size() < 3 and i != home and Towns._open(world, i) and PathFinder.distance(world, home, i) == 2:
+			dwellings.append(i)
+	var kinds: Array[int] = [WorldData.Structure.HUT, WorldData.Structure.HUT, WorldData.Structure.HOUSE]
+	for k in dwellings.size():
+		world.structure[dwellings[k]] = kinds[k]
+	towns._count_buildings(world, t)
+	var housed := 0
+	var homes_hold := true
+	var the_rest_by_the_fire := true
+	for i in people.members(t):
+		if people.home[i] >= 0:
+			housed += 1
+			if not Towns._is_dwelling(world.structure[people.home[i]]) or people.home_tile(world, i) != people.home[i]:
+				homes_hold = false
+		elif people.home_tile(world, i) != home:
+			the_rest_by_the_fire = false
+	_check(dwellings.size() == 3 and housed == 3 * Humans.PEOPLE_PER_TENT and homes_hold and the_rest_by_the_fire,
+			"each of a town's dwellings takes in its households' people, who live by it and are at home there, and the rest live by the fire (%d housed of %d)" % [
+			housed, people.members(t).size()])
+
+	# One of them sets out from its home for work out among the fields, and comes back to it.
+	var walker := -1
+	for i in people.members(t):
+		if people.home[i] >= 0:
+			walker = i
+			break
+	var dwelling := people.home[walker]
+	var work := -1
+	for i in Towns._tiles_within(world, home, 8):
+		if work < 0 and i != home and not dwellings.has(i) and Towns._open(world, i) \
+				and PathFinder.distance(world, home, i) == 7:
+			work = i
+	people._place(world, walker, dwelling)
+	people.task[walker] = People.Task.GO
+	people.target[walker] = work
+	people.job[walker] = Towns.Job.GATHER
+	people.carried[walker] = 0.0
+	people.busy[walker] = 0
+	var out_by := PathFinder.distance(world, dwelling, work)
+	people._turn(world, walker, t, day)
+	var set_out := PathFinder.distance(world, people.tile[walker], work) < out_by
+	var arrived := false
+	for turn in 16:
+		if people.tile[walker] == work:
+			arrived = true
+			break
+		people._turn(world, walker, t, day)
+	people.task[walker] = People.Task.RETURN
+	people.job[walker] = Towns.Job.NONE
+	people.carried[walker] = 0.0
+	var came_back := false
+	for turn in 16:
+		if PathFinder.distance(world, people.tile[walker], dwelling) <= 1:
+			came_back = true
+			break
+		people._turn(world, walker, t, day)
+	_check(set_out and arrived and came_back and people.home_tile(world, walker) == dwelling and dwelling != home,
+			"people live by their own home, set out from it for work out among the fields and come back to it, not to the fire (%s)" % [
+			[set_out, arrived, came_back]])
+
+	# A household whose home burns does not live in the ruin; with every home gone, they all
+	# live by the fire again.
+	world.structure[dwelling] = WorldData.Structure.RUIN
+	towns._count_buildings(world, t)
+	var none_lives_in_a_ruin := true
+	for i in people.members(t):
+		if people.home[i] >= 0 and world.structure[people.home[i]] == WorldData.Structure.RUIN:
+			none_lives_in_a_ruin = false
+	for d in dwellings:
+		world.structure[d] = WorldData.Structure.RUIN
+	towns._count_buildings(world, t)
+	var all_by_the_fire := true
+	for i in people.members(t):
+		if people.home_tile(world, i) != home:
+			all_by_the_fire = false
+	_check(none_lives_in_a_ruin and all_by_the_fire,
+			"a household whose home burns does not live in the ruin, and with every home gone the town's people live by the fire again")
+
+	# The native core walks a home's people just as the GDScript does.
+	for k in dwellings.size():
+		world.structure[dwellings[k]] = kinds[k]
+	towns._count_buildings(world, t)
+	var far := -1
+	for j in Towns._tiles_within(world, home, 6):
+		if far < 0 and j != home and Towns._open(world, j) and PathFinder.distance(world, home, j) >= 5:
+			far = j
+	var wanderers := 0
+	for i in people.members(t):
+		if far >= 0 and people.home[i] >= 0 and wanderers < 12:
+			people._place(world, i, far)
+			people.task[i] = People.Task.RETURN
+			people.job[i] = Towns.Job.NONE
+			people.carried[i] = 0.0
+			wanderers += 1
+	_check_walks_alike(world, 10, "people of homes of their own,")
+
+
+## Walls and suburbs (part 4): a town's walls stay round the core it had when it raised them,
+## and it grows suburbs outside them; new walls take the suburbs in, the warlike and a capital
+## keeping their old walls as a citadel and the rest pulling them down for a street; and
+## raiders burn the suburbs first, which have no walls to fight behind.
+func _check_walls_and_suburbs() -> void:
+	var settings := _settings(1234)
+	settings.size = WorldSettings.Size.MEDIUM  # For enough bands.
+	var world := WorldGenerator.generate(settings)
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var day := world.day
+	var bands := _live_bands(world)
+
+	# A warlike village raises a palisade round the ring it builds in (ring three).
+	var t := bands[0]
+	var home := towns.home[t]
+	_open_ground(world, home, 8)
+	_set_ways(world, t, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	towns.settled[t] = 2
+	towns.radius[t] = 3
+	towns.known[t] |= 1 << Knowledge.Tech.PALISADES
+	towns.wood[t] = 2000.0
+	towns.stone[t] = 500.0
+	var first_spot := towns._building_spot(world, t, WorldData.Structure.PALISADE)
+	towns._begin_site(world, t, WorldData.Structure.PALISADE, first_spot, 1.0)
+	towns.build(world, t, first_spot, Humans.BUILD_DAYS[WorldData.Structure.PALISADE], day)
+	towns._count_buildings(world, t)
+	_check(first_spot >= 0 and towns._wall_ring[t] == 3 and towns.wall_level(t) == Walls.Level.PALISADE \
+			and _told(world, Chronicle.Kind.BUILT, t, "palisade"),
+			"a warlike village raises a palisade round its core, on the ring it builds in")
+
+	# It grows a ring past its walls, and raiders burn a hut out among the suburbs sooner than
+	# one within them, which have walls to fight behind.
+	towns.radius[t] = 4
+	towns._count_buildings(world, t)
+	var core_tile := -1
+	var suburb_tile := -1
+	for i in Towns._tiles_within(world, home, 5):
+		if core_tile < 0 and PathFinder.distance(world, home, i) == 2 and Towns._open(world, i):
+			core_tile = i
+		elif suburb_tile < 0 and PathFinder.distance(world, home, i) == 4 and Towns._open(world, i):
+			suburb_tile = i
+	world.structure[core_tile] = WorldData.Structure.HUT
+	world.structure[suburb_tile] = WorldData.Structure.HUT
+	towns._count_buildings(world, t)
+	var core_burns := 0
+	var suburb_burns := 0
+	for d in 200:
+		world.structure[core_tile] = WorldData.Structure.HUT
+		world.structure[suburb_tile] = WorldData.Structure.HUT
+		towns.damage_camp(world, t, day + d)
+		if world.structure[core_tile] == WorldData.Structure.DAMAGED_HUT:
+			core_burns += 1
+		if world.structure[suburb_tile] == WorldData.Structure.DAMAGED_HUT:
+			suburb_burns += 1
+	_check(core_tile >= 0 and suburb_tile >= 0 and suburb_burns > core_burns,
+			"raiders burn a walled town's suburbs first, which have no walls to fight behind (%d of 200 fires fell on the suburbs, %d on the core)" % [
+			suburb_burns, core_burns])
+
+	# Its rings fill up, and the next home goes up outside its walls, in its suburbs.
+	world.structure[core_tile] = WorldData.Structure.NONE
+	world.structure[suburb_tile] = WorldData.Structure.NONE
+	var lanes := towns.lanes_of(world, t)
+	for i in Towns._tiles_within(world, home, 3):
+		if i != home and not lanes.has(i) and Towns._open(world, i):
+			world.structure[i] = WorldData.Structure.HUT
+	towns._count_buildings(world, t)
+	var next_home := towns._building_spot(world, t, WorldData.Structure.HUT)
+	_check(next_home >= 0 and PathFinder.distance(world, home, next_home) > towns._wall_ring[t],
+			"a town that has grown past its walls builds its next home outside them, in its suburbs (%d steps out, its walls at %d)" % [
+			PathFinder.distance(world, home, next_home) if next_home >= 0 else -1, towns._wall_ring[t]])
+
+	# New walls take the suburbs in. The warlike keep their old walls as a citadel round the
+	# old town.
+	towns.walls_since[t] = day - Humans.REWALL_EVERY - 1
+	var rewall_spot := towns._building_spot(world, t, WorldData.Structure.PALISADE)
+	towns._begin_site(world, t, WorldData.Structure.PALISADE, rewall_spot, 1.0)
+	towns.build(world, t, rewall_spot, Humans.BUILD_DAYS[WorldData.Structure.PALISADE], day)
+	towns._count_buildings(world, t)
+	var citadel := true
+	for i in Walls.ring(world, home, 3):
+		if world.walls[i] & Walls.EDGES == 0:
+			citadel = false
+	var new_walls := false
+	for i in Walls.ring(world, home, 4):
+		if world.walls[i] & Walls.EDGES != 0:
+			new_walls = true
+	_check(towns._wall_ring[t] == 4 and citadel and new_walls \
+			and _told(world, Chronicle.Kind.BUILT, t, "took their suburbs in"),
+			"new walls take a warlike town's suburbs in, its old walls standing as a citadel round the old town")
+
+	# Walls come sooner to a town raided often, and to a rich trading hub.
+	_set_size(world, t, 40)
+	towns.at_war[t] = 0
+	towns.raided[t] = 0
+	towns.hub[t] = 0
+	var quiet := not towns._threatened(world, t)
+	towns.raided[t] = Humans.RAIDED_WALLS * 4
+	var raided_threatens := towns._threatened(world, t)
+	towns.raided[t] = 0
+	towns.hub[t] = 1
+	towns.gold[t] = Humans.RICH_WALLS
+	var rich_threatens := towns._threatened(world, t)
+	_check(quiet and raided_threatens and rich_threatens,
+			"a town feels threatened once it has been raided often enough, or grown rich at its market")
+
+	# A town whose ways do not keep them pulls its old walls down and lays a street where they
+	# stood, as new walls take its suburbs in.
+	var u := bands[1]
+	var uhome := towns.home[u]
+	_open_ground(world, uhome, 8)
+	_set_ways(world, u, [-1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	towns.settled[u] = 2
+	towns.radius[u] = 3
+	towns.known[u] |= 1 << Knowledge.Tech.PALISADES
+	towns.wood[u] = 2000.0
+	towns.stone[u] = 500.0
+	var u_first := towns._building_spot(world, u, WorldData.Structure.PALISADE)
+	towns._begin_site(world, u, WorldData.Structure.PALISADE, u_first, 1.0)
+	towns.build(world, u, u_first, Humans.BUILD_DAYS[WorldData.Structure.PALISADE], day)
+	towns._count_buildings(world, u)
+	towns.radius[u] = 4
+	var u_rewall := towns._building_spot(world, u, WorldData.Structure.PALISADE)
+	towns._begin_site(world, u, WorldData.Structure.PALISADE, u_rewall, 1.0)
+	towns.build(world, u, u_rewall, Humans.BUILD_DAYS[WorldData.Structure.PALISADE], day)
+	towns._count_buildings(world, u)
+	var pulled_down := true
+	var street := 0
+	for i in Walls.ring(world, uhome, 3):
+		if world.walls[i] & Walls.EDGES != 0:
+			pulled_down = false
+		if world.roads[i] & Roads.KIND != 0:
+			street += 1
+	var u_new := false
+	for i in Walls.ring(world, uhome, 4):
+		if world.walls[i] & Walls.EDGES != 0:
+			u_new = true
+	_check(towns._wall_ring[u] == 4 and pulled_down and street > 0 and u_new \
+			and _told(world, Chronicle.Kind.BUILT, u, "took their suburbs in"),
+			"a town whose ways do not keep them pulls its old walls down and lays a street where they stood, as new walls take its suburbs in")
+
+
 ## Whether tile `i` and the tiles round it are all off `tiles`.
 func _clear_of(world: WorldData, i: int, tiles: PackedInt32Array) -> bool:
 	if tiles.has(i):
@@ -8422,9 +8683,10 @@ func _check_town_plans() -> void:
 	_check(rounded, "a street beside the main one goes round a home with nowhere to build again, and lays the rest")
 
 	# Its homes go past its square, never where its streets will go: nearest the fire first
-	# (roundhouses); out at its edge, apart (longhouses); beside one another (courtyard
-	# houses); by a street (tall houses, once its streets are laid).
+	# (roundhouses); out among its fields, past its rings, apart (longhouses); beside one
+	# another (courtyard houses); by a street (tall houses, once its streets are laid).
 	var homes_seen: Array[String] = []
+	var home_rings := PackedInt32Array()  # The farther of each style's two homes from its fire.
 	for style in Cultures.STYLES:
 		_set_style(world, p, style)
 		if style == TownPlans.Plan.ROWS - TownPlans.Plan.RINGS:
@@ -8436,14 +8698,18 @@ func _check_town_plans() -> void:
 		var second := towns._building_spot(world, t, WorldData.Structure.HUT)
 		world.structure[first] = WorldData.Structure.NONE
 		var together := Towns._around(world, first).has(second)
-		homes_seen.append("%d %d%s%s%s" % [PathFinder.distance(world, home, first), PathFinder.distance(world, home, second),
+		var ring_first := PathFinder.distance(world, home, first)
+		var ring_second := PathFinder.distance(world, home, second)
+		home_rings.append(maxi(ring_first, ring_second))
+		homes_seen.append("%d %d%s%s%s" % [ring_first, ring_second,
 				" beside" if together else " apart", " by a street" if TownPlans._by_street(world, first) else "",
 				" on a street" if streets.has(first) or streets.has(second) else ""])
 	var homes_drawn := "; ".join(homes_seen)
-	_check(homes_seen[0].begins_with("2 2") and homes_seen[1] == "4 4 apart" and homes_seen[2].begins_with("2 ")
+	_check(homes_seen[0].begins_with("2 2") and home_rings[1] > towns.radius[t]
+			and homes_seen[1].ends_with(" apart") and homes_seen[2].begins_with("2 ")
 			and homes_seen[2].contains("beside") and homes_seen[3].ends_with("by a street")
 			and not homes_drawn.contains("on a street"),
-			"homes go nearest the fire, out at the edge apart, beside one another, or by a street, by style (%s)" % homes_drawn)
+			"homes go nearest the fire, out among the fields apart, beside one another, or by a street, by style (%s)" % homes_drawn)
 
 	# A longhouse town puts what goes in its yards beside its homes, so each is a farmstead;
 	# a roundhouse town nearest its rings, as it always did.
