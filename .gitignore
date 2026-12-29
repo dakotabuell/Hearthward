@@ -13,6 +13,7 @@
 
 # Pinned Godot editor and export templates (tools/install-godot.sh)
 /.godot-editor/
+/bin/
 
 # macOS
 .DS_Store
