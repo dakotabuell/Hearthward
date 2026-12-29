@@ -19,7 +19,9 @@ extends RefCounted
 ## (TownPlans, which grows their rings). Where a street runs out through the walls stands a
 ## gate.
 ## Once a year a capital that knows roads has a road built to each of its vassals, and a town
-## to each it has traded with, within ROAD_RANGE: each town builds half, from its end.
+## to each it has traded with, within ROAD_RANGE: each town builds half, from its end. Where
+## the way crosses deep water no ford serves, a town that can builds a bridge there with its
+## half (Bridges.Kind, by what it knows and its leaning: Bridges.choose).
 ##
 ## Roads go to ruin (Phase 9): in each tile's yearly turn (WorldSimulation), a road more than
 ## KEPT_RANGE from any town's edge wears a point of its condition (WEAR), and a road worn out
@@ -89,6 +91,8 @@ const DEMOLISHED: Array[int] = [WorldData.Structure.TENT, WorldData.Structure.HU
 ## wear a point of its condition (WEAR); a road worn out drops a kind, stone to dirt and dirt
 ## to nothing, and comes up fresh as the kind it drops to. Returns whether it did.
 static func wear(world: WorldData, i: int, roll: float) -> bool:
+	if world.terrain[i] == WorldData.Terrain.DEEP_WATER:
+		return Bridges.wear(world, i, roll)  # A bridge wears by its own kind.
 	var road: int = world.roads[i]
 	var kind: int = road & KIND
 	if road & GATE or roll >= WEAR[kind] or kept(world, i):
@@ -305,24 +309,47 @@ static func _plan_roads(world: WorldData, t: int) -> void:
 			continue  # The other town plans the road between towns that both build them.
 		if towns.overlord[o] != t and towns.overlord[t] != o and not relations.has(t, o, Relations.Reason.TRADED):
 			continue
-		if PathFinder.distance(world, towns.home[t], towns.home[o]) > ROAD_RANGE or Towns.across_water(world, t, o):
+		var span := Bridges.span(towns, t)
+		if PathFinder.distance(world, towns.home[t], towns.home[o]) > ROAD_RANGE \
+				or (Towns.across_water(world, t, o) and span == 0):
 			continue
 		var from := _edge_toward(world, t, towns.home[o])
 		var to := _edge_toward(world, o, towns.home[t])
 		if from < 0 or to < 0:
 			continue
-		var way := route(world, from, to)
+		var way := route(world, from, to, ROUTE_BUDGET, span)
 		if way.is_empty() or way[way.size() - 1] != to:
 			continue
 		way.insert(0, from)
 		if _laid_share(world, way, kind) >= 0.9:
 			continue  # Joined already.
 		var half := way.size() / 2
-		world.road_works.add(t, way.slice(0, half), kind, false)
+		var bridge := _bridge_kind(world, t, way)
+		world.road_works.add(t, way.slice(0, half), kind, false, bridge)
 		var back := way.slice(half)
 		back.reverse()
-		world.road_works.add(o, back, kind, false)
+		world.road_works.add(o, back, kind, false, bridge)
 		return  # One a year.
+
+
+## The widest stretch of deep water without a bridge that `way` crosses, in tiles.
+static func _unbridged_water(world: WorldData, way: PackedInt32Array) -> int:
+	var widest := 0
+	var run := 0
+	for i in way:
+		if world.terrain[i] == WorldData.Terrain.DEEP_WATER and not Bridges.is_bridge(world, i):
+			run += 1
+			widest = maxi(widest, run)
+		else:
+			run = 0
+	return widest
+
+
+## The kind of bridge (Bridges.Kind) town `t` builds over the stretches of deep water its road
+## `way` crosses: none where it crosses none, else what crosses the widest of them (Bridges.choose).
+static func _bridge_kind(world: WorldData, t: int, way: PackedInt32Array) -> int:
+	var widest := _unbridged_water(world, way)
+	return Bridges.choose(world, t, widest) if widest > 0 else Bridges.Kind.NONE
 
 
 ## Once a year: the mending of the roads to a town's vassals and trading partners. Each town's
@@ -337,13 +364,13 @@ static func _plan_upkeep(world: WorldData, t: int) -> void:
 			continue
 		if towns.overlord[o] != t and towns.overlord[t] != o and not world.relations.has(t, o, Relations.Reason.TRADED):
 			continue
-		if PathFinder.distance(world, towns.home[t], towns.home[o]) > ROAD_RANGE or Towns.across_water(world, t, o):
+		if PathFinder.distance(world, towns.home[t], towns.home[o]) > ROAD_RANGE:
 			continue
 		var from := _edge_toward(world, t, towns.home[o])
 		var to := _edge_toward(world, o, towns.home[t])
 		if from < 0 or to < 0:
 			continue
-		var way := route(world, from, to)
+		var way := route(world, from, to)  # Over bridges only: a broken one waits to be built again.
 		if way.is_empty() or way[way.size() - 1] != to:
 			continue
 		way.insert(0, from)
@@ -397,9 +424,12 @@ static func travel_route(world: WorldData, t: int, to: int) -> PackedInt32Array:
 
 ## The way from tile `from` to tile `to` (leaving out `from`) a road should take, or a
 ## traveller who'd go along the roads: the cheapest by COST_STONE and the rest, over land and
-## fords, an A* search of up to ROUTE_BUDGET tiles. It leads as near `to` as it got.
-static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET) -> PackedInt32Array:
+## fords and bridges, an A* search of up to ROUTE_BUDGET tiles. It leads as near `to` as it got.
+## A road in planning (`span` more than 0) may also cross up to that many tiles of deep water in
+## a row, where its town would build a bridge: each counts Bridges.COST.
+static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET, span := 0) -> PackedInt32Array:
 	var path := PackedInt32Array()
+	var crossed := {}  # How many tiles of deep water to be bridged a tile is reached over.
 	if from == to:
 		return path
 	var neighbours := world.neighbour_table
@@ -432,6 +462,11 @@ static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET) 
 			if next < 0 or done.has(next):
 				continue
 			var step := _cost(world, next)
+			if step < 0 and span > 0:
+				var run: int = crossed.get(at, 0) + 1  # Deep water to be bridged: no wider than a bridge.
+				if run <= span:
+					crossed[next] = run
+					step = Bridges.COST
 			if step < 0 or (next != to and WorldData.SOLID[world.structure[next]] == 1):
 				continue  # Water, a cliff, or a building that can't be gone through.
 			var next_cost: int = cost[at] + step
@@ -456,9 +491,12 @@ static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET) 
 	return path
 
 
-## What a step onto tile `i` counts for in a route, or -1 if it can't be walked. A road worn
-## below WEAR_LEVEL counts as one kind worse than it is, as it walks (Roads.walk).
+## What a step onto tile `i` counts for in a route, or -1 if it can't be walked: deep water
+## without a bridge (Roads.route may bridge it in planning). A road worn below WEAR_LEVEL
+## counts as one kind worse than it is, as it walks (Roads.walk).
 static func _cost(world: WorldData, i: int) -> int:
+	if world.terrain[i] == WorldData.Terrain.DEEP_WATER and not Bridges.is_bridge(world, i):
+		return -1
 	var road: int = world.roads[i]
 	var kind: int = road & KIND
 	if kind > 0 and road >> CONDITION_SHIFT < WEAR_LEVEL:

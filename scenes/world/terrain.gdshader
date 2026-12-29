@@ -87,7 +87,12 @@ const vec3 WALL_DARK = vec3(0.42, 0.40, 0.38);
 const vec3 RUBBLE = vec3(0.48, 0.45, 0.41);
 // The road on each tile (WorldData.roads), a byte a tile: its kind (ROAD_KIND: 1 dirt, 2
 // stone), ROAD_GATE where it's a gate in a town's walls, and ROAD_BROKEN once that's broken.
+// Its green channel holds the bridge over deep water (WorldData.bridges): its kind in the low
+// bits (BRIDGE_KIND, as Bridges.Kind), or BRIDGE_RUIN where only the piers of a stone bridge
+// are left.
 uniform sampler2D roads : filter_nearest;
+const int BRIDGE_KIND = 3;
+const int BRIDGE_RUIN = 4;
 const int ROAD_KIND = 3;
 const int ROAD_GATE = 4;
 const int ROAD_BROKEN = 8;
@@ -95,6 +100,8 @@ const vec3 ROAD_DIRT = vec3(0.57, 0.45, 0.31);
 const vec3 ROAD_RUT = vec3(0.43, 0.33, 0.22);
 const vec3 ROAD_STONE = vec3(0.66, 0.64, 0.60);
 const vec3 ROAD_MORTAR = vec3(0.47, 0.45, 0.42);
+const vec3 BRIDGE_TIMBER = vec3(0.52, 0.38, 0.23);
+const vec3 BRIDGE_RAIL = vec3(0.33, 0.23, 0.13);
 const vec3 BANNER_POLE = vec3(0.30, 0.22, 0.14);
 // Each tile's realm (TerrainLayer.show_borders), a byte a tile: an index into the palette
 // realm_colours, 0 for no one's land. Every town flies its realm's banner.
@@ -946,6 +953,10 @@ int road_at(ivec2 tile) {
 	return int(round(texelFetch(roads, tile, 0).r * 255.0));
 }
 
+int bridge_at(ivec2 tile) {
+	return int(round(texelFetch(roads, tile, 0).g * 255.0));
+}
+
 // How far point `p` is from the segment from `a` to `b`.
 float to_segment(vec2 p, vec2 a, vec2 b) {
 	vec2 ab = b - a;
@@ -953,15 +964,12 @@ float to_segment(vec2 p, vec2 a, vec2 b) {
 	return length(p - a - ab * along);
 }
 
-// A road (its `code` from the roads texture) on tile `cell`, at `local` in the tile's 16 × 16
-// box, over `under`: a band from the tile's middle towards each neighbour with a road (or a
-// town's fire), dirt as packed earth with two ruts, stone as cobbles with a kerb.
-vec3 draw_road(int code, ivec2 cell, vec2 local, vec3 under, ivec2 tiles, vec2 pixel) {
-	int kind = code & ROAD_KIND;
+// How far point `p` in tile `cell` is from the nearest of the bands a road on the tile draws
+// out towards each neighbour with a road (or a town's fire).
+float road_distance(ivec2 cell, vec2 local, ivec2 tiles) {
 	vec2 middle = vec2(HEX_WIDTH, HEX_HEIGHT) / 2.0;
 	vec2 ends[6] = vec2[6](vec2(16.0, 8.0), vec2(12.0, 14.0), vec2(4.0, 14.0), vec2(0.0, 8.0), vec2(4.0, 2.0),
 			vec2(12.0, 2.0));
-	float half_width = kind == 2 ? 3.0 : 2.5;
 	float nearest = length(local - middle);
 	for (int d = 0; d < 6; d++) {
 		ivec2 next = neighbour_cell(cell, d);
@@ -969,8 +977,33 @@ vec3 draw_road(int code, ivec2 cell, vec2 local, vec3 under, ivec2 tiles, vec2 p
 			nearest = min(nearest, to_segment(local, middle, ends[d]));
 		}
 	}
+	return nearest;
+}
+
+// A road (its `code` from the roads texture) on tile `cell`, at `local` in the tile's 16 × 16
+// box, over `under`: a band from the tile's middle towards each neighbour with a road (or a
+// town's fire), dirt as packed earth with two ruts, stone as cobbles with a kerb. Over deep
+// water it's a bridge (`bridge`, from the roads texture's green channel): a timber deck with a
+// rail, on stone kerbs where it rests on piers, or a stone bridge's deck.
+vec3 draw_road(int code, int bridge, ivec2 cell, vec2 local, vec3 under, ivec2 tiles, vec2 pixel) {
+	int kind = code & ROAD_KIND;
+	int over = bridge & BRIDGE_KIND;
+	float half_width = kind == 2 || over != 0 ? 3.0 : 2.5;
+	float nearest = road_distance(cell, local, tiles);
 	if (nearest > half_width) {
 		return under;
+	}
+	if (over == 1 || over == 2) {
+		// Planks across the way, laid end to end.
+		vec3 timber = BRIDGE_TIMBER * (0.9 + hash(floor((pixel.x + pixel.y) / 2.0) + vec2(cell)) * 0.2);
+		if (nearest > half_width - (over == 2 ? 0.8 : 0.5)) {
+			return over == 2 ? ROAD_MORTAR : BRIDGE_RAIL;
+		}
+		float plank = fract((pixel.x - pixel.y) / 3.0);
+		return plank < 0.25 ? mix(timber, BRIDGE_RAIL, 0.35) : timber;
+	}
+	if (over == 3) {
+		kind = 2;
 	}
 	if (kind == 1) {
 		vec3 earth = mix(under, ROAD_DIRT, 0.8);
@@ -982,6 +1015,20 @@ vec3 draw_road(int code, ivec2 cell, vec2 local, vec3 under, ivec2 tiles, vec2 p
 		cobble = ROAD_MORTAR;  // Between the stones, and the kerb.
 	}
 	return cobble;
+}
+
+// The piers left where a stone bridge was lost, on tile `cell` at `local`: a stub of masonry
+// in the tile's middle, its stones outlined, over the water.
+vec3 draw_piers(ivec2 cell, vec2 local, vec3 under) {
+	vec2 middle = vec2(HEX_WIDTH, HEX_HEIGHT) / 2.0;
+	float out_from = length(local - middle);
+	if (out_from > 3.2) {
+		return under;
+	}
+	if (out_from > 2.4) {
+		return mix(under, WALL_DARK, 0.7);  // The water in their shadow.
+	}
+	return (WALL_FACE * (0.92 + hash(floor(local / 1.5) + vec2(cell)) * 0.16));
 }
 
 // Whether a sprite's pixel is a banner's red (a keep's flag), to fly the town's colour.
@@ -1074,8 +1121,11 @@ void fragment() {
 				near = draw_sprite(row, column, at, near, vec2(cell), pixel, month);
 			}
 			int cell_road = road_at(cell);
+			int cell_bridge = bridge_at(cell);
 			if ((cell_road & ROAD_KIND) != 0) {
-				near = draw_road(cell_road, cell, p, near, tiles, pixel);
+				near = draw_road(cell_road, cell_bridge, cell, p, near, tiles, pixel);
+			} else if ((cell_bridge & BRIDGE_RUIN) != 0) {
+				near = draw_piers(cell, p, near);
 			}
 			// Trees, pines and bushes from the tiles whose sprites reach this pixel: those
 			// in up to three rows, back to front.

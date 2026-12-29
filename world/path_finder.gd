@@ -46,7 +46,8 @@ static func find(world: WorldData, neighbours: PackedInt32Array, from: int, to: 
 		var next_cost: int = cost[at] + 1
 		for k in range(at * 6, at * 6 + 6):
 			var next := neighbours[k]
-			if next < 0 or done.has(next) or (access >> world.terrain[next]) & 1 == 0 \
+			if next < 0 or done.has(next) or not ((access >> world.terrain[next]) & 1 == 1 \
+					or world.bridges[next] & Bridges.KIND != 0 and (access >> WorldData.Terrain.SHALLOW_WATER) & 1 == 1) \
 					or (next != to and WorldData.SOLID[world.structure[next]] == 1):
 				continue
 			if cost.has(next) and cost[next] <= next_cost:

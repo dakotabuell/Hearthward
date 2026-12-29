@@ -47,11 +47,11 @@ public:
 			const PackedFloat32Array &p_forage_grown, const PackedFloat32Array &p_growth, const PackedFloat32Array &p_dry,
 			int64_t p_grid_width);
 
-	// For the tests: Towns._roll and PathFinder.find, done here.
+	// For the tests: Towns._roll and PathFinder.find (over the bridges, `p_bridges`), done here.
 	static double roll(int64_t p_person, int64_t p_day, int64_t p_what, int64_t p_seed);
 	PackedInt32Array find_path(const PackedByteArray &p_terrain, const PackedByteArray &p_structure,
 			const PackedInt32Array &p_neighbours, int64_t p_width, int64_t p_from, int64_t p_to, int64_t p_access,
-			int64_t p_budget);
+			int64_t p_budget, const PackedByteArray &p_bridges);
 
 protected:
 	static void _bind_methods();

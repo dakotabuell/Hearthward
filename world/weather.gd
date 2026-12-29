@@ -130,6 +130,8 @@ func start_day(world: WorldData, day: int) -> void:
 		if day_of_year == FLOOD_DAY:
 			_tell(world, Kind.WET, "The rivers and lakes rose in flood around %s.", day)
 		_flood_share(world, day_of_year - FLOOD_DAY, day, true)
+		if day_of_year == FLOOD_DAY:
+			Bridges.floods(world, day)  # The waters may carry off a bridge beside the flooded ground.
 		if day_of_year == FLOOD_DAY + FLOOD_RISE - 1:
 			_tell_damage(world, day)
 	elif day_of_year == FLOOD_DAY + FLOOD_DAYS:

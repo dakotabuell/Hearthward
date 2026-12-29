@@ -5151,7 +5151,11 @@ allocations, with Phase 10's part 2).
 
 Trade routes (asked for 2026-12-11; the tickets' text is in `build/issues/trade-routes.md`,
 and caravans, whose mechanics are involved enough for their own, in `caravans.md`):
-- bridges of wood, stone, or stone piers under timber;
+- bridges of wood, stone, or stone piers under timber (the core is built: Bridges, a second
+  array for the bridges over deep water, built with the road over them at a cost of work,
+  timber and stone by kind, the kind chosen by what a town knows and its leaning
+  (Leanings.Choice.BRIDGE), worn like roads, broken by fire, flood and armies, and leaving
+  their piers; drawn for now by kind alone, in each people's style with the roads' looks);
 - roads that look like the people who built them;
 - upkeep that wears roads by traffic and weather, stone dear to build and mend but fast and
   long-lasting, with scaling factors by level and terrain to work out carefully; the core

@@ -338,6 +338,7 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     | Fulling mills           | Building, weavers' shifts        | Watermills, weaving    | A fulling mill: more cloth (below)                |
     | Hammer mills            | Mining, building, smiths' shifts | Watermills, charcoal   | A hammer mill: more metalware, tools sooner (below) |
     | Guilds                  | Living together, trading, workshop shifts | Town planning, fulling mills | Workshops grow into works (below) |
+    | Engineering             | Living together, building, road building, digging stone | Masonry | Stone bridges (below, under Roads) |
     | Dugout canoes           | Fishing, fetching wood           | Axes, nets, rafts      | Canoes: cross water, fish out on it (1.8 × catch) |
     | Plank boats             | Fishing, fetching wood, making tools | Canoes, bronze     | A dock, and boats of planks to fish from (below)  |
     | Sailing ships           | Sailing, fishing, trading        | Plank boats, weaving   | Ships under sail: bigger, faster, further (below) |
@@ -1110,6 +1111,16 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     the half nearer it each year, and mending a stone road takes stone from its stores: so
     stone is dear to build and mend but fast and long wearing, dirt cheap and soon mended
     but soon worn, and a realm that cannot keep its stone roads up watches them crumble.
+    Where the way to a vassal or a trading partner crosses deep water, a town that can
+    builds a **bridge** ([bridges.gd](../world/bridges.gd)) and lays its road over it:
+    timber trestles, which need copper tools and cross up to 3 tiles of water; timber on
+    stone piers, which need masonry and cross up to 6; or stone arches, which need
+    engineering and cross up to 10. A town builds the cheapest that will cross, or a
+    lasting kind where it leans to build for generations. People and armies cross at the
+    speed of the road. An unkept bridge wears like a road, in about 15 years if of timber,
+    30 on stone piers and 60 of stone; a fire nearby may burn a wooden one, a flood beside
+    it may carry a timber one off, and an army taking a town breaks the bridges near it. A
+    stone bridge leaves its piers, over which the next costs half the stone.
   - **Banners.** Every town flies its realm's banner, in the realm's colour (the colour of
     its borders), by its fire, on its keep and on its gate towers.
   - **Work, leisure and unrest** ([unrest.gd](../world/unrest.gd)). In spring and summer, a
@@ -1141,7 +1152,7 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     era's return.
   - **Lost knowledge.** Some advanced techs need enough people to keep them alive:
     masonry, siege engines, town planning, watermills, windmills, plank boats, sails, brick
-    and tile kilns, sawmills, fulling mills, hammer mills and guilds.
+    and tile kilns, sawmills, fulling mills, hammer mills, guilds and engineering.
     - A town keeps one while the towns it's in touch with that know it have 400 people or
       more between them. Those towns are itself, its realm, its allies and its trading
       partners.

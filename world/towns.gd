@@ -1136,6 +1136,7 @@ func _house_fire(world: WorldData, t: int, day: int) -> void:
 	var first := dwellings[int(_roll(world, 2000003 + t, day, 72) * dwellings.size()) % dwellings.size()]
 	if _roll(world, first, day, 76) < catches(world, first):
 		_burn(world, t, first, day, world.season() == 3)
+		Bridges.burn(world, first, day)  # A wooden bridge nearby may catch too.
 
 
 ## This month's chance that a town's fires set one of its dwellings alight: in winter its

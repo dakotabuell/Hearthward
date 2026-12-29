@@ -154,6 +154,9 @@ var walls := PackedByteArray()
 ## The road on each tile (see Roads): its Roads.Kind in the low bits, and Roads.GATE where a
 ## gate stands in a town's walls (Roads.BROKEN once it's broken).
 var roads := PackedByteArray()
+## The bridge on each tile (see Bridges): its Bridges.Kind where a bridge crosses deep water,
+## and Bridges.RUIN where only the piers of a stone bridge are left.
+var bridges := PackedByteArray()
 ## The Ore in each tile, and the loads of it left to dig (see Towns, mining).
 var ore := PackedByteArray()
 var ore_left := PackedByteArray()
@@ -237,6 +240,7 @@ func _init(world_size := Vector2i.ZERO, seed_value := 0) -> void:
 	structure.resize(tiles)
 	walls.resize(tiles)
 	roads.resize(tiles)
+	bridges.resize(tiles)
 	ore.resize(tiles)
 	ore_left.resize(tiles)
 
@@ -318,6 +322,14 @@ func ensure_neighbour_table() -> void:
 				var ny := y + step.y
 				neighbour_table[k] = ny * w + nx if nx >= 0 and ny >= 0 and nx < w and ny < h else -1
 				k += 1
+
+
+## Whether someone who can go on `access` (bits of WorldData.Terrain, as Humans.ACCESS) can step on
+## tile `i`: on terrain its bit lets it, or over a bridge, which only those who wade shallow water
+## cross (Bridges). The path finder and People._closer, which run often, say the same in line.
+func can_enter(i: int, access: int) -> bool:
+	return (access >> terrain[i]) & 1 == 1 \
+			or bridges[i] & Bridges.KIND != 0 and (access >> Terrain.SHALLOW_WATER) & 1 == 1
 
 
 ## Whether something making for `goal` can step on tile `i` on the way, for the buildings:

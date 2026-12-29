@@ -3,7 +3,7 @@ extends SceneTree
 ## work their upkeep takes (build/issues/trade-routes.md, "Upkeep"). It runs a world for years
 ## and, every so often, counts the roads by kind and condition, the roads that have dropped a
 ## kind or gone to nothing since the last count, the road builders at work, and the stone the
-## towns hold. For the stone-against-dirt trade-off: run it on a Medium world for 300 years.
+## towns hold; and the bridges over deep water, by kind, and the piers left where one was lost. For the stone-against-dirt trade-off: run it on a Medium world for 300 years.
 ##
 ##   tools/godot.sh --headless --script tools/measure_roads.gd -- [options]
 ##
@@ -92,12 +92,19 @@ func _count(world: WorldData, prev: PackedByteArray, road_work_turns: int) -> vo
 			to_nothing += 1
 		elif before == Roads.Kind.NONE and kind != 0:
 			laid += 1
+	var bridges := [0, 0, 0]
+	var piers := 0
+	for i in world.bridges.size():
+		if world.bridges[i] & Bridges.RUIN:
+			piers += 1
+		elif world.bridges[i] & Bridges.KIND:
+			bridges[(world.bridges[i] & Bridges.KIND) - 1] += 1
 	var stone_held := 0.0
 	for t in towns.culture.size():
 		if towns.culture[t] >= 0:
 			stone_held += towns.stone[t]
-	print("  %s: %d dirt, %d stone roads (%d worn, %d in repair); since last: %d laid, %d worn to dirt, %d lost; %d turns of road work; %d stone in store"
-			% [world.date_text(), dirt, stone, worn, fresh, laid, to_dirt, to_nothing, road_work_turns, roundi(stone_held)])
+	print("  %s: %d wooden, %d timber-on-piers and %d stone bridges, %d left as piers; %d dirt, %d stone roads (%d worn, %d in repair); since last: %d laid, %d worn to dirt, %d lost; %d turns of road work; %d stone in store"
+			% [world.date_text(), bridges[0], bridges[1], bridges[2], piers, dirt, stone, worn, fresh, laid, to_dirt, to_nothing, road_work_turns, roundi(stone_held)])
 
 
 ## The options, from arguments like ["--years", "100"].
