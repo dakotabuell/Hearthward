@@ -129,6 +129,9 @@ void SimCore::configure(const Dictionary &p_rules) {
 	r.shallow_water = p_rules.get("shallow_water", 0);
 	r.road_steps = to_vector(p_rules.get("road_steps", PackedInt32Array()));
 	r.road_kind = p_rules.get("road_kind", 0);
+	r.road_condition = p_rules.get("road_condition", 0);
+	r.road_condition_shift = p_rules.get("road_condition_shift", 0);
+	r.road_wear_level = p_rules.get("road_wear_level", 0);
 	r.path_budget = p_rules.get("path_budget", 0);
 	r.party_path_budget = p_rules.get("party_path_budget", 0);
 	r.party_jobs = p_rules.get("party_jobs", 0);

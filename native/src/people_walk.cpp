@@ -128,9 +128,14 @@ void PeopleWalk::go(int32_t i) {
 	}
 }
 
-// Roads.walk: the tiles a day someone walks from a tile, by its road.
+// Roads.walk: the tiles a day someone walks from a tile, by its road and its condition.
 int32_t PeopleWalk::steps_at(int32_t at) const {
-	const size_t kind = static_cast<size_t>(people_.roads[at] & rules_.road_kind);
+	const uint8_t road = people_.roads[at];
+	size_t kind = static_cast<size_t>(road & rules_.road_kind);
+	if (((road & rules_.road_condition) >> rules_.road_condition_shift) < static_cast<size_t>(rules_.road_wear_level)
+			&& kind > 0) {
+		kind -= 1;
+	}
 	return rules_.road_steps[std::min(kind, rules_.road_steps.size() - 1)];
 }
 

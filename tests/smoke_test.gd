@@ -2451,14 +2451,14 @@ func _check_cohesion() -> void:
 	var counted := PackedFloat32Array([Realms.reach_distance(world, a, b)])
 	for kind: int in [Roads.Kind.DIRT, Roads.Kind.STONE]:
 		for x in range(21, 81):
-			world.roads[y * width + x] = kind
+			world.roads[y * width + x] = kind | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 		counted.append(Realms.reach_distance(world, a, b))
 	world.roads = roads.duplicate()
 	var slant := (y + 37) * width + 55
 	var plain_slant := Realms.reach_distance(world, a, slant)
 	for row in range(y, y + 38):
 		for x in range(15, 90):
-			world.roads[row * width + x] = Roads.Kind.STONE
+			world.roads[row * width + x] = Roads.Kind.STONE | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	var paved_slant := Realms.reach_distance(world, a, slant)
 	world.roads = roads
 	_check(counted == PackedFloat32Array([60.0, 40.0, 30.0])
@@ -2683,23 +2683,35 @@ func _check_collapse() -> void:
 	_check(outmatched and stayed and towns.overlord[rebel] == -1 and relations.at_war(rebel, capital),
 			"a vassal that hates its overlord doesn't rise while it couldn't hold out against the realm, and does once it could")
 
-	# A road far from any town decays, stone to dirt and dirt to nothing, in the years its
-	# chance comes up; one near a town is kept up.
+	# A road far from any town wears: its condition goes down a point in the years its chance
+	# comes up, and a road worn out drops a kind, stone to dirt and dirt to nothing. A road
+	# near a town is kept. A road worn below WEAR_LEVEL walks as one kind worse than it is.
 	var far := -1
 	for i in range(0, world.terrain.size(), 997):
 		if not Roads.kept(world, i):
 			far = i
 			break
 	var near := towns.home[capital] + 3
-	world.roads[far] = Roads.Kind.STONE
-	world.roads[near] = Roads.Kind.STONE
-	var spared := not Roads.decay(world, far, 0.5) and world.roads[far] == Roads.Kind.STONE
-	var to_dirt := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.DIRT
-	var to_nothing := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.NONE
-	var kept := not Roads.decay(world, near, 0.0) and world.roads[near] == Roads.Kind.STONE
+	var full: int = Roads.CONDITION_MAX << Roads.CONDITION_SHIFT
+	world.roads[far] = Roads.Kind.STONE | full
+	world.roads[near] = Roads.Kind.STONE | full
+	var fresh_walks := Roads.walk(world, far) == 4
+	var wore := Roads.wear(world, far, 0.4) and world.roads[far] == Roads.Kind.STONE | (14 << Roads.CONDITION_SHIFT)
+	var spared := not Roads.wear(world, far, 0.5) and world.roads[far] == Roads.Kind.STONE | (14 << Roads.CONDITION_SHIFT)
+	for k in 14:
+		Roads.wear(world, far, 0.4)
+	var to_dirt := Roads.wear(world, far, 0.4) and world.roads[far] == Roads.Kind.DIRT | full
+	var dirt_walks := Roads.walk(world, far) == 3
+	world.roads[far] = Roads.Kind.DIRT | (7 << Roads.CONDITION_SHIFT)
+	var track_walks := Roads.walk(world, far) == 2
+	world.roads[far] = Roads.Kind.DIRT
+	var to_nothing := Roads.wear(world, far, 0.0) and world.roads[far] == 0
+	var kept := not Roads.wear(world, near, 0.0) and world.roads[near] == Roads.Kind.STONE | full
 	world.roads[near] = Roads.Kind.NONE
-	_check(far >= 0 and spared and to_dirt and to_nothing and kept,
-			"a road far from any town decays, stone to dirt and dirt to nothing; one near a town is kept up")
+	_check(far >= 0 and fresh_walks and wore and spared and to_dirt and dirt_walks and track_walks and to_nothing
+			and kept,
+			"a road far from any town wears, stone to dirt and dirt to nothing, and walks as one kind worse
+			 once worn; one near a town is kept up")
 
 	# Cut off, a town of fewer than 400 people forgets town planning, which needs masonry, in a
 	# year masonry's chance comes up, keeping half its lessons; and masonry itself in another.
@@ -4074,14 +4086,14 @@ func _check_roads() -> void:
 	var corners := PackedInt32Array([a, plot.index_of(Vector2i(7, 18)), plot.index_of(Vector2i(23, 18)), b])
 	for n in 3:
 		for i in Roads.route(plot, corners[n], corners[n + 1]):
-			plot.roads[i] = Roads.Kind.STONE
-	plot.roads[a] = Roads.Kind.STONE
+			plot.roads[i] = Roads.Kind.STONE | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
+	plot.roads[a] = Roads.Kind.STONE | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	var along := Roads.route(plot, a, b)
 	var on_road := 0
 	for i in along:
 		on_road += 1 if plot.roads[i] & Roads.KIND == Roads.Kind.STONE else 0
 	var plain := plot.index_of(Vector2i(30, 25))
-	plot.roads[plain - 1] = Roads.Kind.DIRT
+	plot.roads[plain - 1] = Roads.Kind.DIRT | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	_check(straight[straight.size() - 1] == b and along[along.size() - 1] == b and on_road >= along.size() * 0.9
 			and along.size() > straight.size() and Roads.walk(plot, plain) == Humans.WALK
 			and Roads.walk(plot, plain - 1) == 3 and Roads.walk(plot, a) == 4,
@@ -4215,7 +4227,7 @@ func _check_roads() -> void:
 		if works.town[k] == v and works.street[k] == 0:
 			road = works.tiles[k]
 	for i in road:
-		world.roads[i] = (world.roads[i] & ~Roads.KIND) | Roads.Kind.DIRT
+		world.roads[i] = (world.roads[i] & ~Roads.KIND) | Roads.Kind.DIRT | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	var walker := people.members(v)[0]
 	people._place(world, walker, road[0])
 	people.follow(walker, road)
@@ -4223,13 +4235,69 @@ func _check_roads() -> void:
 	_check(road.size() > 4 and people.tile[walker] == road[3],
 			"a traveller goes along the road, three tiles a turn on dirt")
 
+	# A town's road builders mend the worn roads to its vassal: each comes back to full
+	# condition, and the mending of a stone road takes stone from its stock; and one the town
+	# has no stone to mend is left for another year.
+	works.drop_town(v)
+	works.drop_town(vassal)
+	Roads._plan_roads(world, v)
+	var v_half := PackedInt32Array()
+	for k in works.count():
+		if works.town[k] == v and works.street[k] == 0:
+			v_half = works.tiles[k]
+	_lay_roads(world, v)
+	_lay_roads(world, vassal)
+	for i in v_half:
+		world.roads[i] = Roads.Kind.STONE | (4 << Roads.CONDITION_SHIFT)
+	towns.stone[v] = 100.0
+	works.add_maint(v, v_half.duplicate())
+	var at := works.next_tile(world, v)
+	for n in 2000:
+		if at < 0:
+			break
+		at = works.work_on(world, v, at, 1.0)
+	var mended := true
+	for i in v_half:
+		mended = mended and (world.roads[i] >> Roads.CONDITION_SHIFT) == Roads.CONDITION_MAX
+	var stone_used := towns.stone[v] < 100.0
+	towns.stone[v] = 0.0
+	for i in v_half:
+		world.roads[i] = Roads.Kind.STONE | (4 << Roads.CONDITION_SHIFT)
+	works.add_maint(v, v_half.duplicate())
+	at = works.next_tile(world, v)
+	for n in 2000:
+		if at < 0:
+			break
+		at = works.work_on(world, v, at, 1.0)
+	var left_worn := true
+	for i in v_half:
+		left_worn = left_worn and (world.roads[i] >> Roads.CONDITION_SHIFT) == 4
+	_check(v_half.size() > 2 and mended and stone_used and left_worn,
+			"a town's road builders mend its worn roads to its vassal, a stone road's mending taking stone from
+			 its stock, and one it has no stone to mend is left (%d tiles)" % v_half.size())
+
+	# The town's year plans the mending of the worn roads to its vassal, covering them.
+	works.drop_town(v)
+	for i in v_half:
+		world.roads[i] = Roads.Kind.STONE | (4 << Roads.CONDITION_SHIFT)
+	Roads._plan_upkeep(world, v)
+	var upkeep_planned := PackedInt32Array()
+	for k in works.count():
+		if works.town[k] == v and works.maint[k] == 1:
+			upkeep_planned.append_array(works.tiles[k])
+	var covers := true
+	for i in v_half:
+		covers = covers and upkeep_planned.has(i)
+	_check(v_half.size() > 2 and not upkeep_planned.is_empty() and covers,
+			"a town plans the mending of the worn roads to its vassal (%d tiles)" % upkeep_planned.size())
+
 	# Roads, towns' rings and roads being built load back exactly.
 	world.name = "Roads"
 	var saved := WorldSaves.save(world) == OK
 	var back := WorldSaves.load_world(world.save_id) if saved else null
 	_check(back != null and back.roads == world.roads and back.towns.radius == towns.radius
 			and back.road_works.town == works.town and back.road_works.tiles == works.tiles
-			and back.road_works.next == works.next and works.count() > 0,
+			and back.road_works.next == works.next and back.road_works.maint == works.maint and works.count() > 0,
 			"roads, towns' rings and roads being built load back exactly")
 	_check(WorldChecks.problems(world).is_empty(), "the bookkeeping holds with roads and grown towns (%s)" % [
 			"; ".join(WorldChecks.problems(world))])
@@ -4635,7 +4703,7 @@ func _check_leisure() -> void:
 			| 1 << Knowledge.Tech.ROADS | 1 << Knowledge.Tech.INNS
 	var street := home
 	for k in towns.radius[v] + 1:
-		world.roads[street] = Roads.Kind.DIRT
+		world.roads[street] = Roads.Kind.DIRT | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 		street = world.neighbour_table[street * 6]
 	var spot := towns._building_spot(world, v, WorldData.Structure.INN)
 	var by_street := false

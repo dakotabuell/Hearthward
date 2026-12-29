@@ -1101,8 +1101,15 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     stands a **gate**: in a siege, rams make for the gates and half the defenders hold
     them, and a broken gate lets attackers in until it's mended.
 
-    Roads more than 12 tiles from any town go to ruin with no one to keep them up: stone
-    roads to dirt in about 30 years, dirt roads to nothing in about 15.
+    Roads have a condition, and worn down by use and the weather they go to ruin: more than
+    12 tiles from any town's edge a dirt road loses a point of condition a year, gone in
+    about 15, and a stone road half a point, dropped to dirt in about 30. A road worn
+    below half its condition walks, and is gone round in a route, as one kind worse; worn
+    out, a stone road drops to dirt and a dirt road to nothing. A town's road builders keep
+    the roads to its vassals and trading partners up, mending the condition of the tiles on
+    the half nearer it each year, and mending a stone road takes stone from its stores: so
+    stone is dear to build and mend but fast and long wearing, dirt cheap and soon mended
+    but soon worn, and a realm that cannot keep its stone roads up watches them crumble.
   - **Banners.** Every town flies its realm's banner, in the realm's colour (the colour of
     its borders), by its fire, on its keep and on its gate towers.
   - **Work, leisure and unrest** ([unrest.gd](../world/unrest.gd)). In spring and summer, a
