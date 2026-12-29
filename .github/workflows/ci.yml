@@ -47,8 +47,9 @@ jobs:
           fi
       - uses: ./.github/actions/setup
       # The native core (native/, a GDExtension) is built for Linux in an Ubuntu 22.04 container,
-      # in every job that runs or exports the game, so what's tested is what ships. The macOS
-      # libraries (bin/libsimcore.macos.*) are built on a Mac (native/build.sh) and committed.
+      # in every job that runs or exports the game, so what's tested is what ships. Nothing in
+      # bin/ is committed; native/build.sh makes the libraries and the .gdextension for each
+      # machine, the macOS ones on the Mac that exports the macOS app.
       - run: native/build.sh linux-portable
       - run: tools/godot.sh --headless --import
       # --quit-after stops Godot if the test script itself fails to load (the errors still
@@ -174,14 +175,16 @@ jobs:
             if (Test-Path $path) { throw "Left after uninstalling: $path" }
           }
 
-  # Godot exports macOS builds from Linux; the app is ad-hoc signed, not notarized.
+  # The native core is built on the Mac, then Godot exports the macOS build; the app is ad-hoc
+  # signed, not notarized.
   macos:
     needs: smoke-test
-    runs-on: ubuntu-24.04
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup
+      - run: native/build.sh
       - run: tools/export.sh macos
       - run: echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v6

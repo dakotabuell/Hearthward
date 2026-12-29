@@ -5,15 +5,14 @@
 # Exported builds
 /build/
 
-# The native core's build folders (native/build.sh); its libraries go to bin/. CI builds the
-# Linux and Windows ones; only the macOS ones, built on a Mac, are committed.
+# The native core's build folders (native/build.sh); everything it makes, the libraries for
+# each platform and the .gdextension that loads them, goes to bin/, which each machine builds
+# for itself and CI builds for its runners; none of it is committed.
 /native/build/
-/bin/*.so
-/bin/*.dll
+/bin/
 
 # Pinned Godot editor and export templates (tools/install-godot.sh)
 /.godot-editor/
-/bin/
 
 # macOS
 .DS_Store

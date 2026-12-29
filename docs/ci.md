@@ -14,7 +14,7 @@ publishes them as a release.
 | `linux-arm64` | `ubuntu-24.04-arm` | The same, on arm64 |
 | `windows-x86_64` | `ubuntu-24.04` | Cross-compiles the native core with MinGW-w64, exports the game, and makes its installer with NSIS |
 | `windows-test` | `windows-2025` | On Windows: starts the portable build; installs the game silently, checks its shortcuts and its entry in Settings > Apps, starts the installed game, and uninstalls it |
-| `macos` | `ubuntu-24.04` | Exports the universal macOS app as a zip (Godot exports it from Linux) |
+| `macos` | `macos-26` | On a Mac: builds the native core, then exports the universal macOS app as a zip |
 | `macos-dmg` | `macos-26` | On a Mac: makes the disk image, opens it, checks the app's signature, and starts the game from it |
 | `release` | `ubuntu-24.04` | For a version tag only: publishes the builds as a GitHub release (below) |
 

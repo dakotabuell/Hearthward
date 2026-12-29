@@ -62,8 +62,8 @@ Parts of the simulation have two implementations: GDScript, and the C++ in
 roll for roll and path for path.
 
 - Change both together. The smoke test runs both and compares them.
-- After changing `native/src/` on a Mac, rebuild with `native/build.sh` and commit the macOS
-  libraries in `bin/`. CI builds the Linux and Windows ones; don't commit those.
+- After changing `native/src/`, rebuild with `native/build.sh` so you test what you ship.
+  Nothing in `bin/` is committed: every machine, CI included, builds the libraries for itself.
 
 ### It doesn't get slower
 

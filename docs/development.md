@@ -17,6 +17,7 @@ native/cmake/            The toolchain for cross-compiling it for Windows (MinGW
 packaging/               The installers: Windows (NSIS script and icon), Linux (menu entry),
                          and the release notes
 bin/                     The native core's libraries, and the .gdextension that loads them
+                         (both made by native/build.sh, and git-ignored)
 scenes/main_menu/        Title screen (the main scene)
 scenes/new_world_menu/   New World screen: name, settings and seed
 scenes/load_menu/        List of saved worlds, used by the main and pause menus
@@ -68,15 +69,15 @@ command line tools on macOS):
 native/build.sh
 ```
 
-It builds debug and release libraries for this machine into `bin/`, where
-`bin/simcore.gdextension` points Godot to them (`native/` itself is hidden from Godot by its
-`.gdignore`). `native/build.sh windows-x86_64` cross-compiles them for 64-bit Windows instead,
-with MinGW-w64 (see [Windows](../README.md#windows)), and `native/build.sh linux-portable`
-builds them for Linux in an Ubuntu 22.04 container, so they need no newer C library than
-glibc 2.35 (see [Build the native core](../README.md#build-the-native-core)). The CI builds
-the Linux and Windows libraries itself; the macOS ones are built on a Mac and committed, so
-rebuild them after changing anything in `native/src/`, and restart the editor to load the
-new library.
+It builds debug and release libraries for this machine into `bin/`, and writes the
+`bin/simcore.gdextension` that points Godot to them (`native/` itself is hidden from Godot by
+its `.gdignore`). `native/build.sh windows-x86_64` cross-compiles them for 64-bit Windows
+instead, with MinGW-w64 (see [Windows](../README.md#windows)), and `native/build.sh
+linux-portable` builds them for Linux in an Ubuntu 22.04 container, so they need no newer C
+library than glibc 2.35 (see [Build the native core](../README.md#build-the-native-core)).
+Nothing in `bin/` is committed: each machine builds its own, and the CI builds the Linux,
+Windows and macOS libraries for its runners, so rebuild after changing anything in
+`native/src/`, and restart the editor to load the new library.
 
 `native/build.sh` runs one compile per processor. (Unbounded, as `cmake --build --parallel`
 is without a number, `make` starts all of godot-cpp's thousand or so at once, which stalls a
@@ -93,8 +94,8 @@ HEARTHWARD_NATIVE=off tools/godot.sh --headless res://tests/benchmark.tscn
 
 The core and the GDScript it stands in for must do exactly the same, roll for roll and path
 for path: change both together, and the smoke test will tell you if they differ
-([testing.md](testing.md)). After changing anything in `native/src/` on a Mac, rebuild with
-`native/build.sh` and commit the libraries in `bin/`; CI builds the Linux and Windows ones.
+([testing.md](testing.md)). After changing anything in `native/src/`, rebuild with
+`native/build.sh` to try it; nothing in `bin/` is committed.
 
 ## Upgrading Godot
 
