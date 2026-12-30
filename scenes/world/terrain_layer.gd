@@ -85,7 +85,7 @@ var _styles_texture: ImageTexture
 var _structure_texture: ImageTexture
 ## The walls along each tile's edges, and the roads: a byte a tile each, as WorldData.walls
 ## and WorldData.roads. The roads image also carries the bridges (WorldData.bridges) in its
-## green channel.
+## green channel, and the look each road bears (WorldData.road_looks) in its blue one.
 var _walls: Image
 var _walls_texture: ImageTexture
 var _roads: Image
@@ -166,7 +166,8 @@ func redraw_changed_tiles() -> void:
 		var drawn := BuildingStyles.drawn_as(_world, i)
 		_styles.set_pixel(cell.x, cell.y, Color((drawn.x + 0.5) / 255.0, (drawn.y + 0.5) / 255.0, 0.0))
 		_walls.set_pixel(cell.x, cell.y, Color((_world.walls[i] + 0.5) / 255.0, 0.0, 0.0))
-		_roads.set_pixel(cell.x, cell.y, Color((_world.roads[i] + 0.5) / 255.0, (_world.bridges[i] + 0.5) / 255.0, 0.0))
+		_roads.set_pixel(cell.x, cell.y, Color((_world.roads[i] + 0.5) / 255.0, (_world.bridges[i] + 0.5) / 255.0,
+				(_world.road_looks[i] + 0.5) / 255.0))
 	_world.changed_tiles.clear()
 	_redrawn = true
 
@@ -383,14 +384,15 @@ static func build_walls(world: WorldData) -> Image:
 	return Image.create_from_data(world.size.x, world.size.y, false, Image.FORMAT_R8, world.walls)
 
 
-## The roads texture's image: WorldData.roads in red, and WorldData.bridges (a byte a tile
-## each) in green.
+## The roads texture's image: WorldData.roads in red, WorldData.bridges and
+## WorldData.road_looks (a byte a tile each) in green and blue.
 static func build_roads(world: WorldData) -> Image:
 	var bytes := PackedByteArray()
 	bytes.resize(world.roads.size() * 4)
 	for i in world.roads.size():
 		bytes[i * 4] = world.roads[i]
 		bytes[i * 4 + 1] = world.bridges[i]
+		bytes[i * 4 + 2] = world.road_looks[i]
 		bytes[i * 4 + 3] = 255
 	return Image.create_from_data(world.size.x, world.size.y, false, Image.FORMAT_RGBA8, bytes)
 

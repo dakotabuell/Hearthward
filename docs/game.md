@@ -1111,6 +1111,12 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     the half nearer it each year, and mending a stone road takes stone from its stores: so
     stone is dear to build and mend but fast and long wearing, dirt cheap and soon mended
     but soon worn, and a realm that cannot keep its stone roads up watches them crumble.
+    A road bears the look of its builders (Roads.look_of): their style in the region of the
+    land it runs through, packed earth with ruts, a corduroy of logs, limed earth or ochre
+    earth with reeds, cobbles, dark setts, fitted paving with kerbs and drains, or slabs,
+    the desert marking its tracks with cairns and the mountains keeping dry-stone walls
+    along them. A road keeps its look after its builders are gone, and a road laid again
+    bears the look of whoever laid it.
     Where the way to a vassal or a trading partner crosses deep water, a town that can
     builds a **bridge** ([bridges.gd](../world/bridges.gd)) and lays its road over it:
     timber trestles, which need copper tools and cross up to 3 tiles of water; timber on
@@ -1452,8 +1458,11 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     (on the near side, with none), flying the town's banner. Under siege, the town's men
     stand on them; an army's rams and catapults stand before them. Broken-down walls are
     drawn as rubble.
-  - Roads and streets: rutted tracks of packed earth, or grey cobbles with a kerb; and a
-    banner in the realm's colour by every town's fire.
+  - Roads and streets: in their builders' look, packed earth with ruts, a corduroy of logs,
+    limed earth or ochre earth with reeds, cobbles, dark setts, fitted paving with kerbs and
+    drains, or slabs; desert tracks marked with cairns, and mountain roads with dry-stone
+    walls; bridges with decks and rails in their builders' style; and a banner in the
+    realm's colour by every town's fire.
   - Realms' borders: each realm's land lightly tinted, and outlined, in its colour (B).
   - Farms: gardens (crops in clumps inside a wattle fence), plots (crops in rows, or
     bare and resting), and irrigation ditches.
@@ -1499,4 +1508,6 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     as any burned hut or ruin, and the towns of worlds saved before the artisans have made
     no goods yet. The tongues of worlds saved before names changed have been through no
     sound changes yet, and their houses keep their names as "the house of Tamo" for good.
+    Worlds saved before roads bore their builders' look have roads that bear none, drawn as
+    their kinds alone until they're laid again.
 - Settings: fullscreen, VSync and master volume, saved to `user://settings.cfg`

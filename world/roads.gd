@@ -158,6 +158,16 @@ static func lay(world: WorldData, i: int, kind: int, street: bool) -> void:
 	world.changed_tiles.append(i)
 
 
+## The look a road laid on tile `i` by town `t` bears (WorldData.road_looks, one more than
+## this): its people's style in the region of the land round the tile, as a building's look
+## (BuildingStyles). A road keeps the look it was laid in, after its builders are gone; a
+## road laid again bears the look of whoever laid it.
+static func look_of(world: WorldData, t: int, i: int) -> int:
+	var culture := world.towns.culture[t] if t < world.towns.culture.size() else -1
+	return BuildingStyles.region_at(world, i) * Cultures.STYLES \
+			+ (world.cultures.style(culture) if culture >= 0 else 0)
+
+
 ## Brings the road on tile `i` back to full condition (its town's road builders mending it:
 ## RoadWorks). Its kind is left as it is: a road that has dropped a kind is laid again, not
 ## mended (Roads._plan_roads).

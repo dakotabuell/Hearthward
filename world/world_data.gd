@@ -157,6 +157,10 @@ var roads := PackedByteArray()
 ## The bridge on each tile (see Bridges): its Bridges.Kind where a bridge crosses deep water,
 ## and Bridges.RUIN where only the piers of a stone bridge are left.
 var bridges := PackedByteArray()
+## The look each road bears (Roads.look_of): one more than its builders' style in the region
+## of the land round the tile (a BuildingStyles look), so a road keeps its look after its
+## builders are gone. 0 where none is recorded, and a road is drawn as its kind alone.
+var road_looks := PackedByteArray()
 ## The Ore in each tile, and the loads of it left to dig (see Towns, mining).
 var ore := PackedByteArray()
 var ore_left := PackedByteArray()
@@ -241,6 +245,7 @@ func _init(world_size := Vector2i.ZERO, seed_value := 0) -> void:
 	walls.resize(tiles)
 	roads.resize(tiles)
 	bridges.resize(tiles)
+	road_looks.resize(tiles)
 	ore.resize(tiles)
 	ore_left.resize(tiles)
 

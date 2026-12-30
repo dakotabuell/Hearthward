@@ -5155,8 +5155,11 @@ and caravans, whose mechanics are involved enough for their own, in `caravans.md
   array for the bridges over deep water, built with the road over them at a cost of work,
   timber and stone by kind, the kind chosen by what a town knows and its leaning
   (Leanings.Choice.BRIDGE), worn like roads, broken by fire, flood and armies, and leaving
-  their piers; drawn for now by kind alone, in each people's style with the roads' looks);
-- roads that look like the people who built them;
+  their piers; drawn in each people's style with the roads' looks);
+- roads that look like the people who built them (built: each road bears its builders' look,
+  WorldData.road_looks, recorded as it is laid (Roads.look_of: their style in the region of
+  the land round the tile) and kept after they are gone; drawn by style and region, and the
+  bridges with them);
 - upkeep that wears roads by traffic and weather, stone dear to build and mend but fast and
   long-lasting, with scaling factors by level and terrain to work out carefully; the core
   upkeep is built (Roads.wear: roads wear a condition by kind, and towns mend the roads to

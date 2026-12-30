@@ -85,6 +85,7 @@ static func raise(world: WorldData, t: int, stone: bool, inner := false) -> void
 		for i in ring(world, home, old):
 			if Roads.can_lay(world, i, true):
 				Roads.lay(world, i, Roads.Kind.DIRT, true)  # A street where the old walls stood.
+				world.road_looks[i] = Roads.look_of(world, t, i) + 1
 
 
 ## Pulls down whatever walls (and gates) stand along the outer edges of ring `reach` round

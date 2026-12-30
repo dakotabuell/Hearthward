@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## A road between towns may cross deep water: its work builds a bridge of a kind (Bridges.Kind,
 ## `bridge`) over each tile of it, with the road over it, at the cost of work, timber and stone
-## from its town's stock.
+## from its town's stock. A road laid bears the look of its builders' people in the region of the
+## land (Roads.look_of, WorldData.road_looks), kept after they are gone.
 ##
 ## An upkeep (Roads._plan_upkeep) is a work of the same kind that mends instead: it restores
 ## the condition of the roads already on its tiles, a tile at a time, a stone road's mending
@@ -110,6 +111,7 @@ func work_on(world: WorldData, t: int, at: int, days: float) -> int:
 		if over:
 			Bridges.build(world, at, bridge[k])
 		Roads.lay(world, at, kind[k], street[k] == 1)
+		world.road_looks[at] = Roads.look_of(world, t, at) + 1
 		next[k] += 1
 		work[k] = 0.0
 		_skip_laid(world, k)

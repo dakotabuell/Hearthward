@@ -3,7 +3,9 @@ extends SceneTree
 ## work their upkeep takes (build/issues/trade-routes.md, "Upkeep"). It runs a world for years
 ## and, every so often, counts the roads by kind and condition, the roads that have dropped a
 ## kind or gone to nothing since the last count, the road builders at work, and the stone the
-## towns hold; and the bridges over deep water, by kind, and the piers left where one was lost. For the stone-against-dirt trade-off: run it on a Medium world for 300 years.
+## towns hold; and the bridges over deep water, by kind, and the piers left where one was lost;
+## and the distinct looks the roads bear (their builders' styles in the regions they run
+## through). For the stone-against-dirt trade-off: run it on a Medium world for 300 years.
 ##
 ##   tools/godot.sh --headless --script tools/measure_roads.gd -- [options]
 ##
@@ -73,6 +75,7 @@ func _count(world: WorldData, prev: PackedByteArray, road_work_turns: int) -> vo
 	var to_dirt := 0  # Stone roads worn down to dirt since the last count.
 	var to_nothing := 0  # Roads gone to nothing since the last count.
 	var laid := 0  # Roads laid since the last count.
+	var looks := {}  # The distinct looks the roads bear (WorldData.road_looks).
 	for i in roads.size():
 		var road: int = roads[i]
 		var kind: int = road & Roads.KIND
@@ -86,6 +89,8 @@ func _count(world: WorldData, prev: PackedByteArray, road_work_turns: int) -> vo
 				fresh += 1
 			else:
 				worn += 1
+			if world.road_looks[i] != 0:
+				looks[world.road_looks[i]] = true
 		if before == Roads.Kind.STONE and (kind == Roads.Kind.DIRT or kind == Roads.Kind.NONE):
 			to_dirt += 1
 		elif before == Roads.Kind.DIRT and kind == Roads.Kind.NONE:
@@ -103,8 +108,9 @@ func _count(world: WorldData, prev: PackedByteArray, road_work_turns: int) -> vo
 	for t in towns.culture.size():
 		if towns.culture[t] >= 0:
 			stone_held += towns.stone[t]
-	print("  %s: %d wooden, %d timber-on-piers and %d stone bridges, %d left as piers; %d dirt, %d stone roads (%d worn, %d in repair); since last: %d laid, %d worn to dirt, %d lost; %d turns of road work; %d stone in store"
-			% [world.date_text(), bridges[0], bridges[1], bridges[2], piers, dirt, stone, worn, fresh, laid, to_dirt, to_nothing, road_work_turns, roundi(stone_held)])
+	print("  %s: %d wooden, %d timber-on-piers and %d stone bridges, %d left as piers; %d dirt, %d stone roads (%d worn, %d in repair, %d distinct looks); since last: %d laid, %d worn to dirt, %d lost; %d turns of road work; %d stone in store"
+			% [world.date_text(), bridges[0], bridges[1], bridges[2], piers, dirt, stone, worn, fresh, looks.size(),
+			laid, to_dirt, to_nothing, road_work_turns, roundi(stone_held)])
 
 
 ## The options, from arguments like ["--years", "100"].

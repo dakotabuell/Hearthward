@@ -4138,8 +4138,9 @@ func _check_bridges() -> void:
 	_lay_roads(plot, 0)
 	var built := Bridges.kind(plot, water[0]) == Bridges.Kind.WOOD and Bridges.kind(plot, water[1]) == Bridges.Kind.WOOD \
 			and plot.roads[water[0]] & Roads.KIND == Roads.Kind.DIRT and plot.towns.wood[0] < 10.0 \
-			and planned_bridge == Bridges.Kind.WOOD
-	_check(unbuilt and built, "a town's road builders build a wooden bridge where their road meets deep water, from its timber, and lay none without it")
+			and plot.road_looks[water[0]] != 0 and planned_bridge == Bridges.Kind.WOOD
+	_check(unbuilt and built,
+			"a town's road builders build a wooden bridge where their road meets deep water, from its timber, and lay none without it, the road over it bearing its builders' look")
 
 	# People cross a bridge at the road's speed, on foot as by boat, and the native core finds
 	# the same way over it.
@@ -4224,6 +4225,9 @@ func _check_roads() -> void:
 	var huts_before := towns._huts[v]
 	Roads._plan_streets(world, v)
 	var planned := works.is_building(v, true)
+	var expected := {}  # The look each tile bears as it is now, before any road is laid.
+	for i in Towns._tiles_within(world, home, towns.radius[v]):
+		expected[i] = Roads.look_of(world, v, i)
 	_lay_roads(world, v)
 	var streets := _roads_within(world, home, towns.radius[v], Roads.Kind.DIRT)
 	var huts_on_streets := 0
@@ -4238,6 +4242,25 @@ func _check_roads() -> void:
 			and not works.is_building(v, true),
 			"a village that knows roads lays out its street from its fire along its lane, pulling down huts in its way (%d tiles of street)" % [
 			streets.size()])
+	# Each road it lays bears its builders' look: their style in the region of the land round
+	# the tile as it was when the road was laid, kept as it is when their people change or are
+	# gone (Roads.look_of, WorldData.road_looks).
+	var looked := not streets.is_empty()
+	for i in streets:
+		looked = looked and world.road_looks[i] == expected[i] + 1
+	var culture_before := towns.culture[v]
+	var other := -1
+	if culture_before >= 0:
+		for p in world.cultures.count():
+			if p != culture_before and world.cultures.style(p) != world.cultures.style(culture_before):
+				other = p
+				break
+	if other >= 0:
+		towns.culture[v] = other
+		for i in streets:
+			looked = looked and world.road_looks[i] == expected[i] + 1
+	towns.culture[v] = culture_before
+	_check(looked, "the roads a town lays bear its builders' look, kept as it is when their people change or are gone")
 	_check(towns.find_work(world, v, people.members(v)[0], day).x != Towns.Job.ROAD
 			and towns._building_spot(world, v, WorldData.Structure.HUT) not in streets,
 			"once its streets are laid, nothing is built on them")
@@ -4391,14 +4414,15 @@ func _check_roads() -> void:
 	_check(v_half.size() > 2 and not upkeep_planned.is_empty() and covers,
 			"a town plans the mending of the worn roads to its vassal (%d tiles)" % upkeep_planned.size())
 
-	# Roads, towns' rings and roads being built load back exactly.
+	# Roads, the looks they bear, towns' rings and roads being built load back exactly.
 	world.name = "Roads"
 	var saved := WorldSaves.save(world) == OK
 	var back := WorldSaves.load_world(world.save_id) if saved else null
-	_check(back != null and back.roads == world.roads and back.towns.radius == towns.radius
+	_check(back != null and back.roads == world.roads and back.road_looks == world.road_looks
+			and back.towns.radius == towns.radius
 			and back.road_works.town == works.town and back.road_works.tiles == works.tiles
 			and back.road_works.next == works.next and back.road_works.maint == works.maint and works.count() > 0,
-			"roads, towns' rings and roads being built load back exactly")
+			"roads, the looks they bear, towns' rings and roads being built load back exactly")
 
 	# So do bridges, and the kind of bridge a road being built makes.
 	var deep := world.terrain.find(WorldData.Terrain.DEEP_WATER)

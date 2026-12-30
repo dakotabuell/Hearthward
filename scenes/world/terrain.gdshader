@@ -89,7 +89,10 @@ const vec3 RUBBLE = vec3(0.48, 0.45, 0.41);
 // stone), ROAD_GATE where it's a gate in a town's walls, and ROAD_BROKEN once that's broken.
 // Its green channel holds the bridge over deep water (WorldData.bridges): its kind in the low
 // bits (BRIDGE_KIND, as Bridges.Kind), or BRIDGE_RUIN where only the piers of a stone bridge
-// are left.
+// are left. Its blue channel holds the look the road bears (WorldData.road_looks): one more
+// than its builders' style in the region of the land round the tile (a BuildingStyles look:
+// region times STYLES plus style), or 0 where none is recorded and the road is drawn as its
+// kind alone.
 uniform sampler2D roads : filter_nearest;
 const int BRIDGE_KIND = 3;
 const int BRIDGE_RUIN = 4;
@@ -102,6 +105,16 @@ const vec3 ROAD_STONE = vec3(0.66, 0.64, 0.60);
 const vec3 ROAD_MORTAR = vec3(0.47, 0.45, 0.42);
 const vec3 BRIDGE_TIMBER = vec3(0.52, 0.38, 0.23);
 const vec3 BRIDGE_RAIL = vec3(0.33, 0.23, 0.13);
+// The looks roads bear: a desert track over sand, alpine rock, tarred logs and setts, lime
+// wash and kerbs, ochre earth, reeds, fitted paving and its drain.
+const vec3 ROAD_SAND = vec3(0.76, 0.68, 0.50);
+const vec3 ROAD_ROCK = vec3(0.56, 0.55, 0.53);
+const vec3 ROAD_TAR = vec3(0.25, 0.21, 0.17);
+const vec3 ROAD_LIME = vec3(0.80, 0.78, 0.70);
+const vec3 ROAD_OCHRE = vec3(0.72, 0.56, 0.31);
+const vec3 ROAD_REED = vec3(0.78, 0.70, 0.45);
+const vec3 ROAD_PAVING = vec3(0.78, 0.76, 0.71);
+const vec3 ROAD_DRAIN = vec3(0.40, 0.40, 0.38);
 const vec3 BANNER_POLE = vec3(0.30, 0.22, 0.14);
 // Each tile's realm (TerrainLayer.show_borders), a byte a tile: an index into the palette
 // realm_colours, 0 for no one's land. Every town flies its realm's banner.
@@ -957,6 +970,10 @@ int bridge_at(ivec2 tile) {
 	return int(round(texelFetch(roads, tile, 0).g * 255.0));
 }
 
+int look_at(ivec2 tile) {
+	return int(round(texelFetch(roads, tile, 0).b * 255.0));
+}
+
 // How far point `p` is from the segment from `a` to `b`.
 float to_segment(vec2 p, vec2 a, vec2 b) {
 	vec2 ab = b - a;
@@ -982,37 +999,104 @@ float road_distance(ivec2 cell, vec2 local, ivec2 tiles) {
 
 // A road (its `code` from the roads texture) on tile `cell`, at `local` in the tile's 16 × 16
 // box, over `under`: a band from the tile's middle towards each neighbour with a road (or a
-// town's fire), dirt as packed earth with two ruts, stone as cobbles with a kerb. Over deep
-// water it's a bridge (`bridge`, from the roads texture's green channel): a timber deck with a
-// rail, on stone kerbs where it rests on piers, or a stone bridge's deck.
-vec3 draw_road(int code, int bridge, ivec2 cell, vec2 local, vec3 under, ivec2 tiles, vec2 pixel) {
+// town's fire), in the look it bears (`look`, the roads texture's blue channel): its builders'
+// style in the region of the land round the tile, each style laying its own kind of road
+// (packed earth with ruts, log corduroy, limed earth, ochre earth with reeds; cobbles, dark
+// setts with tar, fitted paving with kerbs and drains, slabs), the desert marking its tracks
+// with cairns and the mountains keeping dry-stone walls along them; and where none is
+// recorded, as its kind alone. Over deep water it's a bridge (`bridge`, from the roads
+// texture's green channel): a deck with a rail in its builders' style, on stone kerbs where it
+// rests on piers, or a stone bridge's deck.
+vec3 draw_road(int code, int bridge, int look, ivec2 cell, vec2 local, vec3 under, ivec2 tiles, vec2 pixel) {
 	int kind = code & ROAD_KIND;
 	int over = bridge & BRIDGE_KIND;
+	int style = look > 0 ? (look - 1) % STYLES : 0;
+	int region = look > 0 ? (look - 1) / STYLES : 0;
 	float half_width = kind == 2 || over != 0 ? 3.0 : 2.5;
 	float nearest = road_distance(cell, local, tiles);
 	if (nearest > half_width) {
 		return under;
 	}
 	if (over == 1 || over == 2) {
-		// Planks across the way, laid end to end.
+		// Planks across the way, laid end to end, and a rail in the builders' style.
 		vec3 timber = BRIDGE_TIMBER * (0.9 + hash(floor((pixel.x + pixel.y) / 2.0) + vec2(cell)) * 0.2);
+		vec3 rail = BRIDGE_RAIL;
+		if (style == 1) {
+			timber = mix(timber, ROAD_TAR, 0.5);  // Tarred logs.
+			rail = ROAD_TAR;
+		} else if (style == 2) {
+			rail = ROAD_LIME;  // Whitewashed rails.
+		} else if (style == 3) {
+			timber = mix(timber, ROAD_OCHRE, 0.4);
+			rail = ROAD_REED;  // Rails covered in reeds.
+		}
 		if (nearest > half_width - (over == 2 ? 0.8 : 0.5)) {
-			return over == 2 ? ROAD_MORTAR : BRIDGE_RAIL;
+			return over == 2 ? ROAD_MORTAR : rail;
 		}
 		float plank = fract((pixel.x - pixel.y) / 3.0);
-		return plank < 0.25 ? mix(timber, BRIDGE_RAIL, 0.35) : timber;
+		return plank < 0.25 ? mix(timber, rail, 0.35) : timber;
 	}
 	if (over == 3) {
 		kind = 2;
 	}
 	if (kind == 1) {
 		vec3 earth = mix(under, ROAD_DIRT, 0.8);
+		if (region == 1) {
+			earth = mix(earth, ROAD_SAND, 0.6);  // A track over the sand.
+		} else if (region == 2) {
+			earth = mix(earth, ROAD_ROCK, 0.5);
+		}
+		if (style == 1) {
+			// Log corduroy over wet ground: logs laid across the way, tarred.
+			return fract((pixel.x - pixel.y) / 2.5) < 0.6 ? mix(earth, ROAD_TAR, 0.55) : earth;
+		}
+		if (style == 2) {
+			earth = mix(earth, ROAD_LIME, 0.35);  // Beaten earth, limed.
+		} else if (style == 3) {
+			earth = mix(earth, ROAD_OCHRE, 0.4);
+		}
+		bool kerb = nearest > half_width - 0.6;
+		if (kerb && region == 2) {
+			return mix(WALL_DARK, WALL_FACE, hash(floor(pixel) + vec2(cell)));  // Retaining walls.
+		}
+		if (kerb && region == 1 && fract((pixel.x + pixel.y) / 4.0) < 0.3) {
+			return mix(ROAD_RUT, WALL_DARK, 0.5);  // Cairns marking the track.
+		}
+		if (kerb && style == 2) {
+			return ROAD_LIME;  // Lime kerbs.
+		}
+		if (kerb && style == 3) {
+			return ROAD_REED;  // Reeds along the edges.
+		}
 		return abs(nearest - half_width * 0.45) < 0.5 ? mix(earth, ROAD_RUT, 0.7) : earth;
 	}
-	vec3 cobble = ROAD_STONE * (0.94 + hash(floor(pixel / 3.0)) * 0.12);
-	if (fract(pixel.x / 3.0) < 0.34 || fract((pixel.y + 1.5 * floor(pixel.x / 3.0)) / 3.0) < 0.34
+	vec3 stone = ROAD_STONE;
+	vec3 joint = ROAD_MORTAR;
+	float cell_size = 3.0;
+	if (style == 1) {
+		stone = mix(ROAD_STONE, ROAD_TAR, 0.45);  // Dark setts.
+		joint = ROAD_TAR;
+		cell_size = 2.0;
+	} else if (style == 2) {
+		stone = ROAD_PAVING;  // Fitted paving.
+		cell_size = 4.0;
+	} else if (style == 3) {
+		stone = mix(ROAD_STONE, ROAD_OCHRE, 0.3);  // Slabs.
+		cell_size = 5.0;
+	}
+	if (region == 1) {
+		stone = mix(stone, ROAD_SAND, 0.4);
+	} else if (region == 2) {
+		stone = mix(stone, ROAD_ROCK, 0.4);
+	}
+	vec3 cobble = stone * (0.94 + hash(floor(pixel / cell_size)) * 0.12);
+	float stagger = style == 2 ? 0.0 : 1.5 * floor(pixel.x / cell_size);
+	if (fract(pixel.x / cell_size) * cell_size < 1.0 || fract((pixel.y + stagger) / cell_size) * cell_size < 1.0
 			|| nearest > half_width - 0.8) {
-		cobble = ROAD_MORTAR;  // Between the stones, and the kerb.
+		cobble = joint;  // Between the stones, and the kerb.
+	}
+	if (style == 2 && region != 1 && nearest > half_width - 0.8) {
+		cobble = fract((pixel.x + pixel.y) / 2.0) < 0.5 ? ROAD_DRAIN : ROAD_LIME;  // Kerb and drain.
 	}
 	return cobble;
 }
@@ -1123,7 +1207,7 @@ void fragment() {
 			int cell_road = road_at(cell);
 			int cell_bridge = bridge_at(cell);
 			if ((cell_road & ROAD_KIND) != 0) {
-				near = draw_road(cell_road, cell_bridge, cell, p, near, tiles, pixel);
+				near = draw_road(cell_road, cell_bridge, look_at(cell), cell, p, near, tiles, pixel);
 			} else if ((cell_bridge & BRIDGE_RUIN) != 0) {
 				near = draw_piers(cell, p, near);
 			}

@@ -80,12 +80,14 @@ const EXTENSION := "save"
 ## it, and mended by its town's road builders. The roads of older worlds are in full repair as
 ## they load. Version 32 added the bridge on each tile of deep water (Bridges), and the kind
 ## of bridge each road being built makes over it: older worlds have none, and their roads'
-## works build none.
+## works build none. Version 33 added the look each road bears (Roads.look_of): its builders'
+## style in the region of the land, kept after they are gone. The roads of older worlds bear
+## no look yet, and are drawn as their kinds alone, until they're laid again.
 ##
 ## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
 ## per trade, so a save from before some were added holds fewer: they're spread out to the
 ## current count as it loads (see _per_town).
-const FORMAT_VERSION := 32
+const FORMAT_VERSION := 33
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -306,6 +308,7 @@ static func save(world: WorldData) -> Error:
 		"walls": world.walls,
 		"roads": world.roads,
 		"bridges": world.bridges,
+		"road_looks": world.road_looks,
 	})
 	var animals := {"abundance": world.wildlife.abundance}
 	for layer: String in ANIMAL_LAYERS.keys() + HERD_LAYERS.keys() + HERD_LAYERS_11.keys():
@@ -390,6 +393,8 @@ static func load_world(id: String) -> WorldData:
 		layers["roads"] = TYPE_PACKED_BYTE_ARRAY
 	if version >= 32:
 		layers["bridges"] = TYPE_PACKED_BYTE_ARRAY
+	if version >= 33:
+		layers["road_looks"] = TYPE_PACKED_BYTE_ARRAY
 	for layer: String in layers:
 		if not _is_array(tiles.get(layer), layers[layer], count):
 			return null
@@ -419,6 +424,10 @@ static func load_world(id: String) -> WorldData:
 		world.bridges = tiles.bridges
 	elif world.bridges.size() != tiles.terrain.size():
 		world.bridges.resize(tiles.terrain.size())  # Worlds from before bridges have none.
+	if version >= 33:
+		world.road_looks = tiles.road_looks
+	elif world.road_looks.size() != tiles.terrain.size():
+		world.road_looks.resize(tiles.terrain.size())  # Worlds from before road looks have none.
 	if version >= 16:
 		world.roads = tiles.roads
 		if version < 31:
