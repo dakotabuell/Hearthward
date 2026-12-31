@@ -768,6 +768,7 @@ func _take(world: WorldData, k: int, how: String, day: int) -> void:
 		people.carried[i] = plunder / soldiers.size()
 	var loot := Towns.treasure_text(towns.take_treasure(o, t, Diplomacy.PLUNDER))  # Its gold and silver, for the realm.
 	towns.damage_camp(world, o, day)
+	Bridges.broken_by_army(world, o, day)  # Its army breaks the bridges near the town, to slow its enemy.
 	# Among its people, soldiers may catch their sickness and carry it home, or bring theirs.
 	Diseases.mingle(world, o, soldiers, "the army of " + towns.town_name[t], day)
 	var capital := Realms.capital(towns, o)

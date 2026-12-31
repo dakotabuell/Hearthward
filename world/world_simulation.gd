@@ -235,7 +235,7 @@ static func _start_day(world: WorldData) -> void:
 
 
 ## The yearly turns of the tiles from `from` to `to` of the way through today's share: trees
-## grow, meadows spread, ruins crumble and roads far from any town decay (Roads).
+## grow, meadows spread, ruins crumble and roads far from any town wear (Roads).
 @warning_ignore("integer_division")
 static func _yearly_turns(world: WorldData, from: float, to: float) -> void:
 	if to <= from:
@@ -264,7 +264,7 @@ static func _yearly_turns(world: WorldData, from: float, to: float) -> void:
 			world.structure[i] = WorldData.Structure.NONE
 			world.remains.erase(i)
 			changed = true
-		if world.roads[i] & Roads.KIND and Roads.decay(world, i, _chance(world, i, year, _Roll.ROAD)):
+		if world.roads[i] & Roads.KIND and Roads.wear(world, i, _chance(world, i, year, _Roll.ROAD)):
 			changed = true
 		if changed:
 			world.changed_tiles.append(i)

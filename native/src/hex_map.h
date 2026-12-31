@@ -4,7 +4,9 @@
 // neighbours a tile in HexGrid.Direction order (east, south-east, south-west, west,
 // north-west, north-east), -1 off the map; a WorldData.Terrain byte a tile; and, where
 // buildings matter, a WorldData.Structure byte a tile, with which of them are solid
-// (WorldData.SOLID, by Structure): ones that can be gone into, but not through.
+// (WorldData.SOLID, by Structure): ones that can be gone into, but not through. Over deep water, a
+// bridge (WorldData.bridges, a byte a tile, of which the low bits are Bridges.KIND) lets those who
+// wade shallow water step on (can_enter).
 
 #include <cstdint>
 #include <cstdlib>
@@ -16,13 +18,20 @@ struct HexMap {
 	const int32_t *neighbours = nullptr;
 	const uint8_t *structure = nullptr;
 	const uint8_t *solid = nullptr;
+	const uint8_t *bridges = nullptr;  // WorldData.bridges, where they matter.
+	int32_t bridge_kind = 3;
+	int32_t wading = 4;  // The bit, in `access`, of shallow water (WorldData.Terrain.SHALLOW_WATER).
 	int32_t width = 1;
 	int32_t tiles = 0;
 
 	bool has(int32_t i) const { return i >= 0 && i < tiles; }
 
-	// Whether someone who can go on `access` (bits of WorldData.Terrain) can step on tile `i`.
-	bool can_enter(int32_t i, int32_t access) const { return ((access >> terrain[i]) & 1) == 1; }
+	// Whether someone who can go on `access` (bits of WorldData.Terrain) can step on tile `i`:
+	// on its terrain, or over a bridge, which only those who can wade shallow water cross.
+	bool can_enter(int32_t i, int32_t access) const {
+		return ((access >> terrain[i]) & 1) == 1
+				|| (bridges != nullptr && (bridges[i] & bridge_kind) != 0 && ((access >> wading) & 1) == 1);
+	}
 
 	// Whether someone who can go on `access`, making for `goal`, can step on tile `i` on the
 	// way: they can step on it, and no solid building stands there, unless it's where they're

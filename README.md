@@ -79,11 +79,11 @@ native/build.sh
 ```
 
 This builds the native core (a GDExtension, in [native/](native/)) for this machine, debug
-and release, into `bin/`. It needs building on Linux. On a Mac it's already built and
-committed (for Apple Silicon), so rebuild it only after changing `native/src/`, then
-restart the editor. Without it the game runs the same on GDScript alone, more slowly, and
-Godot logs an error that the library is missing. How the core works, and its rules:
-[docs/development.md](docs/development.md#the-native-core).
+and release, into `bin/`, and writes the `bin/simcore.gdextension` that tells Godot it's
+there. Nothing in `bin/` is committed, so build it after cloning, and again after changing
+`native/src/`, then restart the editor. Without it the game runs the same on GDScript alone,
+more slowly, and Godot logs an error that the library is missing. How the core works, and its
+rules: [docs/development.md](docs/development.md#the-native-core).
 
 A library built on Linux needs a C library as new as that system's, so one built on a new
 system won't load on an older one. For builds to give to others, build it in an Ubuntu 22.04
@@ -115,7 +115,7 @@ and publishes them for each version tag ([docs/ci.md](docs/ci.md)).
 | Platform | Commands | Makes, in `build/dist/` |
 | --- | --- | --- |
 | Windows | `native/build.sh windows-x86_64`, `tools/export.sh windows-x86_64`, `tools/package.sh windows-x86_64` | `Hearthward-<version>-windows-x86_64.zip`: `Hearthward.exe`, `Hearthward.console.exe` (the same game, its output shown in a terminal) and the native core; and `Hearthward-<version>-windows-x86_64-setup.exe`, the installer |
-| macOS | `tools/export.sh macos`, `tools/package.sh macos` | `Hearthward-<version>-macos.zip`, a universal app (also unpacked to `build/macos/Hearthward.app`); and `Hearthward-<version>-macos.dmg`, a disk image to drag it to Applications from |
+| macOS | `native/build.sh`, `tools/export.sh macos`, `tools/package.sh macos` | `Hearthward-<version>-macos.zip`, a universal app (also unpacked to `build/macos/Hearthward.app`); and `Hearthward-<version>-macos.dmg`, a disk image to drag it to Applications from |
 | Linux | `native/build.sh linux-portable`, `tools/export.sh linux-x86_64` (or `linux-arm64`), `tools/package.sh linux-x86_64` (or `linux-arm64`) | `Hearthward-<version>-linux-<arch>.tar.gz`: the executable, with the game data embedded, and the native core beside it; and `hearthward_<version>_<amd64 or arm64>.deb`, a Debian and Ubuntu package |
 
 Exports work on macOS and Linux alike, for any platform; of the installers, the disk image
@@ -237,7 +237,8 @@ gdb --args .godot-editor/4.7.2-stable/godot --path .                         # L
 ```
 
 That replaces the debug library in `bin/`, which the editor and the games it runs load. Run
-`native/build.sh` again before you commit, since the macOS libraries are committed.
+`native/build.sh` again afterwards to put the normal build back; nothing in `bin/` is
+committed.
 
 On macOS, the official Godot editor is notarized with the hardened runtime, which turns
 debuggers away ("Not allowed to attach to process"). Give your copy an ad-hoc signature

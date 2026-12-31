@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the simulation's native core (a GDExtension), debug and release, into bin/, where the
-# game loads it from. Needs CMake and a C++17 compiler.
+# game loads it from, and writes the bin/simcore.gdextension that tells Godot it's there.
+# Needs CMake and a C++17 compiler.
 #
 #   native/build.sh                   for this machine
 #   native/build.sh linux-portable    for Linux, in an Ubuntu 22.04 container (needs Docker), so
@@ -43,3 +44,25 @@ for target in template_debug template_release; do
   cmake -S "$here" -B "$build/$target" -DGODOTCPP_TARGET="$target" -DCMAKE_BUILD_TYPE=Release ${cross[@]+"${cross[@]}"}
   cmake --build "$build/$target" --parallel "$jobs"
 done
+
+# The file that tells Godot the core is here and where each platform's library is; Godot loads
+# the one for this machine's. Written with the build, not committed.
+mkdir -p "$here/../bin"
+cat > "$here/../bin/simcore.gdextension" <<'EOF'
+[configuration]
+
+entry_symbol = "simcore_library_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+macos.debug.arm64 = "res://bin/libsimcore.macos.template_debug.arm64.dylib"
+macos.release.arm64 = "res://bin/libsimcore.macos.template_release.arm64.dylib"
+linux.debug.x86_64 = "res://bin/libsimcore.linux.template_debug.x86_64.so"
+linux.release.x86_64 = "res://bin/libsimcore.linux.template_release.x86_64.so"
+linux.debug.arm64 = "res://bin/libsimcore.linux.template_debug.arm64.so"
+linux.release.arm64 = "res://bin/libsimcore.linux.template_release.arm64.so"
+windows.debug.x86_64 = "res://bin/libsimcore.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://bin/libsimcore.windows.template_release.x86_64.dll"
+EOF

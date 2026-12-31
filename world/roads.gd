@@ -19,20 +19,33 @@ extends RefCounted
 ## (TownPlans, which grows their rings). Where a street runs out through the walls stands a
 ## gate.
 ## Once a year a capital that knows roads has a road built to each of its vassals, and a town
-## to each it has traded with, within ROAD_RANGE: each town builds half, from its end.
+## to each it has traded with, within ROAD_RANGE: each town builds half, from its end. Where
+## the way crosses deep water no ford serves, a town that can builds a bridge there with its
+## half (Bridges.Kind, by what it knows and its leaning: Bridges.choose).
 ##
 ## Roads go to ruin (Phase 9): in each tile's yearly turn (WorldSimulation), a road more than
-## KEPT_RANGE from any town's edge decays with DECAY, a stone road to dirt and a dirt road to
-## nothing. Roads still between towns that deal with each other are built again (above).
+## KEPT_RANGE from any town's edge wears a point of its condition (WEAR), and a road worn out
+## drops a kind, a stone road to dirt and a dirt road to no road at all. A road below
+## WEAR_LEVEL condition walks, and is gone round in a route, as one kind worse than it is.
+## Roads between towns that deal with each other are built again (above), and mended: each
+## town's road builders restore the condition of the roads on its half of them (_plan_upkeep),
+## a stone road's mending taking stone from its town's stock.
 
 ## The kinds of road, the bits of the roads byte that hold one, and the gate's bits.
 enum Kind { NONE, DIRT, STONE }
 const KIND := 3
 const GATE := 4
 const BROKEN := 8
+## The condition of a road, the bits of the roads byte that hold it: worn out at 0, fresh at
+## CONDITION_MAX. A road laid or mended comes up at CONDITION_MAX.
+const CONDITION := 240
+const CONDITION_SHIFT := 4
+const CONDITION_MAX := 15
 const KIND_NAMES: Array[String] = ["", "a dirt road", "a stone road"]
 ## Tiles walked in a turn on each Kind (Humans.WALK off the roads).
 const STEPS: Array[int] = [Humans.WALK, 3, 4]
+## The condition below which a road walks, and is gone round in a route, as one Kind worse.
+const WEAR_LEVEL := 8
 ## Days of work to lay a tile of each Kind.
 const WORK_DAYS: Array[float] = [0.0, 1.0, 3.0]
 ## The most rings a town builds in (TownPlans.grow).
@@ -41,10 +54,15 @@ const MOST_RADIUS := 4
 const ROAD_BUILDERS := 0.12
 ## How far a capital builds roads to its vassals, and towns to their trading partners.
 const ROAD_RANGE := 40
-## Roads more than this far from any town's edge decay, with these chances a year by Kind:
-## a stone road in about 30 years, a dirt road in about 15.
+## Roads more than this far from any town's edge wear, with these chances a year by Kind of
+## losing a point of condition: a dirt road a point a year (gone in about 15), a stone road
+## half a point (a kind in about 30).
 const KEPT_RANGE := 12
-const DECAY: Array[float] = [0.0, 1.0 / 15.0, 1.0 / 30.0]
+const WEAR: Array[float] = [0.0, 1.0, 0.5]
+## The days of a road builder's work to restore a point of a road's condition, by its Kind,
+## and the stone a stone road's mending takes per point (RoadWorks).
+const MAINT_WORK: Array[float] = [0.0, 0.05, 0.15]
+const MAINT_STONE: Array[float] = [0.0, 0.0, 0.15]
 ## What the way a road (or a traveller) takes counts each tile as, by what's there: lower is
 ## better. A step on a stone road is the cheapest; ground with something built on it is
 ## gone round where it can be.
@@ -70,12 +88,21 @@ const DEMOLISHED: Array[int] = [WorldData.Structure.TENT, WorldData.Structure.HU
 
 
 ## A road's yearly turn (WorldSimulation), with `roll` (0 to 1): if it isn't kept up, it may
-## decay (DECAY), stone to dirt and dirt to nothing. Returns whether it did.
-static func decay(world: WorldData, i: int, roll: float) -> bool:
-	var road := world.roads[i]
-	if road & GATE or roll >= DECAY[road & KIND] or kept(world, i):
+## wear a point of its condition (WEAR); a road worn out drops a kind, stone to dirt and dirt
+## to nothing, and comes up fresh as the kind it drops to. Returns whether it did.
+static func wear(world: WorldData, i: int, roll: float) -> bool:
+	if world.terrain[i] == WorldData.Terrain.DEEP_WATER:
+		return Bridges.wear(world, i, roll)  # A bridge wears by its own kind.
+	var road: int = world.roads[i]
+	var kind: int = road & KIND
+	if road & GATE or roll >= WEAR[kind] or kept(world, i):
 		return false
-	world.roads[i] = road - 1
+	if road >> CONDITION_SHIFT > 0:
+		world.roads[i] = road - (1 << CONDITION_SHIFT)
+	elif kind > Kind.DIRT:
+		world.roads[i] = (road & ~(KIND | CONDITION)) | (kind - 1) | (CONDITION_MAX << CONDITION_SHIFT)
+	else:
+		world.roads[i] = road & ~(KIND | CONDITION)
 	return true
 
 
@@ -88,9 +115,14 @@ static func kept(world: WorldData, i: int) -> bool:
 	return false
 
 
-## Tiles someone walks in a turn from tile `i`: more along a road.
+## Tiles someone walks in a turn from tile `i`: more along a road, and a road worn below
+## WEAR_LEVEL walks as one kind worse than it is.
 static func walk(world: WorldData, i: int) -> int:
-	return STEPS[world.roads[i] & KIND]
+	var road: int = world.roads[i]
+	var kind: int = road & KIND
+	if kind > 0 and road >> CONDITION_SHIFT < WEAR_LEVEL:
+		kind -= 1
+	return STEPS[kind]
 
 
 ## Whether a road (a street, if `street`) can be laid on tile `i`: land or a ford, with
@@ -105,8 +137,9 @@ static func can_lay(world: WorldData, i: int, street: bool) -> bool:
 	return built == WorldData.Structure.NONE or (street and built in DEMOLISHED)
 
 
-## Lays a road of `kind` on tile `i` (keeping its gate, if any), pulling down what a street
-## pulls down there, and clearing its plants. A road through a town's walls gets a gate.
+## Lays a road of `kind` on tile `i` in full repair (keeping its gate, if any), pulling down
+## what a street pulls down there, and clearing its plants. A road through a town's walls gets
+## a gate.
 static func lay(world: WorldData, i: int, kind: int, street: bool) -> void:
 	if street and world.structure[i] in DEMOLISHED:
 		world.structure[i] = WorldData.Structure.NONE
@@ -121,14 +154,32 @@ static func lay(world: WorldData, i: int, kind: int, street: bool) -> void:
 	var gate := world.roads[i] & (GATE | BROKEN)
 	if world.walls[i] & Walls.EDGES:
 		gate |= GATE
-	world.roads[i] = maxi(world.roads[i] & KIND, kind) | gate
+	world.roads[i] = maxi(world.roads[i] & KIND, kind) | gate | (CONDITION_MAX << CONDITION_SHIFT)
+	world.changed_tiles.append(i)
+
+
+## The look a road laid on tile `i` by town `t` bears (WorldData.road_looks, one more than
+## this): its people's style in the region of the land round the tile, as a building's look
+## (BuildingStyles). A road keeps the look it was laid in, after its builders are gone; a
+## road laid again bears the look of whoever laid it.
+static func look_of(world: WorldData, t: int, i: int) -> int:
+	var culture := world.towns.culture[t] if t < world.towns.culture.size() else -1
+	return BuildingStyles.region_at(world, i) * Cultures.STYLES \
+			+ (world.cultures.style(culture) if culture >= 0 else 0)
+
+
+## Brings the road on tile `i` back to full condition (its town's road builders mending it:
+## RoadWorks). Its kind is left as it is: a road that has dropped a kind is laid again, not
+## mended (Roads._plan_roads).
+static func repair(world: WorldData, i: int) -> void:
+	world.roads[i] = (world.roads[i] & KIND) | (CONDITION_MAX << CONDITION_SHIFT)
 	world.changed_tiles.append(i)
 
 
 # --- Each month ----------------------------------------------------------------------------------
 
 ## A village's month (Towns calls it): it plans its streets, and once a year (a month of its
-## own) the roads to its vassals and trading partners.
+## own) the roads to its vassals and trading partners, and the mending of them.
 static func monthly(world: WorldData, t: int, _day: int) -> void:
 	var towns := world.towns
 	if towns.settled[t] != 2 or not towns.knows(t, Knowledge.Tech.ROADS):
@@ -136,6 +187,7 @@ static func monthly(world: WorldData, t: int, _day: int) -> void:
 	_plan_streets(world, t)
 	if (world.month() + t) % WorldData.MONTHS_PER_YEAR == 0:
 		_plan_roads(world, t)
+		_plan_upkeep(world, t)
 
 
 ## Plans a village's streets (see the class description), as a street work for its road
@@ -267,24 +319,78 @@ static func _plan_roads(world: WorldData, t: int) -> void:
 			continue  # The other town plans the road between towns that both build them.
 		if towns.overlord[o] != t and towns.overlord[t] != o and not relations.has(t, o, Relations.Reason.TRADED):
 			continue
-		if PathFinder.distance(world, towns.home[t], towns.home[o]) > ROAD_RANGE or Towns.across_water(world, t, o):
+		var span := Bridges.span(towns, t)
+		if PathFinder.distance(world, towns.home[t], towns.home[o]) > ROAD_RANGE \
+				or (Towns.across_water(world, t, o) and span == 0):
 			continue
 		var from := _edge_toward(world, t, towns.home[o])
 		var to := _edge_toward(world, o, towns.home[t])
 		if from < 0 or to < 0:
 			continue
-		var way := route(world, from, to)
+		var way := route(world, from, to, ROUTE_BUDGET, span)
 		if way.is_empty() or way[way.size() - 1] != to:
 			continue
 		way.insert(0, from)
 		if _laid_share(world, way, kind) >= 0.9:
 			continue  # Joined already.
 		var half := way.size() / 2
-		world.road_works.add(t, way.slice(0, half), kind, false)
+		var bridge := _bridge_kind(world, t, way)
+		world.road_works.add(t, way.slice(0, half), kind, false, bridge)
 		var back := way.slice(half)
 		back.reverse()
-		world.road_works.add(o, back, kind, false)
+		world.road_works.add(o, back, kind, false, bridge)
 		return  # One a year.
+
+
+## The widest stretch of deep water without a bridge that `way` crosses, in tiles.
+static func _unbridged_water(world: WorldData, way: PackedInt32Array) -> int:
+	var widest := 0
+	var run := 0
+	for i in way:
+		if world.terrain[i] == WorldData.Terrain.DEEP_WATER and not Bridges.is_bridge(world, i):
+			run += 1
+			widest = maxi(widest, run)
+		else:
+			run = 0
+	return widest
+
+
+## The kind of bridge (Bridges.Kind) town `t` builds over the stretches of deep water its road
+## `way` crosses: none where it crosses none, else what crosses the widest of them (Bridges.choose).
+static func _bridge_kind(world: WorldData, t: int, way: PackedInt32Array) -> int:
+	var widest := _unbridged_water(world, way)
+	return Bridges.choose(world, t, widest) if widest > 0 else Bridges.Kind.NONE
+
+
+## Once a year: the mending of the roads to a town's vassals and trading partners. Each town's
+## road builders restore the condition of the worn tiles of the roads on its half of each way
+## (RoadWorks.add_maint), as it builds them, a stone road's mending taking stone from its
+## town's stock. Unlike the building above, every town mends its own half of every way it
+## deals with, whether or not the other town builds roads too, and all of them at once.
+static func _plan_upkeep(world: WorldData, t: int) -> void:
+	var towns := world.towns
+	for o in world.relations.acquaintances(t):
+		if towns.culture[o] < 0:
+			continue
+		if towns.overlord[o] != t and towns.overlord[t] != o and not world.relations.has(t, o, Relations.Reason.TRADED):
+			continue
+		if PathFinder.distance(world, towns.home[t], towns.home[o]) > ROAD_RANGE:
+			continue
+		var from := _edge_toward(world, t, towns.home[o])
+		var to := _edge_toward(world, o, towns.home[t])
+		if from < 0 or to < 0:
+			continue
+		var way := route(world, from, to)  # Over bridges only: a broken one waits to be built again.
+		if way.is_empty() or way[way.size() - 1] != to:
+			continue
+		way.insert(0, from)
+		var worn := PackedInt32Array()
+		for i in way.slice(0, way.size() / 2):
+			var road: int = world.roads[i]
+			if road & KIND and road >> CONDITION_SHIFT < CONDITION_MAX:
+				worn.append(i)
+		if not worn.is_empty():
+			world.road_works.add_maint(t, worn)
 
 
 ## The tile just outside a town's edge towards tile `toward`, where its road leaves it.
@@ -328,9 +434,12 @@ static func travel_route(world: WorldData, t: int, to: int) -> PackedInt32Array:
 
 ## The way from tile `from` to tile `to` (leaving out `from`) a road should take, or a
 ## traveller who'd go along the roads: the cheapest by COST_STONE and the rest, over land and
-## fords, an A* search of up to ROUTE_BUDGET tiles. It leads as near `to` as it got.
-static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET) -> PackedInt32Array:
+## fords and bridges, an A* search of up to ROUTE_BUDGET tiles. It leads as near `to` as it got.
+## A road in planning (`span` more than 0) may also cross up to that many tiles of deep water in
+## a row, where its town would build a bridge: each counts Bridges.COST.
+static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET, span := 0) -> PackedInt32Array:
 	var path := PackedInt32Array()
+	var crossed := {}  # How many tiles of deep water to be bridged a tile is reached over.
 	if from == to:
 		return path
 	var neighbours := world.neighbour_table
@@ -363,6 +472,11 @@ static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET) 
 			if next < 0 or done.has(next):
 				continue
 			var step := _cost(world, next)
+			if step < 0 and span > 0:
+				var run: int = crossed.get(at, 0) + 1  # Deep water to be bridged: no wider than a bridge.
+				if run <= span:
+					crossed[next] = run
+					step = Bridges.COST
 			if step < 0 or (next != to and WorldData.SOLID[world.structure[next]] == 1):
 				continue  # Water, a cliff, or a building that can't be gone through.
 			var next_cost: int = cost[at] + step
@@ -387,9 +501,17 @@ static func route(world: WorldData, from: int, to: int, budget := ROUTE_BUDGET) 
 	return path
 
 
-## What a step onto tile `i` counts for in a route, or -1 if it can't be walked.
+## What a step onto tile `i` counts for in a route, or -1 if it can't be walked: deep water
+## without a bridge (Roads.route may bridge it in planning). A road worn below WEAR_LEVEL
+## counts as one kind worse than it is, as it walks (Roads.walk).
 static func _cost(world: WorldData, i: int) -> int:
-	match world.roads[i] & KIND:
+	if world.terrain[i] == WorldData.Terrain.DEEP_WATER and not Bridges.is_bridge(world, i):
+		return -1
+	var road: int = world.roads[i]
+	var kind: int = road & KIND
+	if kind > 0 and road >> CONDITION_SHIFT < WEAR_LEVEL:
+		kind -= 1
+	match kind:
 		Kind.STONE:
 			return COST_STONE
 		Kind.DIRT:

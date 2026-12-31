@@ -30,6 +30,7 @@ enum Tech {
 	PLANK_BOATS, SAILS,
 	KILNS, HORSE_MILLS, OIL_PRESSES,
 	SAWMILLS, FULLING, TRIP_HAMMERS, GUILDS,
+	ENGINEERING,
 }
 ## Techs from WORD on are bits of a town's second number (see the top).
 const WORD := 64
@@ -55,6 +56,7 @@ const NAMES: Array[String] = [
 	"plank boats", "sailing ships",
 	"brick and tile kilns", "horse mills", "oil presses",
 	"sawmills", "fulling mills", "hammer mills", "guilds",
+	"engineering",
 ]
 ## How the chronicle puts learning it: "Ostra of the Kavari learned to ...". Techs that are
 ## tools (Items) aren't told when they're learned but when the first is made.
@@ -88,6 +90,7 @@ const LEARNED: Array[String] = [
 	"press oil from seeds and olives for their lamps",
 	"saw timber into planks at mills turned by water", "full their cloth at mills turned by water",
 	"forge iron under hammers turned by water", "band their crafts together in guilds",
+	"build bridges of stone, on arches",
 ]
 const CATEGORIES: Array[Category] = [
 	Category.TOOLS, Category.FOOD, Category.TOOLS, Category.TOOLS, Category.FOOD, Category.TOOLS, Category.FOOD,
@@ -111,6 +114,7 @@ const CATEGORIES: Array[Category] = [
 	Category.TOOLS, Category.TOOLS,
 	Category.BUILDING, Category.FARMING, Category.FOOD,
 	Category.BUILDING, Category.CLOTH, Category.METALS, Category.SOCIETY,
+	Category.BUILDING,
 ]
 ## The techs each needs first, as bits of Tech: those below WORD here, the rest in NEEDS_MORE.
 ## The tree is a graph: a tech can't be learned (or picked up from neighbours) before these.
@@ -192,6 +196,7 @@ const NEEDS: Array[int] = [
 	1 << Tech.WATERMILLS | 1 << Tech.WEAVING,
 	1 << Tech.WATERMILLS | 1 << Tech.CHARCOAL,
 	1 << Tech.TOWN_PLANNING,  # And fulling (NEEDS_MORE): the cloth-makers' were the first.
+	1 << Tech.MASONRY,
 ]
 ## The techs from WORD on that each needs first (see NEEDS), as bits of Tech - WORD.
 const NEEDS_MORE: Array[int] = [
@@ -212,6 +217,7 @@ const NEEDS_MORE: Array[int] = [
 	0, 0,
 	0, 0, 0,
 	0, 0, 0, 1 << (Tech.FULLING - WORD),
+	0,
 ]
 ## Living together: the bit of TAUGHT_BY for techs a town learns from being a community.
 const LIVING := 1 << Towns.Job.NONE
@@ -289,6 +295,7 @@ const TAUGHT_BY: Array[int] = [
 	1 << Towns.Job.BUILD,  # weavers',
 	1 << Towns.Job.MINE | 1 << Towns.Job.BUILD,  # and smiths'.
 	LIVING | 1 << Towns.Job.TRADE | 1 << Towns.Job.SHOP,
+	LIVING | 1 << Towns.Job.BUILD | 1 << Towns.Job.ROAD | 1 << Towns.Job.STONE,
 ]
 ## Lessons to learn each. A band of twenty makes three dozen trips a month or so, a few of
 ## them hunting, so the first techs come within a few years and the rest over a decade or two.
@@ -311,6 +318,7 @@ const LESSONS: Array[float] = [
 	400.0, 400.0,
 	500.0, 300.0, 350.0,
 	500.0, 500.0, 600.0, 600.0,
+	600.0,
 ]
 ## Herbal remedies cut everyday illness to HERBS_ILLNESS (and deaths from sickness, see
 ## Diseases); clean camps cut it to CLEAN_ILLNESS in a village (and the flux).
@@ -327,7 +335,7 @@ const CLEAN_ILLNESS := 0.85
 const FRAGILE := 1 << Tech.MASONRY | 1 << Tech.SIEGE_ENGINES | 1 << Tech.TOWN_PLANNING | 1 << Tech.WATERMILLS \
 		| 1 << Tech.WINDMILLS | 1 << Tech.PLANK_BOATS | 1 << Tech.SAILS | 1 << Tech.KILNS
 const FRAGILE_MORE := 1 << (Tech.SAWMILLS - WORD) | 1 << (Tech.FULLING - WORD) \
-		| 1 << (Tech.TRIP_HAMMERS - WORD) | 1 << (Tech.GUILDS - WORD)
+		| 1 << (Tech.TRIP_HAMMERS - WORD) | 1 << (Tech.GUILDS - WORD) | 1 << (Tech.ENGINEERING - WORD)
 const KEPT_BY := 400
 const FORGET_CHANCE := 0.1
 const KEPT_LESSONS := 0.5

@@ -630,6 +630,7 @@ func _walk_all_natively(world: WorldData, day: int, first: int, from: int, to: i
 		"known": towns.known, "items": towns.items, "people_home": home, "wall_ring": towns._wall_ring,
 		"besieged": towns.besieged,
 		"terrain": world.terrain, "structure": world.structure, "neighbours": world.neighbour_table, "roads": world.roads,
+		"bridges": world.bridges,
 	})
 	task = done.task
 	target = done.target
@@ -1599,7 +1600,8 @@ static func _closer(world: WorldData, here: int, goal: int, access := Humans.ACC
 		if distance >= best_distance:
 			continue
 		var next := world.neighbour_table[here * 6 + direction]
-		if next >= 0 and (access >> world.terrain[next]) & 1 == 1 \
+		if next >= 0 and ((access >> world.terrain[next]) & 1 == 1 or (world.bridges[next] & Bridges.KIND != 0 \
+				and (access >> WorldData.Terrain.SHALLOW_WATER) & 1 == 1)) \
 				and (next == goal or WorldData.SOLID[world.structure[next]] == 0):
 			best_distance = distance
 			best = next

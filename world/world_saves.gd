@@ -76,11 +76,18 @@ const EXTENSION := "save"
 ## in (People.home), and how long each town's walls have stood and how often it's been raided
 ## (Towns.walls_since and raided). The people of older worlds live by their towns' fires as
 ## they load, and get homes of their own as their towns' buildings are counted (Towns.prepare).
+## Version 31 added the condition of each road (Roads): worn by the year where no town keeps
+## it, and mended by its town's road builders. The roads of older worlds are in full repair as
+## they load. Version 32 added the bridge on each tile of deep water (Bridges), and the kind
+## of bridge each road being built makes over it: older worlds have none, and their roads'
+## works build none. Version 33 added the look each road bears (Roads.look_of): its builders'
+## style in the region of the land, kept after they are gone. The roads of older worlds bear
+## no look yet, and are drawn as their kinds alone, until they're laid again.
 ##
 ## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
 ## per trade, so a save from before some were added holds fewer: they're spread out to the
 ## current count as it loads (see _per_town).
-const FORMAT_VERSION := 30
+const FORMAT_VERSION := 33
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -148,6 +155,10 @@ const ROAD_WORK_LAYERS := {
 	"town": TYPE_PACKED_INT32_ARRAY, "kind": TYPE_PACKED_BYTE_ARRAY, "street": TYPE_PACKED_BYTE_ARRAY,
 	"next": TYPE_PACKED_INT32_ARRAY, "work": TYPE_PACKED_FLOAT32_ARRAY, "sizes": TYPE_PACKED_INT32_ARRAY,
 }
+## The road works' layer added in version 31: which of them are upkeeps (Roads._plan_upkeep).
+const ROAD_WORK_LAYERS_31 := {"maint": TYPE_PACKED_BYTE_ARRAY}
+## The road works' layer added in version 32: the kind of bridge each builds over deep water.
+const ROAD_WORK_LAYERS_32 := {"bridge": TYPE_PACKED_BYTE_ARRAY}
 ## The towns' layers added in version 17.
 const TOWN_LAYERS_17 := {
 	"unrest": TYPE_PACKED_FLOAT32_ARRAY, "cheer": TYPE_PACKED_FLOAT32_ARRAY, "out_of_work": TYPE_PACKED_FLOAT32_ARRAY,
@@ -296,6 +307,8 @@ static func save(world: WorldData) -> Error:
 		"ore_left": world.ore_left,
 		"walls": world.walls,
 		"roads": world.roads,
+		"bridges": world.bridges,
+		"road_looks": world.road_looks,
 	})
 	var animals := {"abundance": world.wildlife.abundance}
 	for layer: String in ANIMAL_LAYERS.keys() + HERD_LAYERS.keys() + HERD_LAYERS_11.keys():
@@ -378,6 +391,10 @@ static func load_world(id: String) -> WorldData:
 		layers["walls"] = TYPE_PACKED_BYTE_ARRAY
 	if version >= 16:
 		layers["roads"] = TYPE_PACKED_BYTE_ARRAY
+	if version >= 32:
+		layers["bridges"] = TYPE_PACKED_BYTE_ARRAY
+	if version >= 33:
+		layers["road_looks"] = TYPE_PACKED_BYTE_ARRAY
 	for layer: String in layers:
 		if not _is_array(tiles.get(layer), layers[layer], count):
 			return null
@@ -403,8 +420,20 @@ static func load_world(id: String) -> WorldData:
 		WorldGenerator.lay_ore(world)
 	if version >= 15:
 		world.walls = tiles.walls
+	if version >= 32:
+		world.bridges = tiles.bridges
+	elif world.bridges.size() != tiles.terrain.size():
+		world.bridges.resize(tiles.terrain.size())  # Worlds from before bridges have none.
+	if version >= 33:
+		world.road_looks = tiles.road_looks
+	elif world.road_looks.size() != tiles.terrain.size():
+		world.road_looks.resize(tiles.terrain.size())  # Worlds from before road looks have none.
 	if version >= 16:
 		world.roads = tiles.roads
+		if version < 31:
+			for i in world.roads.size():
+				if world.roads[i] & Roads.KIND:
+					world.roads[i] |= Roads.CONDITION_MAX << Roads.CONDITION_SHIFT
 	if version < 3:
 		WorldSimulation.establish(world)
 	else:
@@ -509,6 +538,15 @@ static func load_world(id: String) -> WorldData:
 		for work_size: int in society.road_works.sizes:
 			works.tiles.append(society.road_works.path_tiles.slice(first, first + work_size))
 			first += work_size
+		if version >= 31:
+			for layer: String in ROAD_WORK_LAYERS_31:
+				works.set(layer, society.road_works[layer])
+		else:
+			works.maint.resize(works.town.size())  # Saves from before upkeeps have none of them.
+		if version >= 32:
+			works.set("bridge", society.road_works.bridge)
+		else:
+			works.bridge.resize(works.town.size())  # And from before bridges, none of these.
 	if version >= 17:
 		for layer: String in TOWN_LAYERS_17:
 			world.towns.set(layer, society.towns[layer])
@@ -662,7 +700,7 @@ static func _society(world: WorldData) -> Dictionary:
 	society.armies["engine_tiles"] = engine_tiles
 	var works := world.road_works
 	society["road_works"] = {}
-	for layer: String in ROAD_WORK_LAYERS:
+	for layer: String in ROAD_WORK_LAYERS.keys() + ROAD_WORK_LAYERS_31.keys() + ROAD_WORK_LAYERS_32.keys():
 		if layer != "sizes":
 			society.road_works[layer] = works.get(layer)
 	var work_sizes := PackedInt32Array()
@@ -799,7 +837,7 @@ static func _valid_society(society: Variant, tiles: int, version: int) -> bool:
 		return false
 	if version >= 15 and not _valid_states(society, slots, town_slots, tiles):
 		return false
-	if version >= 16 and not _valid_roads(society, town_slots, tiles):
+	if version >= 16 and not _valid_roads(society, town_slots, tiles, version):
 		return false
 	if version >= 17:
 		for layer: String in TOWN_LAYERS_17:
@@ -999,7 +1037,7 @@ static func _valid_states(society: Dictionary, slots: int, town_slots: int, tile
 
 ## Whether a save's roads hold together (version 16 on): each town's rings, and the roads
 ## being built, by towns there are, over tiles on the map.
-static func _valid_roads(society: Dictionary, town_slots: int, tiles: int) -> bool:
+static func _valid_roads(society: Dictionary, town_slots: int, tiles: int, version: int) -> bool:
 	for layer: String in TOWN_LAYERS_16:
 		if not _is_array(society.towns.get(layer), TOWN_LAYERS_16[layer], town_slots):
 			return false
@@ -1010,6 +1048,14 @@ static func _valid_roads(society: Dictionary, town_slots: int, tiles: int) -> bo
 	for layer: String in ROAD_WORK_LAYERS:
 		if not _is_array(works.get(layer), ROAD_WORK_LAYERS[layer], count):
 			return false
+	if version >= 31:
+		for layer: String in ROAD_WORK_LAYERS_31:
+			if not _is_array(works.get(layer), ROAD_WORK_LAYERS_31[layer], count):
+				return false
+	if version >= 32:
+		for layer: String in ROAD_WORK_LAYERS_32:
+			if not _is_array(works.get(layer), ROAD_WORK_LAYERS_32[layer], count):
+				return false
 	if not works.get("path_tiles") is PackedInt32Array:
 		return false
 	var laid := 0

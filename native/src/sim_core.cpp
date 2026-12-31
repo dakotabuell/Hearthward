@@ -111,12 +111,12 @@ void SimCore::_bind_methods() {
 			&SimCore::look_for_food);
 	ClassDB::bind_static_method("SimCore", D_METHOD("roll", "person", "day", "what", "seed"), &SimCore::roll);
 	ClassDB::bind_method(D_METHOD("find_path", "terrain", "structure", "neighbours", "width", "from", "to", "access",
-								 "budget"),
+								 "budget", "bridges"),
 			&SimCore::find_path);
 }
 
 String SimCore::version() {
-	return "simcore 4";
+	return "simcore 5";
 }
 
 void SimCore::configure(const Dictionary &p_rules) {
@@ -129,6 +129,9 @@ void SimCore::configure(const Dictionary &p_rules) {
 	r.shallow_water = p_rules.get("shallow_water", 0);
 	r.road_steps = to_vector(p_rules.get("road_steps", PackedInt32Array()));
 	r.road_kind = p_rules.get("road_kind", 0);
+	r.road_condition = p_rules.get("road_condition", 0);
+	r.road_condition_shift = p_rules.get("road_condition_shift", 0);
+	r.road_wear_level = p_rules.get("road_wear_level", 0);
 	r.path_budget = p_rules.get("path_budget", 0);
 	r.party_path_budget = p_rules.get("party_path_budget", 0);
 	r.party_jobs = p_rules.get("party_jobs", 0);
@@ -220,6 +223,7 @@ Dictionary SimCore::walk_people(const Dictionary &p_state) {
 	const PackedByteArray structure = p_state.get("structure", PackedByteArray());
 	const PackedInt32Array neighbours = p_state.get("neighbours", PackedInt32Array());
 	const PackedByteArray roads = p_state.get("roads", PackedByteArray());
+	const PackedByteArray bridges = p_state.get("bridges", PackedByteArray());
 
 	Dictionary done;
 	std::vector<int32_t> changed;
@@ -256,6 +260,8 @@ Dictionary SimCore::walk_people(const Dictionary &p_state) {
 		map.neighbours = neighbours.ptr();
 		map.structure = structure.ptr();
 		map.solid = rules_.solid.data();
+		map.bridges = bridges.size() == tiles ? bridges.ptr() : nullptr;  // None in a world from before them.
+		map.wading = rules_.shallow_water;
 		map.width = width;
 		map.tiles = static_cast<int32_t>(tiles);
 
@@ -348,7 +354,7 @@ double SimCore::roll(int64_t p_person, int64_t p_day, int64_t p_what, int64_t p_
 
 PackedInt32Array SimCore::find_path(const PackedByteArray &p_terrain, const PackedByteArray &p_structure,
 		const PackedInt32Array &p_neighbours, int64_t p_width, int64_t p_from, int64_t p_to, int64_t p_access,
-		int64_t p_budget) {
+		int64_t p_budget, const PackedByteArray &p_bridges) {
 	const int64_t tiles = p_terrain.size();
 	ERR_FAIL_COND_V_MSG(!configured_ || tiles == 0 || p_width <= 0 || p_structure.size() != tiles
 					|| p_neighbours.size() != tiles * 6 || p_from < 0 || p_from >= tiles,
@@ -357,6 +363,8 @@ PackedInt32Array SimCore::find_path(const PackedByteArray &p_terrain, const Pack
 	map.terrain = p_terrain.ptr();
 	map.structure = p_structure.ptr();
 	map.solid = rules_.solid.data();
+	map.bridges = p_bridges.size() == tiles ? p_bridges.ptr() : nullptr;
+	map.wading = rules_.shallow_water;
 	map.neighbours = p_neighbours.ptr();
 	map.width = static_cast<int32_t>(p_width);
 	map.tiles = static_cast<int32_t>(tiles);

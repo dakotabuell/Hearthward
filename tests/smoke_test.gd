@@ -62,6 +62,7 @@ func _run() -> void:
 	_check_conflict()
 	_check_states()
 	_check_roads()
+	_check_bridges()
 	_check_leisure()
 	_check_forestry()
 	_check_eras()
@@ -2451,14 +2452,14 @@ func _check_cohesion() -> void:
 	var counted := PackedFloat32Array([Realms.reach_distance(world, a, b)])
 	for kind: int in [Roads.Kind.DIRT, Roads.Kind.STONE]:
 		for x in range(21, 81):
-			world.roads[y * width + x] = kind
+			world.roads[y * width + x] = kind | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 		counted.append(Realms.reach_distance(world, a, b))
 	world.roads = roads.duplicate()
 	var slant := (y + 37) * width + 55
 	var plain_slant := Realms.reach_distance(world, a, slant)
 	for row in range(y, y + 38):
 		for x in range(15, 90):
-			world.roads[row * width + x] = Roads.Kind.STONE
+			world.roads[row * width + x] = Roads.Kind.STONE | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	var paved_slant := Realms.reach_distance(world, a, slant)
 	world.roads = roads
 	_check(counted == PackedFloat32Array([60.0, 40.0, 30.0])
@@ -2683,23 +2684,35 @@ func _check_collapse() -> void:
 	_check(outmatched and stayed and towns.overlord[rebel] == -1 and relations.at_war(rebel, capital),
 			"a vassal that hates its overlord doesn't rise while it couldn't hold out against the realm, and does once it could")
 
-	# A road far from any town decays, stone to dirt and dirt to nothing, in the years its
-	# chance comes up; one near a town is kept up.
+	# A road far from any town wears: its condition goes down a point in the years its chance
+	# comes up, and a road worn out drops a kind, stone to dirt and dirt to nothing. A road
+	# near a town is kept. A road worn below WEAR_LEVEL walks as one kind worse than it is.
 	var far := -1
 	for i in range(0, world.terrain.size(), 997):
 		if not Roads.kept(world, i):
 			far = i
 			break
 	var near := towns.home[capital] + 3
-	world.roads[far] = Roads.Kind.STONE
-	world.roads[near] = Roads.Kind.STONE
-	var spared := not Roads.decay(world, far, 0.5) and world.roads[far] == Roads.Kind.STONE
-	var to_dirt := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.DIRT
-	var to_nothing := Roads.decay(world, far, 0.0) and world.roads[far] == Roads.Kind.NONE
-	var kept := not Roads.decay(world, near, 0.0) and world.roads[near] == Roads.Kind.STONE
+	var full: int = Roads.CONDITION_MAX << Roads.CONDITION_SHIFT
+	world.roads[far] = Roads.Kind.STONE | full
+	world.roads[near] = Roads.Kind.STONE | full
+	var fresh_walks := Roads.walk(world, far) == 4
+	var wore := Roads.wear(world, far, 0.4) and world.roads[far] == Roads.Kind.STONE | (14 << Roads.CONDITION_SHIFT)
+	var spared := not Roads.wear(world, far, 0.5) and world.roads[far] == Roads.Kind.STONE | (14 << Roads.CONDITION_SHIFT)
+	for k in 14:
+		Roads.wear(world, far, 0.4)
+	var to_dirt := Roads.wear(world, far, 0.4) and world.roads[far] == Roads.Kind.DIRT | full
+	var dirt_walks := Roads.walk(world, far) == 3
+	world.roads[far] = Roads.Kind.DIRT | (7 << Roads.CONDITION_SHIFT)
+	var track_walks := Roads.walk(world, far) == 2
+	world.roads[far] = Roads.Kind.DIRT
+	var to_nothing := Roads.wear(world, far, 0.0) and world.roads[far] == 0
+	var kept := not Roads.wear(world, near, 0.0) and world.roads[near] == Roads.Kind.STONE | full
 	world.roads[near] = Roads.Kind.NONE
-	_check(far >= 0 and spared and to_dirt and to_nothing and kept,
-			"a road far from any town decays, stone to dirt and dirt to nothing; one near a town is kept up")
+	_check(far >= 0 and fresh_walks and wore and spared and to_dirt and dirt_walks and track_walks and to_nothing
+			and kept,
+			"a road far from any town wears, stone to dirt and dirt to nothing, and walks as one kind worse
+			 once worn; one near a town is kept up")
 
 	# Cut off, a town of fewer than 400 people forgets town planning, which needs masonry, in a
 	# year masonry's chance comes up, keeping half its lessons; and masonry itself in another.
@@ -4061,6 +4074,106 @@ func _check_states() -> void:
 	_check_walks_alike(world, 30, "people of kingdoms at war, armies on the march,")
 
 
+## Trade routes: bridges, where a road meets deep water (docs/game.md, Roads).
+func _check_bridges() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	var v := _live_bands(world)[0]
+	_set_ways(world, v, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	towns.known[v] |= 1 << Knowledge.Tech.ROADS | 1 << Knowledge.Tech.COPPER
+
+	# A plot cut by a channel of deep water two tiles wide, shore to shore: no way crosses it
+	# where no bridge stands, and a road in planning crosses only where its bridge would be.
+	var plot := _plot(WorldData.Vegetation.GRASS, 0.5, Vector2i(40, 30))
+	plot.ensure_neighbour_table()
+	var a := plot.index_of(Vector2i(6, 12))
+	var water := PackedInt32Array()
+	var at := a
+	for n in 2:
+		at = plot.neighbour_table[at * 6]
+		water.append(at)
+	var b := plot.neighbour_table[at * 6]
+	for y in 30:
+		for x: int in [water[0] % 40, water[1] % 40]:
+			plot.terrain[plot.index_of(Vector2i(x, y))] = WorldData.Terrain.DEEP_WATER
+	var unbridged := Roads.route(plot, a, b)
+	var too_wide := Roads.route(plot, a, b, Roads.ROUTE_BUDGET, 1)
+	var way := Roads.route(plot, a, b, Roads.ROUTE_BUDGET, Bridges.span(towns, v))
+	var crossed := way.size() == 3 and way[0] == water[0] and way[1] == water[1] and way[2] == b
+	var planned_bridge := Bridges.choose(world, v, Roads._unbridged_water(plot, way))
+	_check(b >= 0 and unbridged.is_empty() and not too_wide.is_empty() and too_wide[too_wide.size() - 1] != b and crossed,
+			"no way crosses deep water without a bridge, nor one wider than a bridge could span, and a road in planning crosses two tiles where a wooden bridge would go")
+
+	# Which bridge a town builds: the cheapest that will cross, of the kinds it knows: wood
+	# with copper tools, on stone piers with masonry, stone with engineering; and one to last
+	# where its leaning makes the work worth while.
+	var wood := Bridges.choose(world, v, 2) == Bridges.Kind.WOOD and Bridges.span(towns, v) == Bridges.SPAN[Bridges.Kind.WOOD] \
+			and Bridges.choose(world, v, 4) == Bridges.Kind.NONE
+	towns.known[v] |= 1 << Knowledge.Tech.MASONRY
+	var cheapest := Bridges.choose(world, v, 2) == Bridges.Kind.WOOD and Bridges.choose(world, v, 4) == Bridges.Kind.HYBRID \
+			and Bridges.span(towns, v) == Bridges.SPAN[Bridges.Kind.HYBRID]
+	_set_ways(world, v, [0.0, 1.0, 0.0, 0.0, 0.0, 1.0])
+	var piers := Bridges.choose(world, v, 2) == Bridges.Kind.HYBRID
+	towns.known_more[v] |= Knowledge.bit(Knowledge.Tech.ENGINEERING)
+	_set_ways(world, v, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	var still_wood := Bridges.choose(world, v, 2) == Bridges.Kind.WOOD
+	_set_ways(world, v, [0.0, 0.0, 0.0, 0.0, 0.0, 2.0])
+	var stone := Bridges.choose(world, v, 2) == Bridges.Kind.STONE and Bridges.span(towns, v) == Bridges.SPAN[Bridges.Kind.STONE]
+	_check(wood and cheapest and piers and still_wood and stone,
+			"a town builds a wooden bridge with copper tools, one on stone piers with masonry and a stone one with engineering: the cheapest that will cross, and one to last where it leans to")
+
+	# Its road builders build the bridge with the road over it, from the town's timber, and
+	# lay none where it has none to build with.
+	_set_ways(world, v, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	var works := plot.road_works
+	plot.towns.wood.resize(1)
+	plot.towns.stone.resize(1)
+	plot.towns.wood[0] = 0.0
+	works.add(0, water, Roads.Kind.DIRT, false, Bridges.Kind.WOOD)
+	_lay_roads(plot, 0)
+	var unbuilt := plot.bridges[water[0]] == Bridges.Kind.NONE and plot.roads[water[0]] == 0 and not works.is_building(0, false)
+	plot.towns.wood[0] = 10.0
+	works.add(0, water, Roads.Kind.DIRT, false, Bridges.Kind.WOOD)
+	_lay_roads(plot, 0)
+	var built := Bridges.kind(plot, water[0]) == Bridges.Kind.WOOD and Bridges.kind(plot, water[1]) == Bridges.Kind.WOOD \
+			and plot.roads[water[0]] & Roads.KIND == Roads.Kind.DIRT and plot.towns.wood[0] < 10.0 \
+			and plot.road_looks[water[0]] != 0 and planned_bridge == Bridges.Kind.WOOD
+	_check(unbuilt and built,
+			"a town's road builders build a wooden bridge where their road meets deep water, from its timber, and lay none without it, the road over it bearing its builders' look")
+
+	# People cross a bridge at the road's speed, on foot as by boat, and the native core finds
+	# the same way over it.
+	var neighbours := plot.neighbour_table
+	var found := PathFinder.find(plot, neighbours, a, b, Humans.ACCESS, 600)
+	var over := found.size() == 3 and found[0] == water[0] and found[1] == water[1] and found[2] == b and Roads.walk(plot, water[0]) == 3 \
+			and PathFinder.find(plot, neighbours, a, b, Humans.BOAT_ACCESS, 600) == found \
+			and PathFinder.find(plot, neighbours, a, b, Humans.ACCESS & ~(1 << WorldData.Terrain.SHALLOW_WATER), 600).is_empty()
+	var alike := true
+	var core := Native.core()
+	if core != null:
+		alike = core.call(&"find_path", plot.terrain, plot.structure, neighbours, plot.size.x, a, b, Humans.ACCESS, 600,
+				plot.bridges) == found
+	_check(over and alike, "people cross a bridge at the speed of its road, on foot as by boat, and the native core finds the same way over it")
+
+	# A bridge wears like a road, and one worn out is lost: a stone bridge leaves its piers, over
+	# which it is built again for half the stone.
+	var wore := 0
+	for n in 30:
+		if Bridges.wear(plot, water[0], 0.0):
+			wore += 1
+	var lost := wore == Roads.CONDITION_MAX + 1 and plot.bridges[water[0]] == Bridges.Kind.NONE and plot.roads[water[0]] == 0
+	plot.towns.stone[0] = 100.0
+	works.add(0, PackedInt32Array([water[0]]), Roads.Kind.STONE, false, Bridges.Kind.STONE)
+	_lay_roads(plot, 0)
+	var stone_built := Bridges.kind(plot, water[0]) == Bridges.Kind.STONE
+	Bridges.break_off(plot, water[0])
+	var piers_left := Bridges.is_ruin(plot, water[0]) and not Bridges.is_bridge(plot, water[0]) \
+			and is_equal_approx(Bridges.needs(plot, water[0], Bridges.Kind.STONE).y, Bridges.STONE[Bridges.Kind.STONE] * Bridges.PIERS_SAVE)
+	_check(lost and stone_built and piers_left,
+			"a bridge wears like a road and is lost worn out, a stone one leaving its piers, over which it costs half the stone to build again")
+
+
 ## Phase 8b: roads and their speed, the way along them, streets that reshape a town, towns
 ## that grow, gates, planned towns, and roads between towns.
 func _check_roads() -> void:
@@ -4074,14 +4187,14 @@ func _check_roads() -> void:
 	var corners := PackedInt32Array([a, plot.index_of(Vector2i(7, 18)), plot.index_of(Vector2i(23, 18)), b])
 	for n in 3:
 		for i in Roads.route(plot, corners[n], corners[n + 1]):
-			plot.roads[i] = Roads.Kind.STONE
-	plot.roads[a] = Roads.Kind.STONE
+			plot.roads[i] = Roads.Kind.STONE | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
+	plot.roads[a] = Roads.Kind.STONE | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	var along := Roads.route(plot, a, b)
 	var on_road := 0
 	for i in along:
 		on_road += 1 if plot.roads[i] & Roads.KIND == Roads.Kind.STONE else 0
 	var plain := plot.index_of(Vector2i(30, 25))
-	plot.roads[plain - 1] = Roads.Kind.DIRT
+	plot.roads[plain - 1] = Roads.Kind.DIRT | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	_check(straight[straight.size() - 1] == b and along[along.size() - 1] == b and on_road >= along.size() * 0.9
 			and along.size() > straight.size() and Roads.walk(plot, plain) == Humans.WALK
 			and Roads.walk(plot, plain - 1) == 3 and Roads.walk(plot, a) == 4,
@@ -4112,6 +4225,9 @@ func _check_roads() -> void:
 	var huts_before := towns._huts[v]
 	Roads._plan_streets(world, v)
 	var planned := works.is_building(v, true)
+	var expected := {}  # The look each tile bears as it is now, before any road is laid.
+	for i in Towns._tiles_within(world, home, towns.radius[v]):
+		expected[i] = Roads.look_of(world, v, i)
 	_lay_roads(world, v)
 	var streets := _roads_within(world, home, towns.radius[v], Roads.Kind.DIRT)
 	var huts_on_streets := 0
@@ -4126,6 +4242,25 @@ func _check_roads() -> void:
 			and not works.is_building(v, true),
 			"a village that knows roads lays out its street from its fire along its lane, pulling down huts in its way (%d tiles of street)" % [
 			streets.size()])
+	# Each road it lays bears its builders' look: their style in the region of the land round
+	# the tile as it was when the road was laid, kept as it is when their people change or are
+	# gone (Roads.look_of, WorldData.road_looks).
+	var looked := not streets.is_empty()
+	for i in streets:
+		looked = looked and world.road_looks[i] == expected[i] + 1
+	var culture_before := towns.culture[v]
+	var other := -1
+	if culture_before >= 0:
+		for p in world.cultures.count():
+			if p != culture_before and world.cultures.style(p) != world.cultures.style(culture_before):
+				other = p
+				break
+	if other >= 0:
+		towns.culture[v] = other
+		for i in streets:
+			looked = looked and world.road_looks[i] == expected[i] + 1
+	towns.culture[v] = culture_before
+	_check(looked, "the roads a town lays bear its builders' look, kept as it is when their people change or are gone")
 	_check(towns.find_work(world, v, people.members(v)[0], day).x != Towns.Job.ROAD
 			and towns._building_spot(world, v, WorldData.Structure.HUT) not in streets,
 			"once its streets are laid, nothing is built on them")
@@ -4215,7 +4350,7 @@ func _check_roads() -> void:
 		if works.town[k] == v and works.street[k] == 0:
 			road = works.tiles[k]
 	for i in road:
-		world.roads[i] = (world.roads[i] & ~Roads.KIND) | Roads.Kind.DIRT
+		world.roads[i] = (world.roads[i] & ~Roads.KIND) | Roads.Kind.DIRT | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 	var walker := people.members(v)[0]
 	people._place(world, walker, road[0])
 	people.follow(walker, road)
@@ -4223,14 +4358,85 @@ func _check_roads() -> void:
 	_check(road.size() > 4 and people.tile[walker] == road[3],
 			"a traveller goes along the road, three tiles a turn on dirt")
 
-	# Roads, towns' rings and roads being built load back exactly.
+	# A town's road builders mend the worn roads to its vassal: each comes back to full
+	# condition, and the mending of a stone road takes stone from its stock; and one the town
+	# has no stone to mend is left for another year.
+	works.drop_town(v)
+	works.drop_town(vassal)
+	Roads._plan_roads(world, v)
+	var v_half := PackedInt32Array()
+	for k in works.count():
+		if works.town[k] == v and works.street[k] == 0:
+			v_half = works.tiles[k]
+	_lay_roads(world, v)
+	_lay_roads(world, vassal)
+	for i in v_half:
+		world.roads[i] = Roads.Kind.STONE | (4 << Roads.CONDITION_SHIFT)
+	towns.stone[v] = 100.0
+	works.add_maint(v, v_half.duplicate())
+	var at := works.next_tile(world, v)
+	for n in 2000:
+		if at < 0:
+			break
+		at = works.work_on(world, v, at, 1.0)
+	var mended := true
+	for i in v_half:
+		mended = mended and (world.roads[i] >> Roads.CONDITION_SHIFT) == Roads.CONDITION_MAX
+	var stone_used := towns.stone[v] < 100.0
+	towns.stone[v] = 0.0
+	for i in v_half:
+		world.roads[i] = Roads.Kind.STONE | (4 << Roads.CONDITION_SHIFT)
+	works.add_maint(v, v_half.duplicate())
+	at = works.next_tile(world, v)
+	for n in 2000:
+		if at < 0:
+			break
+		at = works.work_on(world, v, at, 1.0)
+	var left_worn := true
+	for i in v_half:
+		left_worn = left_worn and (world.roads[i] >> Roads.CONDITION_SHIFT) == 4
+	_check(v_half.size() > 2 and mended and stone_used and left_worn,
+			"a town's road builders mend its worn roads to its vassal, a stone road's mending taking stone from
+			 its stock, and one it has no stone to mend is left (%d tiles)" % v_half.size())
+
+	# The town's year plans the mending of the worn roads to its vassal, covering them.
+	works.drop_town(v)
+	for i in v_half:
+		world.roads[i] = Roads.Kind.STONE | (4 << Roads.CONDITION_SHIFT)
+	Roads._plan_upkeep(world, v)
+	var upkeep_planned := PackedInt32Array()
+	for k in works.count():
+		if works.town[k] == v and works.maint[k] == 1:
+			upkeep_planned.append_array(works.tiles[k])
+	var covers := true
+	for i in v_half:
+		covers = covers and upkeep_planned.has(i)
+	_check(v_half.size() > 2 and not upkeep_planned.is_empty() and covers,
+			"a town plans the mending of the worn roads to its vassal (%d tiles)" % upkeep_planned.size())
+
+	# Roads, the looks they bear, towns' rings and roads being built load back exactly.
 	world.name = "Roads"
 	var saved := WorldSaves.save(world) == OK
 	var back := WorldSaves.load_world(world.save_id) if saved else null
-	_check(back != null and back.roads == world.roads and back.towns.radius == towns.radius
+	_check(back != null and back.roads == world.roads and back.road_looks == world.road_looks
+			and back.towns.radius == towns.radius
 			and back.road_works.town == works.town and back.road_works.tiles == works.tiles
-			and back.road_works.next == works.next and works.count() > 0,
-			"roads, towns' rings and roads being built load back exactly")
+			and back.road_works.next == works.next and back.road_works.maint == works.maint and works.count() > 0,
+			"roads, the looks they bear, towns' rings and roads being built load back exactly")
+
+	# So do bridges, and the kind of bridge a road being built makes.
+	var deep := world.terrain.find(WorldData.Terrain.DEEP_WATER)
+	world.bridges[deep] = Bridges.Kind.STONE
+	world.roads[deep] = Roads.Kind.DIRT | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
+	works.add(v, PackedInt32Array([deep]), Roads.Kind.DIRT, false, Bridges.Kind.HYBRID)
+	saved = WorldSaves.save(world) == OK
+	back = WorldSaves.load_world(world.save_id) if saved else null
+	var bridges_back := back != null and back.bridges == world.bridges and back.road_works.bridge == works.bridge
+	world.bridges[deep] = 0
+	world.roads[deep] = 0
+	works._remove(works.count() - 1)
+	_check(bridges_back and works.bridge.size() == works.town.size(),
+			"bridges, and the bridges roads being built make, load back exactly")
 	_check(WorldChecks.problems(world).is_empty(), "the bookkeeping holds with roads and grown towns (%s)" % [
 			"; ".join(WorldChecks.problems(world))])
 	if saved:
@@ -4482,7 +4688,7 @@ func _check_native() -> void:
 		var budget := People.PARTY_PATH_BUDGET if n % 2 == 0 else People.PATH_BUDGET
 		var by_script := PathFinder.find(world, world.neighbour_table, from, to, access, budget)
 		var by_core: PackedInt32Array = core.call(&"find_path", world.terrain, world.structure, world.neighbour_table,
-				world.size.x, from, to, access, budget)
+				world.size.x, from, to, access, budget, world.bridges)
 		paths_alike += 1 if by_script == by_core else 0
 	for i in block:
 		world.structure[i] = WorldData.Structure.NONE
@@ -4635,7 +4841,7 @@ func _check_leisure() -> void:
 			| 1 << Knowledge.Tech.ROADS | 1 << Knowledge.Tech.INNS
 	var street := home
 	for k in towns.radius[v] + 1:
-		world.roads[street] = Roads.Kind.DIRT
+		world.roads[street] = Roads.Kind.DIRT | (Roads.CONDITION_MAX << Roads.CONDITION_SHIFT)
 		street = world.neighbour_table[street * 6]
 	var spot := towns._building_spot(world, v, WorldData.Structure.INN)
 	var by_street := false

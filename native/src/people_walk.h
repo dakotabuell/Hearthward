@@ -24,6 +24,12 @@ struct WalkRules {
 	int32_t shallow_water = 0;
 	std::vector<int32_t> road_steps;
 	int32_t road_kind = 0;
+	// The condition of a road, the bits of WorldData.roads that hold it (Roads.CONDITION),
+	// where it starts (Roads.CONDITION_SHIFT), and the condition below which a road walks as
+	// one kind worse (Roads.WEAR_LEVEL).
+	int32_t road_condition = 0;
+	int32_t road_condition_shift = 0;
+	int32_t road_wear_level = 0;
 	int32_t path_budget = 0;
 	int32_t party_path_budget = 0;
 	int64_t party_jobs = 0;

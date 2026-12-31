@@ -2578,9 +2578,18 @@ HistoryChart, scenes/world/history_chart.gd).
   from the pieces.
 - **Shrinking capitals.** With tribute gone, a capital's stores and work fall, and Phase
   8c's unrest sends its out-of-work elsewhere. Nothing more was added.
-- **Roads go to ruin** (Roads.decay, in the yearly tile turns). A road more than KEPT_RANGE
-  (12) tiles beyond the edge of every town decays: stone to dirt with a chance of 1/30 a
-  year, dirt to nothing with 1/15. Gates stand.
+- **Roads wear and go to ruin** (Roads.wear, in the yearly tile turns; the trade routes
+  ticket's upkeep half, which replaced Phase 9's Roads.decay and keeps its timings). Roads
+  have a condition (0 to CONDITION_MAX, 15): a road more than KEPT_RANGE (12) tiles beyond
+  the edge of every town wears a point of condition a year with a chance of WEAR by its
+  kind, a dirt road a point (gone in about 15 years) and a stone road half a point (dropped
+  to dirt in about 30). A road below WEAR_LEVEL (8) walks, and is gone round in a route, as
+  one kind worse; worn out, a stone road drops to dirt and a dirt road to nothing. Gates
+  stand. Towns keep the roads to their vassals and trading partners up
+  (Roads._plan_upkeep, RoadWorks): their road builders mend the condition of the tiles on
+  the half nearer it each year, a stone road's mending taking stone (MAINT_STONE) from its
+  stores, so stone is dear to build and mend but fast and long-wearing, and dirt cheap and
+  soon mended but soon worn.
 - **Lost knowledge** (Knowledge.FRAGILE; Towns._forget, in each town's first turn of the
   year).
   - The fragile techs: masonry, siege engines, town planning, watermills, windmills, plank
@@ -5142,10 +5151,20 @@ allocations, with Phase 10's part 2).
 
 Trade routes (asked for 2026-12-11; the tickets' text is in `build/issues/trade-routes.md`,
 and caravans, whose mechanics are involved enough for their own, in `caravans.md`):
-- bridges of wood, stone, or stone piers under timber;
-- roads that look like the people who built them;
+- bridges of wood, stone, or stone piers under timber (the core is built: Bridges, a second
+  array for the bridges over deep water, built with the road over them at a cost of work,
+  timber and stone by kind, the kind chosen by what a town knows and its leaning
+  (Leanings.Choice.BRIDGE), worn like roads, broken by fire, flood and armies, and leaving
+  their piers; drawn in each people's style with the roads' looks);
+- roads that look like the people who built them (built: each road bears its builders' look,
+  WorldData.road_looks, recorded as it is laid (Roads.look_of: their style in the region of
+  the land round the tile) and kept after they are gone; drawn by style and region, and the
+  bridges with them);
 - upkeep that wears roads by traffic and weather, stone dear to build and mend but fast and
-  long-lasting, with scaling factors by level and terrain to work out carefully;
+  long-lasting, with scaling factors by level and terrain to work out carefully; the core
+  upkeep is built (Roads.wear: roads wear a condition by kind, and towns mend the roads to
+  their vassals and trading partners, stone mending taking stone from their stores), with
+  the traffic- and terrain-weighted wear still to come;
 - caravans (later) sized by their town's wealth, choosing their cargo, guards and way,
   biased to the roads;
 - bandits that grow with a route's traffic, to a ceiling, and towns' guards, patrols and
