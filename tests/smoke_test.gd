@@ -63,6 +63,7 @@ func _run() -> void:
 	_check_states()
 	_check_roads()
 	_check_bridges()
+	_check_caravans()
 	_check_leisure()
 	_check_forestry()
 	_check_eras()
@@ -4172,6 +4173,124 @@ func _check_bridges() -> void:
 			and is_equal_approx(Bridges.needs(plot, water[0], Bridges.Kind.STONE).y, Bridges.STONE[Bridges.Kind.STONE] * Bridges.PIERS_SAVE)
 	_check(lost and stone_built and piers_left,
 			"a bridge wears like a road and is lost worn out, a stone one leaving its piers, over which it costs half the stone to build again")
+
+
+## Caravans: the band of traders, drovers with pack animals and guards that a prosperous town
+## sends to a friendly town and back, in place of a pair of traders (docs/game.md, Caravans).
+func _check_caravans() -> void:
+	var world := WorldGenerator.generate(_settings(1234))
+	WorldSimulation.prepare(world)
+	var towns := world.towns
+	# Two towns of the world within reach of each other: one big enough to field a caravan,
+	# and its neighbour, which is left poor and should still send only traders.
+	var rich := -1
+	var poor := -1
+	for v in towns.culture.size():
+		if towns.culture[v] < 0 or towns.size[v] < Caravans.MIN_MEMBERS * 4:
+			continue
+		for w in towns.culture.size():
+			if w == v or towns.culture[w] < 0 or PathFinder.distance(world, towns.home[v], towns.home[w]) \
+					> Diplomacy.TRADE_RANGE or Towns.across_water(world, v, w):
+				continue
+			rich = v
+			poor = w
+			break
+		if rich >= 0:
+			break
+	if rich < 0:
+		_check(false, "two towns within reach of each other to trade between")
+		return
+	var day := world.day
+	world.relations.meet(rich, poor, day)
+	world.relations.hold(rich, poor, Relations.Reason.TRADED, 10.0, day)
+	world.relations.hold(poor, rich, Relations.Reason.TRADED, 10.0, day)
+	# The rich one has food to spare, treasure, and herds to carry it with; the poor one is
+	# hungry for that food, so a caravan has somewhere to go and something to bring home.
+	towns.food[rich] = 200.0 * towns.size[rich]
+	towns.gold[rich] += 200.0
+	towns.food[poor] = 5.0 * towns.size[poor]
+	var beasts := 0
+	for i in world.wildlife.slot_count():
+		if beasts >= 4:
+			break
+		if world.wildlife.owner_of(i) < 0 and (world.wildlife.species[i] == Species.Kind.COW \
+				or world.wildlife.species[i] == Species.Kind.HORSE):
+			world.wildlife.tame(i, rich, towns.herd_home(rich))
+			beasts += 1
+	var stock_before := 0.0
+	for g in Diplomacy.Goods.size():
+		stock_before += Diplomacy._stock(towns, rich, g)
+	var sent := -1
+	for d in 400:
+		if Caravans.maybe_send(world, rich, day + d):
+			sent = d
+			break
+	var caravan := world.caravans
+	_check(sent >= 0 and caravan.count() == 1, "a prosperous town with goods, treasure and herds sends a caravan")
+	if sent < 0:
+		return
+	var members: PackedInt32Array = caravan.members[0]
+	var drovers := 0
+	var traders := 0
+	for role in caravan.roles[0]:
+		if role == Caravans.Role.DROVER:
+			drovers += 1
+		elif role == Caravans.Role.TRADER:
+			traders += 1
+	_check(members.size() >= Caravans.MIN_MEMBERS and drovers >= 1 and traders >= 1 \
+			and caravan.carriers[0].size() >= 1, "the caravan is made up of traders and drovers with its pack animals")
+	var folk := world.people
+	var walking := true
+	for i in members:
+		walking = walking and folk.town[i] == rich and folk.job[i] == Towns.Job.CARAVAN \
+				and folk.task[i] == People.Task.GO
+	_check(walking and folk.describe(world, members[0], day).contains("on a caravan to"),
+			"its people are away on it, and the HUD says what they are about")
+	var offered := caravan.cargo_goods[0][0]
+	var amount: float = caravan.cargo_amount[0][0]
+	var stock_after := 0.0
+	for g in Diplomacy.Goods.size():
+		stock_after += Diplomacy._stock(towns, rich, g)
+	_check(caravan.cargo_goods[0].size() == 1 and amount >= 1.0 \
+			and amount <= Diplomacy.CARRY[offered] * members.size() \
+			and stock_before - stock_after >= amount - 0.001,
+			"it takes the good it has most worth of to spare, as much as it can carry, out of the town's stock")
+	# A poor town sends no caravan, and a town with one out is capped.
+	var poor_sent := 0
+	for d in 400:
+		if Caravans.maybe_send(world, poor, day + d):
+			poor_sent += 1
+	_check(poor_sent == 0 and caravan.count_out(rich) == Caravans.out_cap(towns.size[rich]),
+			"a poor town still sends only traders, and a town with a caravan out is at its cap")
+	# A caravan in flight survives a save and a load, as it set out.
+	var saved := WorldSaves.save(world) == OK
+	var back := WorldSaves.load_world(world.save_id) if saved else null
+	_check(saved and back != null and back.caravans.count() == 1 \
+			and back.caravans.from == caravan.from and back.caravans.to == caravan.to \
+			and back.caravans.launched == caravan.launched and back.caravans.carts == caravan.carts \
+			and back.caravans.members == caravan.members and back.caravans.roles == caravan.roles \
+			and back.caravans.carriers == caravan.carriers \
+			and back.caravans.cargo_goods == caravan.cargo_goods \
+			and back.caravans.cargo_amount == caravan.cargo_amount \
+			and back.caravans.routes == caravan.routes,
+			"a caravan in flight is saved and loaded whole, with its people, cargo and plan")
+	WorldSaves.delete(world.save_id)
+	if back == null:
+		return
+	# Arriving, it trades as traders do, at the scale of its cargo, and goes home. Measured
+	# from the day it arrives, so what the town eats or makes on the way doesn't count.
+	var partner := back.caravans.to[0]
+	var partner_before := 0.0
+	for d in 200:
+		if back.caravans.count() == 0:
+			break
+		partner_before = Diplomacy._stock(back.towns, partner, offered)
+		WorldSimulation.advance_days(back, 1)
+		back.changed_tiles.clear()
+		back.wildlife.changed.clear()
+		back.people.changed.clear()
+	_check(back.caravans.count() == 0 and Diplomacy._stock(back.towns, partner, offered) > partner_before,
+			"arriving it trades its cargo at the other town and goes home")
 
 
 ## Phase 8b: roads and their speed, the way along them, streets that reshape a town, towns

@@ -82,12 +82,14 @@ const EXTENSION := "save"
 ## of bridge each road being built makes over it: older worlds have none, and their roads'
 ## works build none. Version 33 added the look each road bears (Roads.look_of): its builders'
 ## style in the region of the land, kept after they are gone. The roads of older worlds bear
-## no look yet, and are drawn as their kinds alone, until they're laid again.
+## no look yet, and are drawn as their kinds alone, until they're laid again. Version 34 added
+## the caravans on the way (Caravans): who goes, what each is on it for, the animals and carts
+## with it, its cargo and the way it planned to take. Older worlds have none of them.
 ##
 ## Each town's lessons, tools and goods are saved as one value per tech, per kind of tool and
 ## per trade, so a save from before some were added holds fewer: they're spread out to the
 ## current count as it loads (see _per_town).
-const FORMAT_VERSION := 33
+const FORMAT_VERSION := 34
 ## What the animals' layers hold, for checking them when a save loads.
 const ANIMAL_LAYERS := {
 	"species": TYPE_PACKED_BYTE_ARRAY, "male": TYPE_PACKED_BYTE_ARRAY, "born": TYPE_PACKED_INT32_ARRAY,
@@ -254,6 +256,18 @@ const PARTY_LAYERS := {
 	"from": TYPE_PACKED_INT32_ARRAY, "to": TYPE_PACKED_INT32_ARRAY, "kind": TYPE_PACKED_BYTE_ARRAY,
 	"launched": TYPE_PACKED_INT32_ARRAY, "goods": TYPE_PACKED_BYTE_ARRAY, "amount": TYPE_PACKED_FLOAT32_ARRAY,
 	"sizes": TYPE_PACKED_INT32_ARRAY,
+}
+## The caravans' layers added in version 34: each caravan's town, destination, day it set out,
+## the carts it fields, and its people, what they are on it for, the pack animals riding with
+## it, its cargo and its planned way, flattened with a size vector each (the roles run with the
+## people, and the cargo's goods and amounts with each other).
+const CARAVAN_LAYERS := {
+	"from": TYPE_PACKED_INT32_ARRAY, "to": TYPE_PACKED_INT32_ARRAY, "launched": TYPE_PACKED_INT32_ARRAY,
+	"carts": TYPE_PACKED_INT32_ARRAY, "people": TYPE_PACKED_INT32_ARRAY, "roles": TYPE_PACKED_BYTE_ARRAY,
+	"carriers": TYPE_PACKED_INT32_ARRAY, "cargo_goods": TYPE_PACKED_BYTE_ARRAY,
+	"cargo_amount": TYPE_PACKED_FLOAT32_ARRAY, "routes": TYPE_PACKED_INT32_ARRAY,
+	"people_sizes": TYPE_PACKED_INT32_ARRAY, "carrier_sizes": TYPE_PACKED_INT32_ARRAY,
+	"cargo_sizes": TYPE_PACKED_INT32_ARRAY, "route_sizes": TYPE_PACKED_INT32_ARRAY,
 }
 const MODIFIER_LAYERS := {
 	"mod_a": TYPE_PACKED_INT32_ARRAY, "mod_b": TYPE_PACKED_INT32_ARRAY, "mod_reason": TYPE_PACKED_BYTE_ARRAY,
@@ -598,6 +612,30 @@ static func load_world(id: String) -> WorldData:
 			world.towns.set(layer, society.towns[layer])
 		for layer: String in PEOPLE_LAYERS_30:
 			world.people.set(layer, society.people[layer])
+	if version >= 34:
+		var caravans := world.caravans
+		var saved: Dictionary = society.caravans
+		for layer: String in ["from", "to", "launched", "carts"]:
+			caravans.set(layer, saved[layer])
+		var first := 0
+		var first_carrier := 0
+		var first_cargo := 0
+		var first_route := 0
+		for k in caravans.count():
+			var people_size: int = saved.people_sizes[k]
+			caravans.members.append(saved.people.slice(first, first + people_size))
+			caravans.roles.append(saved.roles.slice(first, first + people_size))
+			first += people_size
+			var carrier_size: int = saved.carrier_sizes[k]
+			caravans.carriers.append(saved.carriers.slice(first_carrier, first_carrier + carrier_size))
+			first_carrier += carrier_size
+			var cargo_size: int = saved.cargo_sizes[k]
+			caravans.cargo_goods.append(saved.cargo_goods.slice(first_cargo, first_cargo + cargo_size))
+			caravans.cargo_amount.append(saved.cargo_amount.slice(first_cargo, first_cargo + cargo_size))
+			first_cargo += cargo_size
+			var route_size: int = saved.route_sizes[k]
+			caravans.routes.append(saved.routes.slice(first_route, first_route + route_size))
+			first_route += route_size
 	world.cultures.seeds = society.cultures
 	if version >= 23:
 		world.cultures.drift = society.ways.drift
@@ -679,6 +717,40 @@ static func _society(world: WorldData) -> Dictionary:
 		members.append_array(party)
 	society.parties["sizes"] = sizes
 	society.parties["people"] = members
+	var caravans := world.caravans
+	society["caravans"] = {"from": caravans.from, "to": caravans.to, "launched": caravans.launched,
+			"carts": caravans.carts}
+	var c_people_sizes := PackedInt32Array()
+	var c_carrier_sizes := PackedInt32Array()
+	var c_cargo_sizes := PackedInt32Array()
+	var c_route_sizes := PackedInt32Array()
+	var c_people := PackedInt32Array()
+	var c_roles := PackedByteArray()
+	var c_carriers := PackedInt32Array()
+	var c_cargo_goods := PackedByteArray()
+	var c_cargo_amount := PackedFloat32Array()
+	var c_routes := PackedInt32Array()
+	for k in caravans.count():
+		c_people_sizes.append(caravans.members[k].size())
+		c_people.append_array(caravans.members[k])
+		c_roles.append_array(caravans.roles[k])
+		c_carrier_sizes.append(caravans.carriers[k].size())
+		c_carriers.append_array(caravans.carriers[k])
+		c_cargo_sizes.append(caravans.cargo_goods[k].size())
+		c_cargo_goods.append_array(caravans.cargo_goods[k])
+		c_cargo_amount.append_array(caravans.cargo_amount[k])
+		c_route_sizes.append(caravans.routes[k].size())
+		c_routes.append_array(caravans.routes[k])
+	society.caravans["people_sizes"] = c_people_sizes
+	society.caravans["people"] = c_people
+	society.caravans["roles"] = c_roles
+	society.caravans["carrier_sizes"] = c_carrier_sizes
+	society.caravans["carriers"] = c_carriers
+	society.caravans["cargo_sizes"] = c_cargo_sizes
+	society.caravans["cargo_goods"] = c_cargo_goods
+	society.caravans["cargo_amount"] = c_cargo_amount
+	society.caravans["route_sizes"] = c_route_sizes
+	society.caravans["routes"] = c_routes
 	var armies := world.armies
 	society["armies"] = {}
 	for layer: String in ARMY_LAYERS:
@@ -1206,6 +1278,38 @@ static func _valid_conflict(society: Dictionary, slots: int, town_slots: int) ->
 	for i: int in parties.people:
 		if i < 0 or i >= slots:
 			return false
+	# The caravans on the way (version 34 on; older saves have no caravans at all).
+	var caravan_saves: Dictionary = society.get("caravans", {})
+	if not caravan_saves.is_empty():
+		var out: int = caravan_saves.get("from", PackedInt32Array()).size()
+		for layer: String in ["from", "to", "launched", "carts", "people_sizes", "carrier_sizes",
+				"cargo_sizes", "route_sizes"]:
+			if not _is_array(caravan_saves.get(layer), CARAVAN_LAYERS[layer], out):
+				return false
+		for layer: String in ["people", "roles", "carriers", "cargo_goods", "cargo_amount", "routes"]:
+			if typeof(caravan_saves.get(layer)) != CARAVAN_LAYERS[layer]:
+				return false
+		var people_n := 0
+		var carrier_n := 0
+		var cargo_n := 0
+		var route_n := 0
+		for k in out:
+			if caravan_saves.from[k] < 0 or caravan_saves.from[k] >= town_slots \
+					or caravan_saves.to[k] < 0 or caravan_saves.to[k] >= town_slots:
+				return false
+			people_n += caravan_saves.people_sizes[k]
+			carrier_n += caravan_saves.carrier_sizes[k]
+			cargo_n += caravan_saves.cargo_sizes[k]
+			route_n += caravan_saves.route_sizes[k]
+		if people_n != caravan_saves.people.size() or people_n != caravan_saves.roles.size() \
+				or carrier_n != caravan_saves.carriers.size() \
+				or cargo_n != caravan_saves.cargo_goods.size() \
+				or cargo_n != caravan_saves.cargo_amount.size() \
+				or route_n != caravan_saves.routes.size():
+			return false
+		for i: int in caravan_saves.people:
+			if i < 0 or i >= slots:
+				return false
 	return true
 
 

@@ -856,6 +856,18 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     most to spare (food, wood, stone or clay) to a neighbour it gets on with. They bring
     back as much worth of what it lacks. Trading partners grow friendlier and learn from
     each other as fast as kin do.
+    - **Caravans.** A band rich enough sends a **caravan** instead of a pair of traders
+      ([caravans.gd](../world/caravans.gd)): traders, and drovers with the band's cattle
+      and horses as pack animals, or a cart where it has draught animals and knows roads.
+      How many go is decided by what the band is worth, its stores to spare, its treasure and
+      its trading ties, capped by its size, by the share of its people that may be away with
+      caravans at once, and by how many it may have out. It takes the good it has most
+      worth of to spare, as much as its carriers can take, out of its stores as it sets out,
+      and walks to the neighbour that wants it most, along the roads where that's quicker.
+      There it trades as traders do, at the scale of its cargo, and goes home. A poor band
+      still sends only traders, so trade grows with a band's wealth rather than switching
+      over to it at once. What a caravan carries is saved with it, so one on the way
+      survives a save and a load.
   - **Trading hubs.** Once a year, a homestead or village that trades regularly with five
     towns or more, and with as many as any of them does, becomes a **trading hub**: the
     busiest market among the towns it trades with. The chronicle tells of it ("Tuvo became a
@@ -1509,5 +1521,6 @@ without drawing it as it goes. The world runs on exactly as it would if you watc
     no goods yet. The tongues of worlds saved before names changed have been through no
     sound changes yet, and their houses keep their names as "the house of Tamo" for good.
     Worlds saved before roads bore their builders' look have roads that bear none, drawn as
-    their kinds alone until they're laid again.
+    their kinds alone until they're laid again. Worlds saved before caravans have no
+    caravans on the way.
 - Settings: fullscreen, VSync and master volume, saved to `user://settings.cfg`

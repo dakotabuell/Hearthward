@@ -998,6 +998,8 @@ static func _alliances(world: WorldData, t: int, day: int) -> void:
 ## to a friendly neighbour (trade_partner).
 static func _trade(world: WorldData, t: int, day: int) -> void:
 	var towns := world.towns
+	if Caravans.maybe_send(world, t, day):
+		return  # A prosperous town sends a caravan in place of a pair of traders.
 	if world.parties.is_out(t, Parties.Kind.TRADE) \
 			or _chance(world, t, day, _Roll.TRADE) >= TRADE_CHANCE * Leanings.ready(world, t, Leanings.Choice.TRADE):
 		return

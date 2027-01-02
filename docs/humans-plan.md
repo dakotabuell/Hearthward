@@ -5166,7 +5166,13 @@ and caravans, whose mechanics are involved enough for their own, in `caravans.md
   their vassals and trading partners, stone mending taking stone from their stores), with
   the traffic- and terrain-weighted wear still to come;
 - caravans (later) sized by their town's wealth, choosing their cargo, guards and way,
-  biased to the roads;
+  biased to the roads; the going out is built (Caravans: a town worth enough sends a band of
+  traders and drovers with its cattle, horses or a cart, in place of a pair of traders, its
+  size and the share of its people away capped by its wealth and size, its cargo the good it
+  has most worth of to spare filled to what its carriers can take and taken from its stores
+  as it sets out, its way along the roads where that's quicker, trading as traders do on
+  arrival and saved with its people, cargo and plan; guards, its own weighing of where to go
+  and what to take, and its replanning on the way still to come);
 - bandits that grow with a route's traffic, to a ceiling, and towns' guards, patrols and
   expeditions against them;
 - loyalty drifting more slowly along roads (stone than dirt, dirt than none);

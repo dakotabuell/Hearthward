@@ -442,6 +442,8 @@ func describe(world: WorldData, i: int, day: int) -> String:
 	var party := ""
 	if job[i] == Towns.Job.WAR:
 		party = world.armies.describe(world, i)
+	elif job[i] == Towns.Job.CARAVAN:
+		party = world.caravans.describe(world, i)
 	elif Towns.is_party_job(job[i]):
 		party = world.parties.describe(world, i)
 	match task[i]:

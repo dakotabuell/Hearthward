@@ -28,12 +28,13 @@ extends RefCounted
 ## shift at a workshop (Artisans).
 enum Job {
 	NONE, GATHER, FORAGE, FISH, WOOD, HUNT, STONE, CLAY, BUILD, RAID, TRADE, TRIBUTE, CRAFT, FARM, TAME, FESTIVAL, MINE,
-	WAR, GUARD, ROAD, INN, PLANT, CHARCOAL, SAIL, SHOP,
+	WAR, GUARD, ROAD, INN, PLANT, CHARCOAL, SAIL, SHOP, CARAVAN,
 }
 const JOB_NAMES: Array[String] = ["", "gathering", "foraging", "fishing", "fetching firewood", "hunting",
 		"quarrying stone", "digging clay", "building", "raiding", "trading", "bearing tribute", "making tools",
 		"farming", "taming animals", "at a festival", "mining", "at war", "manning the walls", "building a road",
-		"keeping the inn", "planting trees", "burning charcoal", "crewing a ship", "working a trade"]
+		"keeping the inn", "planting trees", "burning charcoal", "crewing a ship", "working a trade",
+		"driving a caravan"]
 ## The buildings (WorldData.Structure) and what the panel calls one of them, and several.
 const BUILDING_NAMES := {
 	WorldData.Structure.TENT: ["tent", "tents"], WorldData.Structure.HUT: ["hut", "huts"],
@@ -737,7 +738,8 @@ func prepare(world: WorldData) -> void:
 ## Whether a job is one for people away on a party (Parties: raiding, trading, bearing
 ## tribute or going to a festival) or in an army (Armies).
 static func is_party_job(job: int) -> bool:
-	return job == Job.RAID or job == Job.TRADE or job == Job.TRIBUTE or job == Job.FESTIVAL or job == Job.WAR
+	return job == Job.RAID or job == Job.TRADE or job == Job.TRIBUTE or job == Job.FESTIVAL or job == Job.WAR \
+		or job == Job.CARAVAN
 
 
 ## Whether someone is too important for the everyday work: a town's chief, or its shaman.
@@ -903,6 +905,7 @@ func start_day(world: WorldData, day: int) -> void:
 	if day % WorldData.DAYS_PER_MONTH == 0:
 		Realms.count_vassals(world)
 	world.parties.advance(world, day)
+	world.caravans.advance(world, day)
 	world.armies.advance(world, day)
 	world.ships.advance(world, day)
 	var herds := _herds_due(world, day)
@@ -3342,6 +3345,7 @@ func _end(world: WorldData, t: int, day: int, died_out: bool) -> void:
 	size[t] = 0
 	world.relations.forget(t)
 	world.parties.drop_town(world, t)
+	world.caravans.drop_town(world, t)
 	world.armies.drop_town(world, t)
 	world.ships.drop_town(world, t)
 	world.road_works.drop_town(t)
